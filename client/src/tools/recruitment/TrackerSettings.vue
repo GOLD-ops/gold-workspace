@@ -337,7 +337,7 @@ function applyProvider(provider) {
 }
 
 const AI_KEYS = ['ai_provider', 'ai_base_url', 'ai_model', 'ai_api_key']
-const MAIL_KEYS = ['email', 'silence_days', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time']
+const MAIL_KEYS = ['email', 'silence_days', 'silence_enabled', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time']
 
 async function saveSettings(scope = 'all') {
   const isGuest = !getStoredUser()
