@@ -10,10 +10,15 @@
           />
           <SelectPicker v-model="sortBy" :options="sortOptions" class="tl-sort-picker" />
           <span style="flex: 1"></span>
-          <button class="tk-btn tk-btn-sm" @click="exportData">导出</button>
+          <button class="tk-btn tk-btn-sm" @click="showExport = true">导出</button>
           <label class="tk-btn tk-btn-sm" style="cursor: pointer">
             导入
-            <input type="file" accept=".json,application/json" style="display: none" @change="importFile" />
+            <input
+              type="file"
+              accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              style="display: none"
+              @change="importFile"
+            />
           </label>
           <button class="tk-btn tk-btn-primary" @click="$emit('open-company', null)">新增公司</button>
         </div>
@@ -51,6 +56,20 @@
               <div class="tl-company-line">
                 <span class="tl-expand-arrow">{{ expanded.has(c.id) ? '▾' : '▸' }}</span>
                 <span class="tl-company">{{ c.name }}</span>
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="tl-pub"
+                  :class="{ on: c.published }"
+                  :title="
+                    c.published
+                      ? '已发布给所有用户；点击取消发布（已同步用户保留该公司）'
+                      : '发布后所有用户首页均可看到该公司'
+                  "
+                  @click.stop="togglePublish(c)"
+                >
+                  {{ c.published ? '已发布' : '发布' }}
+                </button>
                 <span class="tl-app-count">{{ c.applications.length }} 个投递</span>
               </div>
               <div v-if="c.notes" class="tl-sub">{{ c.notes }}</div>
@@ -66,9 +85,9 @@
                 :title="c.link ? '打开公司招聘官网' : '未填写投递链接'"
                 @click.stop="applyCompany(c)"
               >
-                官网投递
+                {{ c.applications.length ? '查看进度' : '官网投递' }}
               </button>
-              <button class="tk-btn tk-btn-icon" @click.stop="$emit('add-application', c.id)">新增记录</button>
+              <button class="tk-btn tk-btn-icon" @click.stop="$emit('add-application', c.id)">新增投递</button>
               <button class="tk-btn tk-btn-icon" @click.stop="$emit('open-company', c)">编辑</button>
               <button class="tk-btn tk-btn-danger tk-btn-icon" @click.stop="removeCompany(c)">删除</button>
             </div>
@@ -78,7 +97,7 @@
           <div v-if="expanded.has(c.id)" class="tl-app-area">
             <div v-if="!c.applications.length" class="tl-no-apps">
               暂无投递记录，点击
-              <span class="tl-noapps-link" @click="$emit('add-application', c.id)">「新增记录」</span>
+              <span class="tl-noapps-link" @click="$emit('add-application', c.id)">「新增投递」</span>
               记录第一个岗位。
             </div>
             <div v-for="a in c.applications" :key="a.id" class="tl-app-row">
@@ -102,7 +121,7 @@
                 </div>
                 <div class="tl-app-actions">
                   <button class="tk-btn tk-btn-icon tl-view-btn" @click="$emit('open-application', a)">
-                    查看进度
+                    编辑
                   </button>
                   <button class="tk-btn tk-btn-danger tk-btn-icon" @click="removeApplication(a)">删除</button>
                 </div>
@@ -139,7 +158,7 @@
     </div>
 
     <!-- 导入方式选择 -->
-    <div v-if="pendingImport" class="tk-modal-overlay" @click.self="pendingImport = null">
+    <div v-if="pendingImport" class="tk-modal-overlay">
       <div class="tk-modal tl-import-modal">
         <div class="tk-modal-header">
           <h3>选择导入方式</h3>
@@ -147,7 +166,12 @@
         </div>
         <div class="tk-modal-body">
           <p class="tl-import-file">
-            文件：<strong>{{ pendingImport.name }}</strong>（{{ pendingImport.count }} 家公司）
+            文件：<strong>{{ pendingImport.name }}</strong>（{{ pendingImport.count }} 家公司{{
+              pendingImport.apps ? `、${pendingImport.apps} 条投递` : ''
+            }}）
+          </p>
+          <p v-if="pendingImport.skipped" class="tl-import-hint">
+            已跳过 {{ pendingImport.skipped }} 行没有公司名称的数据。
           </p>
           <p class="tl-import-hint">请选择导入方式：</p>
           <div class="tl-import-options">
@@ -163,12 +187,45 @@
         </div>
       </div>
     </div>
+
+    <!-- 导出方式选择 -->
+    <div v-if="showExport" class="tk-modal-overlay">
+      <div class="tk-modal tl-export-modal">
+        <div class="tk-modal-header">
+          <h3>选择导出方式</h3>
+          <button class="tk-modal-close" @click="showExport = false">✕</button>
+        </div>
+        <div class="tk-modal-body">
+          <div class="tl-export-options">
+            <button class="tk-btn tk-btn-primary" @click="doExport('xlsx')">
+              导出 Excel 表格
+              <span class="tl-export-sub">按投递记录逐行整理，适合查看与分享</span>
+            </button>
+            <button class="tk-btn" @click="doExport('json')">
+              导出 JSON 备份
+              <span class="tl-export-sub">完整备份公司、投递、节点与笔记，可再导入</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
-import { api, STATUSES, STATUS_COLORS, PRIORITY_COLORS, RESULT_COLORS, copyText, todayStr } from '../../api'
+import {
+  api,
+  getToken,
+  getGuestToken,
+  getStoredUser,
+  STATUSES,
+  STATUS_COLORS,
+  PRIORITY_COLORS,
+  RESULT_COLORS,
+  copyText,
+  todayStr,
+} from '../../api'
 import { confirmDialog } from '../../ui/confirm'
 import SelectPicker from './SelectPicker.vue'
 
@@ -187,7 +244,9 @@ const q = ref('')
 const statusFilter = ref('')
 const sortBy = ref('updated')
 const pendingImport = ref(null)
+const showExport = ref(false)
 const expanded = ref(new Set())
+const isAdmin = computed(() => !!(getStoredUser() && getStoredUser().is_admin))
 const sortOptions = [
   { value: 'updated', label: '按最近更新' },
   { value: 'priority', label: '按优先级' },
@@ -209,10 +268,13 @@ const countBy = computed(() => {
 
 const filtered = computed(() => {
   let list = props.companies
-  if (statusFilter.value) {
+  if (statusFilter.value === '未投递') {
+    // 未投递 = 还没有任何投递记录的公司；已有投递记录的不再进入该分类
+    list = props.companies.filter((c) => !c.applications.length)
+  } else if (statusFilter.value) {
     list = list
       .map((c) => ({ ...c, applications: c.applications.filter((a) => a.status === statusFilter.value) }))
-      .filter((c) => c.applications.length || (statusFilter.value === '未投递' && !c.applications.length))
+      .filter((c) => c.applications.length)
   }
   if (q.value.trim()) {
     const k = q.value.trim().toLowerCase()
@@ -237,11 +299,7 @@ const filtered = computed(() => {
   }
   const arr = [...list]
   if (sortBy.value === 'priority')
-    arr.sort(
-      (a, b) =>
-        (b.applications.reduce((s, x) => s + x.priority_score, 0) || 0) -
-        (a.applications.reduce((s, x) => s + x.priority_score, 0) || 0)
-    )
+    arr.sort((a, b) => topPriorityScore(b) - topPriorityScore(a))
   else if (sortBy.value === 'company') arr.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
   else if (sortBy.value === 'created') arr.sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
   else arr.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
@@ -251,6 +309,12 @@ const filtered = computed(() => {
 function currentIdx(a) {
   return a.milestones.findIndex((m) => m.name === a.current_stage)
 }
+
+// 公司排序用的优先级：取该公司优先级最高的那条投递，而不是所有投递求和
+function topPriorityScore(c) {
+  return c.applications.reduce((max, a) => Math.max(max, a.priority_score || 0), 0)
+}
+
 function toggleExpand(id) {
   const s = new Set(expanded.value)
   if (s.has(id)) s.delete(id)
@@ -261,7 +325,7 @@ function statusStyle(s) {
   return { background: STATUS_COLORS[s] + '1a', color: STATUS_COLORS[s] }
 }
 function resultLabel(r) {
-  return { none: '待进行', waiting: '待进行', pass: '通过', fail: '未通过' }[r] || ''
+  return { none: '待进行', waiting: '待进行', done: '待结果', pass: '通过', fail: '未通过' }[r] || ''
 }
 function resultStyle(r) {
   const c = RESULT_COLORS[r] || RESULT_COLORS.none
@@ -285,6 +349,28 @@ async function removeCompany(c) {
   emit('remove-company', c.id)
 }
 
+async function togglePublish(c) {
+  const target = !c.published
+  const ok = await confirmDialog({
+    title: target ? '发布公司' : '取消发布',
+    message: target
+      ? `确定将「${c.name}」发布给所有用户吗？发布后各用户首页都会看到这家公司，同名公司资料将同步更新。`
+      : `确定取消发布「${c.name}」吗？已同步给用户的记录会保留，仅影响后续新用户。`,
+    confirmText: target ? '确定发布' : '确定取消',
+  })
+  if (!ok) return
+  try {
+    await api(`/api/recruitment/companies/${c.id}/publish`, {
+      method: 'PATCH',
+      body: { published: target ? 1 : 0 },
+    })
+    emit('reload')
+    emit('notify', target ? `已发布「${c.name}」给所有用户` : `已取消发布「${c.name}」`)
+  } catch (e) {
+    emit('notify', e.message, 'error')
+  }
+}
+
 async function removeApplication(a) {
   const ok = await confirmDialog({
     title: '删除投递',
@@ -296,7 +382,11 @@ async function removeApplication(a) {
 
 function applyCompany(c) {
   if (!c.link) return
-  window.open(c.link, '_blank', 'noopener')
+  let url = String(c.link).trim()
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url)) {
+    url = 'https://' + url
+  }
+  window.open(url, '_blank', 'noopener')
 }
 
 async function copyReferral(c) {
@@ -304,15 +394,43 @@ async function copyReferral(c) {
   emit('notify', `已复制「${c.name}」的内推码`)
 }
 
-async function exportData() {
-  const data = await api('/api/recruitment/companies/export')
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+async function downloadBlob(path, filename) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  else headers['X-Space-Token'] = getGuestToken()
+  const res = await fetch(path, { headers })
+  if (!res.ok) throw new Error('导出失败，请稍后重试')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `秋招追踪器备份-${todayStr()}.json`
+  a.href = url
+  a.download = filename
   a.click()
-  URL.revokeObjectURL(a.href)
-  emit('notify', '已导出 JSON 备份')
+  URL.revokeObjectURL(url)
+}
+
+async function doExport(format) {
+  showExport.value = false
+  try {
+    const stamp = todayStr()
+    if (format === 'xlsx') {
+      await downloadBlob('/api/recruitment/companies/export/xlsx', `秋招追踪器-${stamp}.xlsx`)
+      emit('notify', 'Excel 已导出')
+      return
+    }
+    const data = await api('/api/recruitment/companies/export')
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `秋招追踪器备份-${stamp}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    emit('notify', '已导出 JSON 备份')
+  } catch (e) {
+    emit('notify', e.message, 'error')
+  }
 }
 
 async function importFile(e) {
@@ -320,6 +438,17 @@ async function importFile(e) {
   e.target.value = ''
   if (!file) return
   try {
+    if (/\.xlsx$/i.test(file.name)) {
+      const { data, summary } = await uploadXlsx(file)
+      pendingImport.value = {
+        name: file.name,
+        count: summary.companies,
+        apps: summary.applications,
+        skipped: summary.skipped,
+        data,
+      }
+      return
+    }
     const data = JSON.parse(await file.text())
     if (!data || !Array.isArray(data.companies)) {
       throw new Error('文件不是有效的秋招追踪器备份')
@@ -328,6 +457,23 @@ async function importFile(e) {
   } catch (err) {
     emit('notify', `导入失败：${err.message}`)
   }
+}
+
+async function uploadXlsx(file) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  else headers['X-Space-Token'] = getGuestToken()
+  const fd = new FormData()
+  fd.append('file', file)
+  const res = await fetch('/api/recruitment/companies/import/xlsx', {
+    method: 'POST',
+    headers,
+    body: fd,
+  })
+  const out = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(out.error || 'Excel 解析失败')
+  return out
 }
 
 async function doImport(mode) {
@@ -366,7 +512,7 @@ async function doImport(mode) {
 .tk-empty { padding: 56px 20px; }
 .tk-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) 96px 250px;
+  grid-template-columns: minmax(140px, 1fr) 140px 250px;
   gap: 16px;
   align-items: center;
   padding: 14px 14px 14px 20px;
@@ -406,6 +552,32 @@ async function doImport(mode) {
 }
 .tl-company-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-company { font-size: 15px; font-weight: 700; color: var(--tk-text); letter-spacing: -0.2px; }
+.tl-pub {
+  border: 1px solid #cbd7ea;
+  background: #f8fafd;
+  color: #5d6878;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tl-pub:hover {
+  border-color: var(--tk-blue);
+  color: var(--tk-blue);
+  background: #fff;
+}
+.tl-pub.on {
+  border-color: #bfe3cf;
+  background: #e9f7ef;
+  color: #0e9f6e;
+}
+.tl-pub.on:hover {
+  border-color: #dc2626;
+  color: #dc2626;
+  background: #fef2f2;
+}
 .tl-app-count {
   font-size: 11px;
   color: var(--tk-blue);
@@ -586,17 +758,21 @@ async function doImport(mode) {
 .tl-apply-btn:hover { background: var(--tk-blue); border-color: var(--tk-blue); color: #fff; }
 .tl-view-btn { color: var(--tk-blue); border-color: #bcd0f2; background: #fff; }
 .tl-import-modal { max-width: 520px; }
+.tl-export-modal { max-width: 460px; }
 .tl-import-file { font-size: 13px; color: var(--tk-muted); margin-bottom: 16px; }
 .tl-import-hint { font-size: 12px; color: var(--tk-faint); margin-bottom: 12px; }
-.tl-import-options { display: grid; gap: 10px; }
-.tl-import-options .tk-btn {
+.tl-import-options,
+.tl-export-options { display: grid; gap: 10px; }
+.tl-import-options .tk-btn,
+.tl-export-options .tk-btn {
   justify-content: space-between;
   width: 100%;
   padding: 14px 18px;
   border-radius: 12px;
   flex-wrap: wrap;
 }
-.tl-import-sub {
+.tl-import-sub,
+.tl-export-sub {
   font-size: 11.5px;
   opacity: 0.75;
   font-weight: 400;

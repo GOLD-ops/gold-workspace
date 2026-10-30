@@ -292,24 +292,119 @@ function seedSpace(spaceId) {
   const count = db.prepare('SELECT COUNT(*) AS n FROM companies WHERE space_id = ?').get(spaceId).n;
   if (count > 0) return { seeded: false, count: 0, reason: '已有公司，跳过' };
   const ts = new Date().toISOString();
+  const sourceSpaceId = adminSourceSpaceId();
+  const isAdminSourceSpace = sourceSpaceId !== null && spaceId === sourceSpaceId;
   const insert = db.prepare(
-    `INSERT INTO companies (space_id, name, link, referral_code, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO companies (space_id, name, link, referral_code, notes, published, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   );
   let n = 0;
-  for (const c of SEED_COMPANIES) {
-    insert.run(
-      spaceId,
-      c.name,
-      c.link || '',
-      c.referral_code || '',
-      c.notes || '',
-      ts,
-      ts
-    );
+  // 管理员空间：种子公司作为「公共公司目录」写入（初始已发布）；
+  // 普通用户/游客空间：只接收当前处于已发布状态的公共公司，已下架的不再下发。
+  if (isAdminSourceSpace) {
+    for (const c of SEED_COMPANIES) {
+      insert.run(
+        spaceId,
+        c.name,
+        c.link || '',
+        c.referral_code || '',
+        c.notes || '',
+        1,
+        ts,
+        ts
+      );
+      n++;
+    }
+  }
+  syncPublishedToSpace(spaceId);
+  return { seeded: true, count: n };
+}
+
+// 公共公司目录的唯一来源空间：取管理员账号最早创建的空间
+function adminSourceSpaceId() {
+  const admin = db.prepare('SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1').get();
+  if (!admin) return null;
+  const space = db
+    .prepare('SELECT id FROM spaces WHERE user_id = ? ORDER BY id LIMIT 1')
+    .get(admin.id);
+  return space ? space.id : null;
+}
+
+// 把管理员「已发布」的公司同步到指定空间：同名公司更新资料，否则插入副本
+function syncPublishedToSpace(spaceId) {
+  const sourceSpaceId = adminSourceSpaceId();
+  if (sourceSpaceId === null) return { synced: 0 };
+  const published = db
+    .prepare(
+      'SELECT * FROM companies WHERE published = 1 AND space_id = ? ORDER BY id'
+    )
+    .all(sourceSpaceId);
+  const find = db.prepare('SELECT id FROM companies WHERE space_id = ? AND name = ?');
+  const update = db.prepare(
+    `UPDATE companies SET link = ?, referral_code = ?, notes = ?, published = 0, updated_at = ?
+     WHERE id = ?`
+  );
+  const insert = db.prepare(
+    `INSERT INTO companies (space_id, name, link, referral_code, notes, published, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
+  );
+  let n = 0;
+  const ts = new Date().toISOString();
+  for (const src of published) {
+    // 源公司所在空间已有该公司，跳过（避免给自己插入重复副本）
+    if (spaceId === sourceSpaceId) continue;
+    const exist = find.get(spaceId, src.name);
+    if (exist) {
+      update.run(src.link || '', src.referral_code || '', src.notes || '', ts, exist.id);
+    } else {
+      insert.run(
+        spaceId,
+        src.name,
+        src.link || '',
+        src.referral_code || '',
+        src.notes || '',
+        src.created_at || ts,
+        ts
+      );
+    }
     n++;
   }
-  return { seeded: true, count: n };
+  return { synced: n };
+}
+
+// 管理员发布后，把公司同步给所有用户空间（保留各自投递数据）
+function syncPublishedToAllSpaces() {
+  const spaces = db.prepare('SELECT id FROM spaces').all();
+  let total = 0;
+  for (const sp of spaces) {
+    total += syncPublishedToSpace(sp.id).synced;
+  }
+  return { spaces: spaces.length, synced: total };
+}
+
+// 一次性迁移：把旧库中管理员已有的种子公司标记为「已发布」公共公司
+function ensureSeedPublished() {
+  const flag = db.prepare("SELECT value FROM settings WHERE key = 'seed_published_migrated'").get();
+  if (flag) return { migrated: 0, reason: 'already' };
+  const admins = db.prepare('SELECT id FROM users WHERE is_admin = 1').all();
+  if (!admins.length) return { migrated: 0, reason: 'no-admin' };
+  const sourceSpaceId = adminSourceSpaceId();
+  if (sourceSpaceId === null) return { migrated: 0, reason: 'no-admin-space' };
+  const names = SEED_COMPANIES.map((c) => c.name);
+  const rows = db
+    .prepare(
+      `SELECT id FROM companies
+       WHERE published = 0 AND name IN (${names.map(() => '?').join(',')})
+         AND space_id = ?`
+    )
+    .all(...names, sourceSpaceId);
+  const mark = db.prepare('UPDATE companies SET published = 1 WHERE id = ?');
+  const tx = db.transaction(() => {
+    for (const r of rows) mark.run(r.id);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('seed_published_migrated', '1')").run();
+  });
+  tx();
+  return { migrated: rows.length };
 }
 
 function seedUser(userId) {
@@ -319,4 +414,11 @@ function seedUser(userId) {
   return space ? seedSpace(space.id) : { seeded: false, count: 0 };
 }
 
-module.exports = { SEED_COMPANIES, seedSpace, seedUser };
+module.exports = {
+  SEED_COMPANIES,
+  seedSpace,
+  seedUser,
+  syncPublishedToSpace,
+  syncPublishedToAllSpaces,
+  ensureSeedPublished,
+};

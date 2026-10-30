@@ -1,0 +1,2419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<!-- 视口：适配投影/平板/手机，禁止禁止缩放，保证可放大 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>唐诗三百首 · 离线检索（初三语文课堂版）</title>
+<!-- 内联 SVG 图标，离线可用，无需任何外部图片 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%231f3e72'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23ffffff' font-family='serif'%3E%E8%AF%97%3C/text%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   设计 Token（古诗文网风格：白底、深灰正文、深蓝标题、浅橙/红高亮）
+   字号硬性要求：正文不小于 20px，诗句 24px，投影友好
+   ============================================================ */
+:root{
+  --ink:#2f3437;          /* 深灰正文 */
+  --ink-soft:#5b626b;     /* 次要文字 */
+  --blue:#1f3e72;         /* 深蓝标题 */
+  --blue-link:#2b6cb0;    /* 链接蓝 */
+  --line:#e2e5ea;         /* 浅灰边框 */
+  --bg:#ffffff;           /* 白底 */
+  --bg-soft:#f6f7f9;      /* 浅底 */
+  --bg-tag:#eef3fb;       /* 标签浅蓝底 */
+  --red:#c0392b;          /* 标红 / 必背 */
+  --orange:#d97c1e;       /* 浅橙高亮 */
+  --star:#b8860b;         /* 必背星标 */
+  --sidebar-w:280px;
+  --radius:6px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Segoe UI",sans-serif;
+  font-size:20px;          /* 全局基础字号 ≥20px */
+  line-height:1.75;
+  -webkit-text-size-adjust:100%;
+}
+button{font-family:inherit;cursor:pointer;}
+input{font-family:inherit;}
+h1,h2,h3,h4{color:var(--blue);margin:0;font-weight:700;}
+a{color:var(--blue-link);text-decoration:none;}
+a:hover{text-decoration:underline;}
+
+/* ============ 顶部导航栏 ============ */
+.topbar{
+  border-bottom:1px solid var(--line);
+  background:var(--bg);
+  position:sticky;top:0;z-index:60;
+}
+.topbar-inner{
+  max-width:1280px;margin:0 auto;padding:14px 22px;
+  display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;}
+.brand-mark{
+  width:46px;height:46px;border-radius:var(--radius);background:var(--blue);
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  font-family:"KaiTi","STKaiti",serif;font-size:28px;flex:none;
+}
+.brand-title{font-size:27px;color:var(--blue);font-weight:700;letter-spacing:1px;}
+.brand-sub{font-size:15px;color:var(--ink-soft);white-space:nowrap;}
+.global-search{margin-left:auto;display:flex;flex:1;max-width:480px;min-width:240px;}
+.global-search input{
+  flex:1;min-width:0;font-size:20px;padding:11px 16px;
+  border:1px solid var(--line);border-radius:var(--radius) 0 0 var(--radius);
+  color:var(--ink);outline:none;background:var(--bg);
+}
+.global-search input:focus{border-color:var(--blue-link);}
+.global-search button{
+  font-size:20px;padding:0 22px;border:1px solid var(--blue);
+  background:var(--blue);color:#fff;border-radius:0 var(--radius) var(--radius) 0;
+  white-space:nowrap;
+}
+
+/* ============ 五个主导航标签（横向） ============ */
+.tabs{
+  border-bottom:1px solid var(--line);background:var(--bg);
+  position:sticky;top:75px;z-index:55;
+}
+.tabs-inner{
+  max-width:1280px;margin:0 auto;padding:0 22px;
+  display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;
+}
+.tab-btn{
+  font-size:20px;padding:14px 22px;background:none;border:none;
+  color:var(--ink-soft);border-bottom:3px solid transparent;white-space:nowrap;
+}
+.tab-btn:hover{color:var(--blue);}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:700;}
+
+/* ============ 主体布局：左侧目录 + 右侧内容 ============ */
+.layout{max-width:1280px;margin:0 auto;display:flex;align-items:flex-start;}
+.sidebar{
+  width:var(--sidebar-w);flex:none;border-right:1px solid var(--line);
+  background:var(--bg-soft);
+  position:sticky;top:132px;
+  height:calc(100vh - 132px);overflow-y:auto;
+  transition:width .25s ease,padding .25s ease;
+}
+.sidebar.collapsed{width:0;border-right:none;overflow:hidden;}
+.sidebar-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 18px 10px;position:sticky;top:0;background:var(--bg-soft);
+}
+.sidebar-head h3{font-size:21px;}
+.icon-btn{
+  border:1px solid var(--line);background:var(--bg);border-radius:var(--radius);
+  width:42px;height:42px;font-size:20px;color:var(--ink-soft);
+  display:flex;align-items:center;justify-content:center;
+}
+.icon-btn:hover{color:var(--blue);border-color:var(--blue-link);}
+.side-list{list-style:none;margin:0;padding:6px 10px 24px;}
+.side-group-title{
+  font-size:18px;color:var(--ink-soft);padding:12px 10px 6px;font-weight:700;
+}
+.side-list li a{
+  display:block;padding:9px 12px;border-radius:var(--radius);
+  color:var(--ink);font-size:20px;line-height:1.5;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.side-list li a:hover{background:var(--bg-tag);text-decoration:none;}
+.side-list li a.active{background:var(--bg-tag);color:var(--blue);font-weight:700;}
+.side-list li a .au{color:var(--ink-soft);font-size:17px;margin-left:6px;}
+
+/* 移动端“打开目录”按钮，默认隐藏；桌面端目录收起后也用它重新展开 */
+.mobile-side-open{display:none;}
+@media (min-width:768px){
+  body.side-collapsed .mobile-side-open{display:flex;margin:18px;}
+}
+
+.content{flex:1;min-width:0;padding:26px 34px 60px;}
+
+/* ============ 通用列表 / 卡片 ============ */
+.section-title{font-size:24px;margin-bottom:6px;}
+.section-desc{font-size:18px;color:var(--ink-soft);margin-bottom:18px;}
+.chip-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px;}
+.chip{
+  font-size:20px;padding:9px 20px;border:1px solid var(--line);
+  background:var(--bg);border-radius:999px;color:var(--ink);
+}
+.chip:hover{border-color:var(--blue-link);color:var(--blue);}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+.poem-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.poem-card{
+  border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;
+  background:var(--bg);display:block;color:var(--ink);
+}
+.poem-card:hover{border-color:var(--blue-link);text-decoration:none;box-shadow:0 2px 10px rgba(31,62,114,.08);}
+.poem-card .pc-title{font-size:22px;color:var(--blue);font-weight:700;}
+.poem-card .pc-meta{font-size:17px;color:var(--ink-soft);margin-top:6px;}
+.poem-card .pc-line{font-size:18px;color:var(--ink-soft);margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mini-badge{
+  display:inline-block;font-size:15px;padding:1px 9px;border-radius:4px;
+  background:var(--bg-tag);color:var(--blue-link);margin-right:6px;
+}
+.mini-badge.required{background:#fbeae8;color:var(--red);}
+
+/* 单字检索 */
+.char-search{display:flex;max-width:420px;margin-bottom:8px;}
+.char-search input{
+  flex:1;min-width:0;font-size:22px;padding:11px 16px;border:1px solid var(--line);
+  border-radius:var(--radius) 0 0 var(--radius);outline:none;text-align:center;
+}
+.char-search input:focus{border-color:var(--blue-link);}
+.char-search button{
+  font-size:20px;padding:0 24px;border:1px solid var(--blue);background:var(--blue);
+  color:#fff;border-radius:0 var(--radius) var(--radius) 0;
+}
+.char-hit{
+  border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;margin-bottom:12px;
+}
+.char-hit .ch-head{font-size:19px;color:var(--ink-soft);margin-bottom:8px;}
+.char-hit .ch-line{
+  font-family:"KaiTi","STKaiti","SimSun",serif;font-size:22px;line-height:1.9;
+  color:var(--ink);cursor:pointer;
+}
+.char-hit .ch-line:hover{color:var(--blue);}
+.hl-char{color:var(--red);font-weight:700;}
+
+/* ============ 诗歌详情页（严格复刻古诗文网分区） ============ */
+.detail-head{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:24px;}
+.detail-title{font-size:34px;line-height:1.3;}
+.detail-meta{font-size:20px;color:var(--ink-soft);margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.tag{
+  display:inline-block;font-size:17px;padding:2px 12px;border-radius:4px;
+  background:var(--bg-tag);color:var(--blue-link);
+}
+.tag.required{background:#fbeae8;color:var(--red);font-weight:700;}
+.star-required{color:var(--star);font-weight:700;}
+
+.poem-origin{
+  text-align:center;padding:26px 10px 30px;
+  border-bottom:1px solid var(--line);margin-bottom:8px;
+}
+.poem-line{
+  font-family:"KaiTi","STKaiti","SimSun",serif;
+  font-size:26px;line-height:2.1;letter-spacing:1px;color:var(--ink);
+}
+/* 选项卡 */
+.panel-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+.panel-tab{
+  font-size:20px;padding:12px 24px;background:none;border:none;color:var(--ink-soft);
+  border-bottom:3px solid transparent;
+}
+.panel-tab:hover{color:var(--blue);}
+.panel-tab.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:700;}
+.panel-body{padding:22px 4px 8px;}
+.panel-body p{margin:0 0 14px;font-size:20px;line-height:1.85;}
+.panel-body .note-line{margin-bottom:10px;}
+.panel-body .note-key{color:var(--orange);font-weight:700;}
+.appreciation{background:var(--bg-soft);border-left:4px solid var(--blue);padding:18px 22px;border-radius:0 var(--radius) var(--radius) 0;}
+
+/* 背诵模式控件 */
+.recite-controls{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px;}
+.toggle-btn{
+  font-size:20px;padding:10px 22px;border:1px solid var(--line);
+  background:var(--bg);border-radius:var(--radius);color:var(--ink);
+}
+.toggle-btn:hover{border-color:var(--blue-link);}
+.toggle-btn.off{background:var(--bg-soft);color:var(--ink-soft);}
+.recite-block{margin-bottom:24px;}
+.recite-block h4{font-size:21px;margin-bottom:10px;}
+.hidden-block{display:none;}
+.recite-tip{font-size:18px;color:var(--ink-soft);background:var(--bg-soft);border-radius:var(--radius);padding:14px 18px;}
+
+/* 思考题 */
+.think-box{
+  margin-top:30px;border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px 24px;background:var(--bg-soft);
+}
+.think-box h4{font-size:21px;margin-bottom:8px;}
+.think-box p{margin:0;font-size:20px;}
+
+/* 上一首 / 下一首 */
+.pager{display:flex;justify-content:space-between;gap:14px;margin-top:34px;flex-wrap:wrap;}
+.pager a{
+  flex:1;min-width:200px;border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 18px;font-size:19px;color:var(--ink);background:var(--bg);
+}
+.pager a:hover{border-color:var(--blue-link);text-decoration:none;}
+.pager .p-next{text-align:right;}
+.pager .p-label{display:block;font-size:16px;color:var(--ink-soft);}
+.pager .p-disabled{visibility:hidden;}
+
+/* 空态 */
+.empty{
+  border:1px dashed var(--line);border-radius:var(--radius);padding:50px 26px;
+  text-align:center;color:var(--ink-soft);background:var(--bg-soft);
+}
+.empty .big{font-size:22px;color:var(--blue);margin-bottom:10px;}
+
+/* 填写说明（可折叠） */
+.guide{border:1px solid var(--line);border-radius:var(--radius);margin-bottom:26px;overflow:hidden;}
+.guide summary{
+  list-style:none;padding:16px 22px;font-size:21px;color:var(--blue);font-weight:700;cursor:pointer;
+  background:var(--bg-soft);
+}
+.guide summary::-webkit-details-marker{display:none;}
+.guide .guide-body{padding:18px 24px;}
+.guide ul{margin:0;padding-left:26px;}
+.guide li{margin-bottom:8px;font-size:19px;}
+.guide code{background:var(--bg-tag);padding:1px 8px;border-radius:4px;font-size:18px;color:var(--red);}
+.guide pre{
+  background:#1f2a3d;color:#e8edf5;padding:18px;border-radius:var(--radius);
+  overflow-x:auto;font-size:17px;line-height:1.7;
+}
+
+/* 遮罩（移动端抽屉） */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;}
+.overlay.show{display:block;}
+
+/* ============ 响应式 ============ */
+@media (max-width:900px){
+  .poem-grid{grid-template-columns:1fr;}
+  .content{padding:22px 20px 50px;}
+}
+@media (max-width:767px){
+  body{font-size:19px;}
+  .topbar-inner{padding:12px 16px;gap:12px;}
+  .brand-title{font-size:24px;}
+  .brand-sub{display:none;}
+  .global-search{max-width:none;width:100%;margin-left:0;}
+  .tabs{top:0;position:static;}
+  .tabs-inner{padding:0 12px;}
+  .tab-btn{padding:12px 16px;font-size:19px;}
+  .mobile-side-open{
+    display:flex;align-items:center;gap:8px;margin:16px 16px 0;
+    font-size:19px;padding:10px 18px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--bg);color:var(--blue);
+  }
+  .sidebar{
+    position:fixed;top:0;left:0;height:100vh;z-index:80;
+    transform:translateX(-100%);transition:transform .25s ease;
+  }
+  .sidebar.mobile-open{transform:translateX(0);}
+  .sidebar.collapsed{width:var(--sidebar-w);border-right:1px solid var(--line);}
+  .poem-line{font-size:23px;}
+  .detail-title{font-size:28px;}
+  .char-hit .ch-line{font-size:21px;}
+}
+</style>
+</head>
+<body>
+<!-- ================= 顶部导航栏：标题 + 全局搜索 ================= -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">诗</div>
+      <div>
+        <div class="brand-title">唐诗三百首</div>
+        <div class="brand-sub">离线检索 · 初三语文课堂版</div>
+      </div>
+    </div>
+    <!-- 全局搜索：支持诗题 / 作者 / 诗句片段，回车或点按钮即搜 -->
+    <div class="global-search">
+      <input id="globalInput" type="text" placeholder="搜索诗题、作者或诗句…" aria-label="全局搜索">
+      <button id="globalBtn" type="button">搜索</button>
+    </div>
+  </div>
+</header>
+
+<!-- ================= 五个主导航标签 ================= -->
+<nav class="tabs" aria-label="主导航">
+  <div class="tabs-inner">
+    <button class="tab-btn active" data-tab="genre" type="button">体裁分类</button>
+    <button class="tab-btn" data-tab="theme" type="button">题材分类</button>
+    <button class="tab-btn" data-tab="poet" type="button">诗人索引</button>
+    <button class="tab-btn" data-tab="char" type="button">单字炼字检索</button>
+    <button class="tab-btn" data-tab="random" type="button">随机抽查</button>
+  </div>
+</nav>
+
+<!-- 移动端打开目录按钮（窄屏显示） -->
+<button class="mobile-side-open" id="mobileSideOpen" type="button">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg> 打开篇目目录
+</button>
+
+<!-- ================= 主体：左侧目录 + 右侧主区域 ================= -->
+<div class="layout">
+  <!-- 左侧固定侧边目录（可收起展开） -->
+  <aside class="sidebar" id="sidebar" aria-label="篇目目录">
+    <div class="sidebar-head">
+      <h3 id="sideTitle">全部篇目</h3>
+      <button class="icon-btn" id="sideCollapse" type="button" title="收起目录">&#171;</button>
+    </div>
+    <ul class="side-list" id="sideList"></ul>
+  </aside>
+
+  <!-- 右侧主区域：列表视图 / 详情视图都渲染到这里 -->
+  <main class="content" id="content"></main>
+</div>
+
+<!-- 移动端抽屉遮罩 -->
+<div class="overlay" id="overlay"></div>
+
+<script>
+/* ============================================================
+   一、诗文数据区（唯一需要你修改的地方）
+   ------------------------------------------------------------
+   ★ 所有诗文都放在 RAW_DATA 数组里，一条诗 = 一个对象。
+   ★ 纯离线：直接改本文件，保存后双击打开即可，无需联网、无需服务器。
+   ★ 字段固定，逐个说明：
+     title        诗题，字符串，如 "静夜思"
+     author       作者，字符串，如 "李白"
+     dynasty      朝代，本集统一填 "唐"
+     type         体裁，只能填这 6 个之一：
+                  "五古" "七古" "五律" "七律" "五绝" "七绝"
+                  （遵从蘅塘退士原版分卷）
+     theme        题材，只能填这 7 个之一：
+                  "思乡怀人" "边塞征战" "山水田园" "咏史怀古"
+                  "送别酬赠" "感时忧国" "咏物言志"
+     isRequired   是否课标必背：填 true（必背）或 false（非必背）
+     poemText     完整诗句正文。建议“一联一行”，联与联之间用 \n 分隔；
+                  即使不写 \n，程序也会按 。？！ 自动逐句分行。
+                  注意：单字检索只检索这一字段，不检索注释/赏析。
+     notes        中考重点字词注释，精简。多条用 \n 分隔，
+                  建议写法：“【明月】明亮的月亮。”
+     translate    通俗白话译文，适配初中生，联与联可用 \n 分隔
+     appreciation 赏析，100–180 字，围绕意象、情感、手法
+     question     课堂思考探究题，1 道，便于上课提问
+   ------------------------------------------------------------
+   空白模板（复制它，填入内容后去掉前面的 // 注释即可）：
+   // {
+   //   "title":"", "author":"", "dynasty":"唐",
+   //   "type":"", "theme":"", "isRequired":false,
+   //   "poemText":"", "notes":"", "translate":"",
+   //   "appreciation":"", "question":""
+   // },
+   ------------------------------------------------------------
+   下面两条是“示例数据”，仅用于演示全部功能，正式使用时请删除或替换。
+   ============================================================ */
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+// 样板数据：忠实转录自扫描本（诗题/作者/原文/注释/评点），其余字段留空
+var RAW_DATA = [
+{
+  title:"感遇·其一",
+  author:"张九龄",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"兰叶春葳蕤，桂华秋皎洁。\n欣欣此生意，自尔为佳节。\n谁知林栖者，闻风坐相悦。\n草木有本心，何求美人折？",
+  notes:"① 兰：即泽兰，一种香草，多年生草本，夏秋之际开花，属菊科，不同于今之兰花。葳蕤（wēi ruí）：枝叶繁盛的样子。桂华：即桂花。华，同“花”。皎洁：形容桂花之花蕊晶莹、明亮。\n② 欣欣此生意：兰桂如此欣欣向荣、生气盎然的样子。自尔：自然而然地。尔，语助词，无实在意义。佳节：美好的节操。\n③ 林栖者：居于山林的隐者。闻风：闻到轻风送来的兰桂的芬芳。坐：因为。相悦：喜爱兰桂。\n④ 本心：此为语意双关，一指兰桂之根，二指林栖者之美好天性。美人：亦为语意双关，一指貌美之人，二指林栖者。",
+  translate:"",
+  appreciation:"这是张九龄自明品节之作。张九龄是贤相，也是盛唐初期的五言名家，在唐诗发展中地位很高、影响深远。他被贬到荆州以后，写了十二首《感遇》，是一组五言古诗，表现自己复杂的思想感情，诗风一洗六朝铅华，质朴刚劲，寄慨遥深。第一首取意屈原《离骚》“不吾知其亦已兮，苟余情其信芳”，以兰、桂自比，以美德自励。全诗主旨在“草木有本心，何求美人折”二句，意谓贤者志洁行芳，无须求人赏识、博取高名，表现了作者坚贞耿介的品格。前人说：“曲江公诗雅正沉郁，言多造道，体含风骚，五言直追汉魏深厚处。”全诗只是平平道来，不激不厉，看似毫不经意，而深刻的思想自寓其中，令人含咀不尽。",
+  question:""
+},
+{
+  title:"感遇·其四",
+  author:"张九龄",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"江南有丹橘，经冬犹绿林。\n岂伊地气暖，自有岁寒心。\n可以荐嘉客，奈何阻重深！\n运命惟所遇，循环不可寻。\n徒言树桃李，此木岂无阴？",
+  notes:"① 江南：长江以南。丹橘：红橘。古代橘树往北逾淮河即变为枳。\n② 伊：那里，指江南。岁寒心：抵御天气严寒的本性。\n③ 荐：奉献。阻重深：被层层阻隔于深远孤僻之地。\n④ 遇：际遇。循环：周而复始，指命运否极泰来、交替往复。不可寻：不可探寻、没有规律，言自己的政治命运处于进退得失、宠辱盛衰之间，反复变化，无法把握、不可探求。\n⑤ 徒言：没有依据，随便说。树：栽种。此木：即丹橘。",
+  translate:"",
+  appreciation:"这是一首歌咏丹橘的诗，其实也是托物咏志。屈原有《橘颂》，赞美橘树“受命不迁生南国兮”，有坚贞不移的美德。诗人也是南国韶州曲江（今广东韶关）人，贬所荆州又多橘，因此自然受到屈原诗歌的影响而写下此诗。但在表现手法上又有新意：一是用具有“岁寒心”的松柏来相比拟，强调独立不移的品格；二是指出其果实的珍贵，暗示积极的用世精神；三是以桃李来反衬，指出其被忽视的作用。这样更能启人想象，委婉深沉，意蕴宽广。诗中也有对自己遭贬的抱怨、对命运无常的悲叹，但整个精神却是积极向上的，再加上语言清新简练、平和温雅，历来受到传诵。",
+  question:""
+},
+{
+  title:"下终南山过斛斯山人宿置酒",
+  author:"李白",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"暮从碧山下，山月随人归。\n却顾所来径，苍苍横翠微。\n相携及田家，童稚开荆扉。\n绿竹入幽径，青萝拂行衣。\n欢言得所憩，美酒聊共挥。\n长歌吟松风，曲尽河星稀。\n我醉君复乐，陶然共忘机。",
+  notes:"① 终南山：在今陕西省西安市南，秦岭主峰之一，唐代名士多隐居于此。过：拜访。斛斯山人：姓斛斯的隐者，斛斯为复姓。\n② 却顾：回头看。翠微：指苍翠的山林。\n③ 及：至。荆扉：黄荆树条做成的柴门。\n④ 青萝：青青的松萝，即女萝、松萝，一种藤蔓植物。\n⑤ 所憩：休息的地方。憩（qì）：短暂休息。挥：举起酒杯。\n⑥ 长歌：歌声悠扬、婉转。吟松风：语意双关，可理解为吟唱《松风曲》，也可释为歌声与松风唱和、交响。河星：银河星辰。\n⑦ 陶然：快活、欢乐的样子。忘机：忘却机巧之心，淡泊名利，抛却功利。",
+  translate:"",
+  appreciation:"诗写月下访友饮酒情事，当作于诗人初入长安隐居终南山之时。开首点出夜晚和山月，创造出一种幽美景色，笼罩全篇。接着用白描手法，一路按顺序自然写来，处处引人入胜，表现出一派陶然忘机的欢乐，沁人肺腑。全诗风格真率，飘逸清旷而又闲淡入妙，透露出一种俊爽英迈之气，这是李白诗特有的本色。诗中“挥”字用得极妙，本于陶渊明“挥杯劝孤影”句，表现出诗人无拘无束、兴致极高，频频举杯畅饮，以及席间觥筹交错、欢快热烈的气氛，特别生动形象。",
+  question:""
+},
+{
+  title:"月下独酌",
+  author:"李白",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"花间一壶酒，独酌无相亲。\n举杯邀明月，对影成三人。\n月既不解饮，影徒随我身。\n暂伴月将影，行乐须及春。\n我歌月徘徊，我舞影零乱。\n醒时同交欢，醉后各分散。\n永结无情游，相期邈云汉。",
+  notes:"① 不解：不懂得。徒：徒然，白白地。\n② 将：和，偕同。及春：趁着大好春光。\n③ 无情游：抛却世俗情怀的伴侣。游：交游、同伴。相期：相约。邈：远，指高过。云汉：天河，即银河。",
+  translate:"",
+  appreciation:"此诗题下共有四首，这是第一首，当作于玄宗天宝三年（744）作者在京城长安待诏翰林之时。他眼见朝政腐败、官场钩心斗角，有感于谗谄威胁，内心不免时有苦闷，此诗表现了他借酒浇愁的孤独情形。但诗人运用奇思妙想，把天上的明月和自己的影子拉来作陪，一起纵饮欢舞，把一切苦闷驱得烟消云散。因此《唐宋诗醇》说：“千古奇趣，从眼前得之。尔时情景，虽复潦倒，终不胜旷达。”表现出李白豪放不羁的个性和乐观的人生态度。",
+  question:""
+},
+{
+  title:"春思",
+  author:"李白",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"燕草如碧丝，秦桑低绿枝。\n当君怀归日，是妾断肠时。\n春风不相识，何事入罗帏？",
+  notes:"① 春思：春天的情思。\n② 燕：燕地，今河北、辽宁一带，唐代为东北边防要塞，时时抵御契丹、奚等东胡侵扰。秦：秦地，今陕西、甘肃一带。\n③ 怀归日：思念归来的日子。\n④ 罗帏：丝织的帏帐。",
+  translate:"",
+  appreciation:"这是一首写思妇的诗，把秦地妇女对远在燕地边塞的丈夫的思念和对爱情的专一写得真切感人。萧士赟说：“燕北地寒，草生迟。当秦桑低绿之时，燕草方生，兴其夫方萌怀归之心，犹燕草之方生；妾则思君之久，犹秦桑之已低绿也。”结尾问春风，既含怨丈夫不归之意，亦自明贞洁，非外物所能动摇。全诗像一首短小的民歌，运用比兴手法和双关修辞（“丝”谐“思”，“枝”谐“知”），富有风趣而又含蓄委婉。这是古体诗，但开始四句又运用对偶，质朴警策，在散行中又有整饬之感，在短章中把律诗的一些句法与古诗相融合，读来别有风味。",
+  question:""
+},
+{
+  title:"望岳",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"岱宗夫如何，齐鲁青未了。\n造化钟神秀，阴阳割昏晓。\n荡胸生层云，决眦入归鸟。\n会当凌绝顶，一览众山小。",
+  notes:"① 岳：指东岳泰山。\n② 岱宗：指泰山。岱是泰山别称，因泰山为五岳之首、诸山之所宗，故称“岱宗”。齐鲁：今山东省，春秋时泰山之北为齐地、之南为鲁地。青未了：郁郁葱葱，满眼苍翠，绵延不断，一望无涯。\n③ 造化：天地自然的创造力。钟：聚集、汇聚。阴阳：山北阳光较弱为阴，山南阳光明丽为阳。割昏晓：将晨昏明暗划分得很分明，极言泰山之高峻。割：分割、划分。昏晓：黄昏与清晨。\n④ 荡胸：胸襟激荡。生层云：因层层叠叠的云气而产生。决眦：尽量张大眼睛、极度使用目力以远望。决：裂。眦：眼眶。\n⑤ 会当：应当，终当。凌：登临，攀登上去。览：看，环视。",
+  translate:"",
+  appreciation:"现存杜甫诗中有三首作于不同时期的《望岳》，这是第一首，作于青年时期，望的是东岳泰山（另二首望西岳华山、南岳衡山，作于中晚期）。全诗以“望”字驰神运思，前六句从不同角度描写泰山的雄伟高峻和神奇秀丽，动人心魄，结尾写想象中登泰山远望的情景。诗中无一“望”字，而处处是望意，构思巧妙。第一句的“夫”字，马茂元说：“夫，古文中常用的发语词，此用以入诗，造成语气的舒宕，传神地表达了诗人面对泰山的惊诧之感。”最后“会当凌绝顶，一览众山小”二句，造语警拔，气势恢宏，表现出青年诗人非凡的抱负和豪迈向上的宏大气魄，是千古传诵的警句。",
+  question:""
+},
+{
+  title:"赠卫八处士",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"人生不相见，动如参与商。\n今夕复何夕，共此灯烛光。\n少壮能几时，鬓发各已苍。\n访旧半为鬼，惊呼热中肠。\n焉知二十载，重上君子堂。\n昔别君未婚，儿女忽成行。\怡然敬父执，问我来何方。\n问答未及已，驱儿罗酒浆。\n夜雨剪春韭，新炊间黄粱。\n主称会面难，一举累十觞。\n十觞亦不醉，感子故意长。\n明日隔山岳，世事两茫茫。",
+  notes:"① 卫八：姓卫排行第八的人，其人不详。处士：未曾出任过官职的隐者。\n② 动：运行。参（shēn）与商：参星与商星，参星在西、商星在东，如日月此起彼落，永不得相逢。\n③ 鬓发：两颊靠近耳朵边的头发。苍：花白。\n④ 访：寻访、打听。旧：老朋友。\n⑤ 父执：父亲的挚友。执：同“挚”，挚友。\n⑥ 罗：张罗，摆设。\n⑦ 春韭：春天生长的韭菜。剪：把夜雨比喻成剪刀，形容春韭长得整齐，好似被夜雨修剪过一般。间（jiàn）：掺和、夹杂有。黄粱：粟米之一种，古代有黄粱、白粱、青粱之分，黄粱食之有香味，常用以待客。\n⑧ 累：连续，接连不断。觞（shāng）：古代酒具。\n⑨ 子：古代对别人的尊称，相当于“您”，此指老朋友。故意：旧情意，老朋友的深情厚谊。",
+  translate:"",
+  appreciation:"这首诗是杜甫在安史之乱中，乾元二年（759）春从洛阳返回华州途中与老朋友卫八处士相逢所作。首四句唱叹而入，写诗人与老朋友的久别重逢，惊喜之情溢于言外；次八句写人生的聚散无常，发出无限感慨；接下来八句写老朋友全家对诗人的热烈欢迎，殷勤款待，笔端洋溢着温馨；最后四句写诗人的感谢，喟叹会期难再。全诗以自然真率的叙述为主，时时插以感叹，亦叙亦议，极跌宕顿挫之妙，把在动荡离乱中与老友重逢、暂聚一夕的悲喜交集情景写得非常生动逼真，千载之下读来犹然深深感人。这原因主要在一个“真”字，即景真、情真是也。",
+  question:""
+},
+{
+  title:"佳人",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"绝代有佳人，幽居在空谷。\n自云良家子，零落依草木。\n关中昔丧乱，兄弟遭杀戮。\n官高何足论，不得收骨肉。\n世情恶衰歇，万事随转烛。\n夫婿轻薄儿，新人美如玉。\n合昏尚知时，鸳鸯不独宿。\n但见新人笑，那闻旧人哭！\n在山泉水清，出山泉水浊。\n侍婢卖珠回，牵萝补茅屋。\n摘花不插发，采柏动盈掬。\n天寒翠袖薄，日暮倚修竹。",
+  notes:"① 绝代：旷世，举世无双。幽居：深居，隐居。空谷：没有人迹的山谷。空：什么都没有，此指没有人气、寂静无声。\n② 良家子：出身清白、身世高贵的良家子女。汉唐时代，医师、商贾、百工等家庭出身的子女不得称“良家子”。\n③ 关中：指函谷关以西至嘉峪关之间的地区。昔丧乱：过去天下大乱，指安禄山叛乱、入关攻陷长安。\n④ 世情：人情世态。恶（wù）：厌恶。衰歇：衰亡终结。转烛：形容风中之烛摇曳转动不定，比喻人情冷暖因世事兴衰而变幻无常。\n⑤ 夫婿：丈夫，古代妇女称丈夫为夫婿。轻薄儿：轻佻薄情之人。\n⑥ 合昏：即合欢，合欢花朝开夜合，以此比喻对爱情忠贞不渝。\n⑦ 鸳鸯：一种水鸟，雌雄多出双入对，古人以之比喻夫妻恩爱、不离不弃。\n⑧ 在山：比喻在没有污染的纯净环境中。泉水清：比喻为人清白、品行高洁，如深山峡谷里的清泉。泉水浊：比喻人的品格如流出山林、已被污染的泉水一样恶浊不堪。\n⑨ 动：动辄，常常。盈掬：指满把满把尽情地采撷。盈：满。掬：一捧，一把。",
+  translate:"",
+  appreciation:"这是一首弃妇诗，反映在安史之乱中一个女子的不幸遭遇。但它和过去众多的弃妇诗不同，这里写的是一位贵族女子，在战乱中母家遭难，因为暴贫失势而被遗弃的情况，这里表现的既有个人的不幸，更多的是反映了那个特定历史时代所带来的深重苦难。联系杜甫当时政治上见弃、一家人转徙沟壑的处境来看，这位贵族女子身上也投射了作者的影子，诗中“在山泉水清，出山泉水浊”二句，亦不仅仅是女主人公的自明心节，也表明了作者虽被排挤出朝，而决不随波逐流的政治品格。因而，此诗具有鲜明的时代特色，在弃妇诗中别开生面。全诗人物形象鲜明生动，具有典型性，语言也通俗朴素，自然流畅，构成了崭新的艺术意境。",
+  question:""
+},
+{
+  title:"梦李白·其一",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"死别已吞声，生别常恻恻。\n江南瘴疠地，逐客无消息。\n故人入我梦，明我长相忆。\n恐非平生魂，路远不可测。\n魂来枫林青，魂返关塞黑。\n君今在罗网，何以有羽翼？\n落月满屋梁，犹疑照颜色。\n水深波浪阔，无使蛟龙得。",
+  notes:"① 已：了，止。吞声：发不出声音，形容极度悲伤，泣不成声。恻恻：痛苦、悲伤的样子。\n② 瘴疠地：瘴气肆虐、瘟疫横行的地方。瘴：瘴气，产生于热带山林中的湿热、有害空气。疠：瘟疫。逐客：被放逐、罢官之人，此指李白。\n③ 明：明白，知道。\n④ 平生魂：此生此世的魂魄。平生：一生，终生。\n⑤ 罗网：捕鸟用的网谓之罗，渔猎用的网谓之网。\n⑥ 犹疑：迟疑不决的样子。颜色：容貌、脸色。\n⑦ 蛟龙：传说中兴风作浪、引发大水的龙，此指政治恶势力。",
+  translate:"",
+  appreciation:"李白与杜甫是盛唐诗坛上两颗最为璀璨的明星，是中国古典诗歌最高成就的代表者，他们的交往也成为千古佳话。杜甫在青年时期就与大他十岁的李白相识，一见如故，成了至交，但后来长期分离，难通音问。李白于至德元年（756）参加了永王李璘的幕府，次年因李璘兵败而被牵连下狱，后长流夜郎（今贵州桐梓），乾元二年（759）春夏之交行至巫山遇赦，不久还至江夏（今湖北武汉），但当时对李白的行踪传说不一，甚至有人说他已经溺水死去。这年秋天，杜甫流落到秦州（今甘肃天水），听到关于李白的传闻，写下了这两首充满真情的诗歌，寄托深深的忆念。第一首因忆念李白，精诚感通，遂相梦见，细致逼真地刻画了亦幻亦真、迷离恍惚的梦幻心理，表现对友人生死吉凶的关切。开始四句总领全篇忧思，接下来写梦中情形，充满对李白险恶处境的忧虑，也有对他的殷切叮嘱和良好祝愿。诗歌忧念深长，恍惚不定，一片真情挚意纡回激荡于字里行间。",
+  question:""
+},
+{
+  title:"梦李白·其二",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"浮云终日行，游子久不至。\n三夜频梦君，情亲见君意。\n告归常局促，苦道来不易。\n江湖多风波，舟楫恐失坠。\n出门搔白首，若负平生志。\n冠盖满京华，斯人独憔悴。\n孰云网恢恢，将老身反累。\n千秋万岁名，寂寞身后事。",
+  notes:"① 游子：离家在外或久居他乡的人。\n② 频：频频、频繁。\n③ 告归：辞归，辞别回家。局促：焦急不安的神情。苦道：苦口婆心地说，再三表明。\n④ 舟楫：船和桨。\n⑤ 冠盖：指贵族官员头上的冠冕和车乘的篷盖。京华：繁华的京城，此指长安。\n⑥ 斯人：此人，指李白。\n⑦ 网恢恢：此指朝廷的法度宽大、包容。恢恢：广大、宽大的样子。反：反而。累：同“缧”，捆绑，指李白被捕入狱。",
+  translate:"",
+  appreciation:"第二首与第一首角度不同，写频频梦见李白之后作者的感慨。诗中所写的李白虽然仍是梦中形象，但却是作者对李白后半生坎坷遭遇的形象化的高度概括。京城长安冠盖相属，熙熙攘攘，而唯独李白孑然一身，飘零憔悴。谁说天道公平呢？快老了，反而受到下狱、流放的悲惨遭遇！虽然李白必将名垂千古，但那是身后之事了，有谁能理解李白此生的痛苦与寂寞呢？诗中充满愤激之情，其实这也表现出作者对自身遭遇的不平，沉郁苍凉，悱恻动人。",
+  question:""
+},
+{
+  title:"送綦毋潜落第还乡",
+  author:"王维",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"圣代无隐者，英灵尽来归。\n遂令东山客，不得顾采薇。\n既至金门远，孰云吾道非？\n江淮度寒食，京洛缝春衣。\n置酒长安道，同心与我违。\n行当浮桂棹，未几拂荆扉。\n远树带行客，孤城当落晖。\n吾谋适不用，勿谓知音稀。",
+  notes:"① 綦毋潜：王维好友，字孝通，荆南（今江苏宜兴）人。第：古代科举考试的等级，科举考中称“及第”，没有考中则称“落第”。\n② 圣代：圣明之世。英灵：杰出英才。\n③ 东山客：东晋谢安未做官时隐居于东山，故以“东山客”比喻不愿做官的隐者。顾：关心，留恋。采薇：武王灭商，伯夷、叔齐“不食周粟”，隐居首阳山，采薇而食，后人便以“采薇”喻隐居。薇：即巢菜，俗称野豌豆，种子可食，嫩茎和叶可做蔬菜。\n④ 金门：即金马门，汉代文人贤士等候皇帝召见的地方。孰云：哪个说，谁说。吾道非：孔子失意时所说“吾道非耶，吾何为于此？”（《史记·孔子世家》）非：不合理。\n⑤ 寒食：寒食节，古代以冬至后第105天为寒食节，或以清明前两天为寒食节，自寒食至清明断火三日，不生火做饭，故称。京洛：指唐代京城长安及东都洛阳。\n⑥ 同心：同志，志同道合的朋友。违：分别，分离。\n⑦ 桂棹（zhào）：桂木做的船桨。棹：船桨。未几：不久。拂：拭，轻轻擦过。\n⑧ 带行客：指远树挂住了行客的衣带，似乎不忍让行客离去。当：挡住。\n⑨ 吾谋：指赴京应试的打算。适：恰好。不用：没有功用，不成功。",
+  translate:"",
+  appreciation:"这也是一首送别诗，送的是诗人的朋友到京城应试不中落第还乡。凡落第之人，胸中总有块垒，因此全诗的主旨在于劝慰。前四句言因为当今是“圣代”，不许有隐者，所以友人才不得不来应试。次二句说没有考上，是因为没有接近皇上的机会，不是友人自己的问题。接下来四句写在京城置酒送别的情景。再四句想象友人即将远去，流露出难分难舍之意。最后二句劝慰友人不要以落第为意，隐然以知音相许。全诗紧扣题意，次第写来，细密周到，从容不迫，很有亲切感。其中“远树带行客，孤城当落晖”是历来传诵的佳句，写景如绘，而情景交融，把落第士人的悲凉心情和作者的关切之意，都融注其中，读来真切感人。",
+  question:""
+},
+{
+  title:"送别",
+  author:"王维",
+  dynasty:"唐",
+  type:"",
+  theme:"",
+  isRequired:false,
+  poemText:"下马饮君酒，问君何所之。\n君言不得意，归卧南山陲。\n但去莫复闻，白云无尽时。",
+  notes:"① 何所之：去什么地方。之：动词“去”“往”。\n② 不得意：不得志，理想抱负得不到施展。南山：即终南山，在今陕西省西安市南，秦岭主峰之一。陲：边沿地区。\n③ 但：只。",
+  translate:"",
+  appreciation:"这是一首送友归隐的小诗。全诗设为问答，一问一答，如故友相对，极为亲切自然。全诗的关键在末二句，意谓：你去吧，我也不问了，世间的功名富贵总有尽头，而那山间的悠悠白云和美好景色却是无穷无尽的啊！言语之间，表现出诗人对友人归隐的赞许，以及对隐居生活的向往，同时也使得诗歌意境悠远，韵味深长。如果没有后二句，语尽意尽，就索然无味了。",
+  question:""
+},
+{
+  title:"青溪",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"言入黄花川，每逐青溪水。\n随山将万转，趣途无百里。\n声喧乱石中，色静深松里。\n漾漾泛菱荇，澄澄映葭苇。\n我心素已闲，清川澹如此。\n请留盘石上，垂钓将已矣。",
+  notes:"① 清溪：指陕西凤县黄花川，因溪水清澈又称清溪。\n② 言：发语词。\n③ 趣途：走过的路途。趣（qū）：同“趋”，小步快走，奔走。\n④ 声：指溪涧之水声。色：指山林之秀色。\n⑤ 漾漾：水波闪动的样子。菱：一年生草本，根生于泥中，叶浮水面，果实为菱角，壳硬有角，可食。荇：荇菜，多年生草本，根生于泥中，叶浮水面，花黄色，结椭圆形蒴果。澄：水清。葭（jiā）：初生的芦苇。\n⑥ 素：向来。澹：澹泊、恬静。\n⑦ 盘石：巨大的石头，盘通“磐”。将已矣：就将这样了此一生吧。",
+  translate:"",
+  appreciation:"这是一首山水诗，为王维初隐蓝田南山所作，写青溪的优美景色。开始四句总写青溪千回百转、蜿蜒多姿。中间四句是着意之笔：“声喧”二句写水声、水色，湍急潺湲的流水之声与松色掩映的澄碧溪水之色形成对照；“漾漾”二句写水中之物，浮动的菱荇与岸边静静的芦苇浑然一体。整个构成一幅幽深、素净的山水长卷，移步换境，真是“诗中有画”。最后四句以青溪的素淡表明自甘淡泊的心境，一种闲适之趣透出纸上。这正是王维山水诗的特色。",
+  question:""
+},
+{
+  title:"渭川田家",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"斜光照墟落，穷巷牛羊归。\n野老念牧童，倚杖候荆扉。\n雉雊麦苗秀，蚕眠桑叶稀。\n田夫荷锄立，相见语依依。\n即此羡闲逸，怅然吟式微。",
+  notes:"① 渭川：渭水。\n② 墟落：村落。穷巷：幽深、闭塞的小巷。\n③ 野老：平常百姓家的老人。野：指朝廷之外的民间。\n④ 雉：野鸡。雊（gòu）：野鸡叫。秀：谷物扬花吐穗。\n⑤ 荷（hè）：负，扛。依依：留恋不舍的样子。\n⑥ 即此：就此。怅然：失意、心情不畅的样子。式微：《诗经·邶风·式微》“式微，式微，胡不归？”式为句首语气词，微指世事衰微，这里取“胡不归”之意表明自己有归隐之心。",
+  translate:"",
+  appreciation:"这是王维著名的田园诗，描写初夏夕照中的田园风光和农家生活情景，寥寥数笔，简练传神，那墟落牛羊、野老牧童、雉雊桑叶、荷锄田夫，一一如在目前，构成一幅恬然自乐的农家晚归图。全诗不事藻绘，自然亲切，清新明媚，而又韵味深长。霍松林说：“全诗以田家的‘闲逸’反衬官场的惊涛骇浪，以‘牛羊归’、田夫归引出自己的‘胡不归’，景中含情，言外有意。如果仅认为写出了田园风俗画，便失之肤浅了。”是有道理的。",
+  question:""
+},
+{
+  title:"西施咏",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"艳色天下重，西施宁久微。\n朝为越溪女，暮作吴宫妃。\n贱日岂殊众，贵来方悟稀。\n邀人傅脂粉，不自著罗衣。\n君宠益娇态，君怜无是非。\n当时浣纱伴，莫得同车归。\n持谢邻家子，效颦安可希！",
+  notes:"① 西施：春秋末年越国美女，古代“四大美女”之一，苎萝（今浙江诸暨）人。据《吴越春秋》，越王勾践被吴王夫差打败后施美人计献西施，夫差沉溺美色荒政，终为越所灭；吴灭后一说西施被沉长江，一说随范蠡泛舟入五湖。\n② 天下重：使天下人景仰。重：重视、景仰。宁：岂。微：地位卑贱，西施出身贫贱，曾卖柴为生。\n③ 越溪女：越王发现西施时，她正与同伴在若耶溪边浣纱。\n④ 贱日：贫贱时。殊：不同。众：一般普通人。方：才。悟：明白。\n⑤ 傅（fū）：涂、抹。著（zhuó）：穿。罗：轻巧柔软的丝织品。\n⑥ 怜：爱，爱怜。\n⑦ 浣：洗涤。莫：没有谁。\n⑧ 持谢：奉劝、奉告。邻家子：指东施。效：效仿。颦：皱眉头。希：希求、指望。《庄子·天运》载东施效西施“捧心而颦”，人皆吓跑。",
+  translate:"",
+  appreciation:"古来歌咏西施的作品很多，但这首诗却能“别寓兴意”，“以避雷同剿说，此别行一路法也”（沈德潜《说诗晬语》）。西施初为越溪贫女，后为越王所得，培训三年献与吴王，很得宠信。诗歌即通过此事，感慨世事炎凉冷暖、反复无常，表现了对富贵忘本、泯灭是非、厌弃贫贱之交等丑恶社会现象的深深不满。诗歌重在议论，但议论寓于平静细致的叙述之中，让人味而得之，所以读来没有说教味，没有枯燥感。",
+  question:""
+},
+{
+  title:"秋登兰山寄张五",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"北山白云里，隐者自怡悦。\n相望始登高，心随雁飞灭。\n愁因薄暮起，兴是清秋发。\n时见归村人，沙行渡头歇。\n天边树若荠，江畔洲如月。\n何当载酒来，共醉重阳节。",
+  notes:"① 兰山：实指万山。张五：指张子容，时与孟浩然同隐襄阳，张子容行八，应为张八。\n② 相望：即望着你。相：指代性副词。\n③ 薄暮：黄昏将至。薄：迫近。\n④ 沙行：行于沙尘道中。\n⑤ 若荠：形容远望天边之树细小如荠菜。荠（jì）：荠菜，多年生草本，开白花，可入药、做野菜。\n⑥ 重阳节：旧俗农历九月初九为重阳，古人以九为阳数。据《续齐谐记》，重阳节始于费长房劝桓景带茱萸囊登山饮菊酒避祸，故民间有登高、会饮、赏菊之俗。",
+  translate:"",
+  appreciation:"古代有重阳节登高怀远的风俗，此诗即重阳之作。诗歌写薄暮时分登山望友所见，寄寓对朋友的深切思念。也许许久不见，心里牵连万端，于是登高相望、一寄愁思，这行动本身就含着对朋友的一片深情。而眼中所见，那归飞的大雁、渡头晚归的村人、如荠的远树、似月的沙洲，以及笼罩一切的苍茫暮色，无一不牵动怀人的愁思。因此他多么希望友人载酒而来，把酒倾谈，欢度重阳。全诗平淡清醇，景中含情，情景浑融，真情自然流露，境界清幽高远。“天边树若荠，江畔洲如月”，摹写细致逼真，形象生动。",
+  question:""
+},
+{
+  title:"夏日南亭怀辛大",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"山光忽西落，池月渐东上。\n散发乘夜凉，开轩卧闲敞。\n荷风送香气，竹露滴清响。\n欲取鸣琴弹，恨无知音赏。\n感此怀故人，中宵劳梦想。",
+  notes:"① 辛大：姓辛，排行第一，孟浩然友人，生平名字不详。\n② 山光：照在山上的太阳光。池月：池边月色。\n③ 轩：窗户。闲敞：悠闲空旷之处，敞指屋无壁。\n④ 知音：相互了解、志趣相投的知己。《吕氏春秋·本味》载楚人俞伯牙摔琴谢知音的故事。",
+  translate:"",
+  appreciation:"这也是怀念友人之作。前六句写夏日初夜南亭景色，金乌西坠，玉兔东升，荷风送香，竹露滴响，环境恬静而幽雅。“荷风送香气，竹露滴清响”写景细致入微，清爽宜人，韵致悠远，是不可多得的佳句。而诗人散发乘凉、开轩闲卧，又显得闲适潇洒。然而这一切背后隐隐透出孤独感，因此接下来四句写本想弹琴而恨无知音的落寞，更增对故人的怀念，以致半夜独思成梦，不能自已。诗歌前后过渡自然，接逗无痕，境界高雅闲适，又流露淡淡孤寂，两者自然交融，正是作者特有风格。",
+  question:""
+},
+{
+  title:"宿业师山房待丁大不至",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"夕阳度西岭，群壑倏已暝。\n松月生夜凉，风泉满清听。\n樵人归欲尽，烟鸟栖初定。\n之子期宿来，孤琴候萝径。",
+  notes:"① 师：对高僧的尊称。丁大：即丁凤，诗人的朋友。\n② 度：翻越。壑：山沟。倏：忽、转眼间。暝：昏暗。\n③ 满清听：满耳都是清扬激越的声音。\n④ 欲：将要。烟鸟：暮霭烟云中的归鸟。\n⑤ 之子：此子、这位先生。之：此。子：尊称，相当于“您”。期：邀约、约好时间。宿：过夜。萝径：女萝掩映的小径，萝指女萝、松萝、茑萝等爬蔓植物。",
+  translate:"",
+  appreciation:"这是一首写等待朋友到来的诗。等待的地方在“山房”即僧舍，很清静；等待的时间在傍晚，易撩人愁思。诗人精心布置典型环境，为怀人创造感人氛围。前六句具体勾画月夜山寺静谧清幽的景色，美妙动人，“度”字准确传神。“松月生夜凉，风泉满清听”，清人王寿昌《小清华园诗谈》称其“可以照耀古今，脍炙人口”，“当与日星河岳同垂不朽”。末二句写诗人抱琴在萝径中等待友人的孤影，一片真情深情，溢于言外，感人至深。",
+  question:""
+},
+{
+  title:"同从弟南斋玩月忆山阴崔少府",
+  author:"王昌龄",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"高卧南斋时，开帷月初吐。\n清辉淡水木，演漾在窗户。\n荏苒几盈虚，澄澄变今古。\n美人清江畔，是夜越吟苦。\n千里其如何，微风吹兰杜。",
+  notes:"① 从弟：堂弟。山阴：今浙江绍兴。崔少府：疑指诗人崔国辅，少府是唐人对县尉的称呼。\n② 帷：四周的帷幕。吐：出现、放射光芒。\n③ 水木：树木倒影在水中的影子。演漾：水面微波荡漾。\n④ 荏苒：时间不知不觉过去。盈虚：月之圆缺，盈为满、虚为空。澄澄：月色如水般清亮澄静。\n⑤ 美人：所思慕的人，指崔少府。越吟：王粲《登楼赋》“庄舄显而越吟”，越人庄舄在楚做官显贵，病中仍唱越国小调思乡，此处想象崔少府思乡咏怀。\n⑥ “千里”句：语出谢庄《月赋》“隔千里兮共明月”。兰杜：兰草和杜衡，皆为香草。",
+  translate:"",
+  appreciation:"这是一首望月怀人的诗。前六句写玩月，夜月初上，清辉泻入池水，笼罩树木，照上窗户，一片清幽。想到月亮的阴晴圆缺，不觉生出岁月流逝、世事多变的感慨。后四句自然转到怀人，想象远在山阴的友人正独自在月下苦吟，又念其美名远扬，于是生出无限思慕。诗中虽未具体写从弟，但兄弟双双玩月的亲密自可想见，以兄弟的双衬夜月的孤，再衬友人的单，对友人的思念便表达得曲折深婉，非常深刻，体现出作者的匠心。",
+  question:""
+},
+{
+  title:"寻西山隐者不遇",
+  author:"丘为",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"绝顶一茅茨，直上三十里。\n扣关无僮仆，窥室惟案几。\n若非巾柴车，应是钓秋水。\n差池不相见，黾勉空仰止。\n草色新雨中，松声晚窗里。\n及兹契幽绝，自足荡心耳。\n虽无宾主意，颇得清净理。\n兴尽方下山，何必待之子。",
+  notes:"① 绝顶：最高峰。茅茨：茅屋，茨指用芦苇、茅草盖的屋顶。\n② 关：门闩，引申为门。僮仆：奴仆。窥：从小孔或门缝里看。惟：只。\n③ 巾柴车：给柴车挂帷幔，准备出行，引申为驾柴车。柴车：简陋的车子。钓秋水：垂钓于秋水之上。\n④ 差池：差错，指彼此错过。黾勉：勤勉、努力。仰止：极度景仰、敬慕。\n⑤ 及兹：到此。契：相契合。荡：荡涤、洗涤。\n⑥ 之子：此子、这位先生，指西山隐者。",
+  translate:"",
+  appreciation:"这是一首表现隐逸情趣的诗，构思别致。前八句写自己辛苦爬了三十里山路到山顶寻访隐者，却杳无人迹，除案几外连僮仆也没有，想是乘车外出或钓鱼去了，不胜怅惋。接着笔锋一转，把重心移到对隐者环境的描写：新雨草色、晚窗松声，处处幽绝，一片清静，作者从而获得自悟理趣的满足。“兴尽方下山，何必待之子”，虽不遇，却因不遇而另有所遇，饶有兴味，把“不遇”写得曲折深致，表现了对现实人生决不黏着的超旷态度和脱去凡俗的闲适情怀。",
+  question:""
+},
+{
+  title:"春泛若耶溪",
+  author:"綦毋潜",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"幽意无断绝，此去随所偶。\n晚风吹行舟，花路入溪口。\n际夜转西壑，隔山望南斗。\n潭烟飞溶溶，林月低向后。\n生事且弥漫，愿为持竿叟。",
+  notes:"① 若耶溪：在今浙江绍兴市南若耶山下，北流入镜湖，相传为西施浣纱处，又称浣纱溪。\n② 幽意：寻幽探奇的雅兴。偶：偶然巧合、巧遇。\n③ 花路：鲜花掩映的小路。\n④ 际：到、接近。南斗：南斗星。\n⑤ 潭烟：江潭上泛起的烟霭。溶溶：水面宽广浩渺的样子。\n⑥ 生事：世事，指仕途际遇。弥漫：充满，形容宦海沉浮不定。持竿叟：钓鱼翁，持为拿着，叟为老人。",
+  translate:"",
+  appreciation:"这首诗写春天月夜在若耶溪泛舟的所见所感，风景清新明丽。“晚风吹行舟，花路入溪口”，诗句轻快，一开始就把读者带入美妙境界，令人神清气爽，去领略春江夜月风光。接着随舟移境换，转入幽深的西壑，那天上星斗、潭水雾气、林杪月亮，交织成一幅朦胧幽深的美丽图画，使人恍若置身仙境。这清幽深邃的环境让作者乐而忘返，想到世事渺茫难料，真想持竿垂钓、永隐于此，表现出对若耶溪美景的深情留恋和超然尘世的理想追求。诗歌按时间顺序信手写来，自然流畅，把幽美意境与脱俗情怀交融，怡然自得之情见于言外。",
+  question:""
+},
+{
+  title:"宿王昌龄隐居",
+  author:"常建",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"清溪深不测，隐处唯孤云。\n松际露微月，清光犹为君。\n茅亭宿花影，药院滋苔纹。\n余亦谢时去，西山鸾鹤群。",
+  notes:"① 隐居：归隐的居所。\n② 犹：仍然，尤其是。\n③ 宿：住，指留下、映照。药院：种药的院落。滋：生。\n④ 余：我。谢时：辞别时世、告别尘世。西山：指武昌市西的樊山。鸾鹤：指隐者高人，鸾为传说中状如野鸡、有五彩纹的神鸟。群：聚集。",
+  translate:"",
+  appreciation:"这是一首有名的山水诗。沈德潜说：“清澈之笔，中有灵悟。”（《唐诗别裁集》）诗歌描写作者的好朋友、著名诗人王昌龄曾经隐居过的故园的山水，抒发对友人的深切思念和希望一同归隐的志愿。全诗的重点在前六句，作者选取清溪、孤云、松月、花影、苔纹这些自然意象，构成一幅优美清幽的画图，环境深远幽僻，隐者虽没有出场，但他清高的品格已跃然纸上，表现出作者的钦慕之情。诗即据此托物言志，寄兴高远，神情韵味俱佳。",
+  question:""
+},
+{
+  title:"与高适薛据登慈恩寺浮图",
+  author:"岑参",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"塔势如涌出，孤高耸天宫。\n登临出世界，磴道盘虚空。\n突兀压神州，峥嵘如鬼工。\n四角碍白日，七层摩苍穹。\n下窥指高鸟，俯听闻惊风。\n连山若波涛，奔走似朝东。\n青槐夹驰道，宫馆何玲珑！\n秋色从西来，苍然满关中。\n五陵北原上，万古青濛濛。\n净理了可悟，胜因夙所宗。\n誓将挂冠去，觉道资无穷。",
+  notes:"① 慈恩寺：在今陕西西安，公元646年唐高宗做太子时为母亲文德皇后而建，故名；公元652年玄奘建大雁塔，藏其从印度取回的梵文佛经。浮图：梵语“佛陀”音译，此指慈恩寺佛塔。\n② 世界：佛教术语，意为宇宙，世指时间、界指空间，此指尘世、人间。磴：踩、踏。\n③ 突兀：高耸的样子。峥嵘：高峻的样子。鬼工：鬼斧神工。\n④ 碍：阻挡。摩：挨、接近、迫近。苍穹：天空，苍为青色，因天空为蓝色且呈穹隆形，故称。\n⑤ 连山：连绵的群山。\n⑥ 驰道：可纵马奔驰的道路。玲珑：雕琢精巧、细致。\n⑦ 关中：指函谷关以西至陇关之地，后指陕西地区。\n⑧ 五陵：指汉代五座皇陵，即长陵、安陵、阳陵、茂陵、平陵，俱在长安之北。\n⑨ 净理：指佛学张扬的人心清净的妙理。了：完全。可悟：可领悟理解。胜因：指佛学“因果”中好的“因”。夙：一向、素来。宗：尊奉、推崇。\n⑩ 挂冠：挂起官帽、弃官而去。《后汉书·逸民传》载逢萌解冠挂东都城门，浮海客于辽东。觉道：大觉之道，指佛学。资：助，使更加。",
+  translate:"",
+  appreciation:"慈恩寺浮图即今西安大雁塔。天宝十一年（752）秋，岑参与杜甫、高适、薛据、储光羲同登该塔，高适、薛据率先作诗纪游，岑参与杜甫都有和作，现薛诗已佚，只存高、岑、杜的诗。翁方纲《石洲诗话》说：“古人唱和，自生感激。若慈恩寺塔之咏，并见雄宕，率由兴象互相感发。”诗写登塔所见所感，重点在所见，突出一个“高”字。起笔“涌”“耸”二字，起势突兀，拔地顶天；接着正面写塔“碍白日”“摩苍穹”，极言其高；然后下看飞鸟、俯听惊风，远观山若波涛、青槐夹道，放眼关中秋色西来、五陵青濛，视野由近而远，不断扩大，从不同角度调动视觉、听觉，烘托塔的高大雄伟、挺拔不凡，生动形象，令人惊叹。结尾出尘之想自然而水到渠成。全诗意境高远，笔力奇恣雄健，体现出作者特有的风格。",
+  question:""
+},
+{
+  title:"贼退示官吏 并序",
+  author:"元结",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"昔岁逢太平，山林二十年。\n泉源在庭户，洞壑当门前。\n井税有常期，日晏犹得眠。\n忽然遭世变，数岁亲戎旃。\n今来典斯郡，山夷又纷然。\n城小贼不屠，人贫伤可怜。\n是以陷邻境，此州独见全。\n使臣将王命，岂不如贼焉！\n今彼征敛者，迫之如火煎。\n谁能绝人命，以作时世贤？\n思欲委符节，引竿自刺船。\n将家就鱼麦，归老江湖边。",
+  notes:"① 原序：癸卯岁，西原贼入道州，焚烧杀掠，几尽而去。明年，贼又攻永，破邵，不犯此州边鄙而退，岂力能制敌欤？盖蒙其伤怜而已！诸使何为忍苦征敛！故作诗一篇以示官吏。癸卯岁指公元763年（广德元年）。西原贼指南方少数民族西原人，活动于今广西境内。道州治今湖南道县，永为永州（今零陵），邵为邵州（今邵阳）。边鄙：边疆。蒙：承蒙。伤怜：怜悯。\n② 昔岁：往年。当：正对着。\n③ 井税：古代有井田制，后以井税代称赋税，此指唐代按户征收的租、庸、调。常期：固定有规律的日期。日晏：天色已晚，晏为晚、迟。\n④ 遭世变：指遭逢安史之乱。亲戎旃（zhān）：亲自从军，参与军事，戎为军队，旃为旌旗。\n⑤ 典：主管。山夷：山中蛮夷，指西原人。纷然：众多纷乱，形容大肆侵扰。\n⑥ 邻境：指相邻的永、邵二州。见全：被保全，见为被。\n⑦ 委符节：抛弃符节以示弃官，委为丢弃。符节为朝廷传达命令、征调兵将的凭证，双方各执一半以验真假。刺船：撑船。\n⑧ 将：携、带。就鱼麦：到有鱼麦的地方隐居。",
+  translate:"",
+  appreciation:"这是作者在代宗广德二年（764）就任湖南道州刺史后所作。这里的“贼”指西原“蛮”，是一种蔑称。全诗的关键在“使臣将王命，岂不如贼焉”二句。作者到任前，西原“贼”曾“焚烧杀掠”，后因城小民贫而放弃不扰，“贼”犹有不忍人之心；然而作者一到任，上司立即要求重征暴敛，“迫之如火煎”，比“贼”还凶狠。两相比较，官不如“贼”，昭然若揭。这深刻反映了当时的社会现实，无情鞭挞了鱼肉人民的官吏，表现出对水深火热中人民的深切同情。自然，以一边远之州的区区刺史改变不了整个现实，只好独善其身，希望归老江湖，表现出作者的良心。诗歌语言质朴平易，深情内蕴，抒发了愤世忧民的仁者情怀。",
+  question:""
+},
+{
+  title:"郡斋雨中与诸文士燕集",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"兵卫森画戟，宴寝凝清香。\n海上风雨至，逍遥池阁凉。\n烦疴近消散，嘉宾复满堂。\n自惭居处崇，未睹斯民康。\n理会是非遣，性达形迹忘。\n鲜肥属时禁，蔬果幸见尝。\n俯饮一杯酒，仰聆金玉章。\n神欢体自轻，意欲凌风翔。\n吴中盛文史，群彦今汪洋。\n方知大藩地，岂曰财赋强。",
+  notes:"① 郡斋：州府衙门中供公事之余休憩的书斋，郡指苏州，时韦应物任苏州刺史。燕集：即宴集，设宴饮酒聚会。\n② 兵卫：守护的卫兵。森：像树林一样密密站立。画戟：古代饰有图画的兵器。宴寝：安逸舒适的寝室，指郡斋。清香：清新爽人的香味。\n③ 池阁：池边小阁，亦指郡斋。\n④ 烦疴：因操劳、烦热等郁结的疾病。疴（kē）：病。\n⑤ 居处崇：住处壮观宏丽，崇为高耸。睹：看见。斯民：指苏州百姓，斯为这。康：安康。\n⑥ 理会：通达情理，知会曲直。是非遣：排遣官场中的是是非非。性达：天性旷达、心胸开阔。形迹：形影、踪迹。\n⑦ 鲜肥：指鱼和肉。时禁：唐代每年正月、五月、九月禁止渔猎、屠戮生灵，燕集在五月，故称“属时禁”。见：被。\n⑧ 俯：低头，与“仰”相对。聆：听。金玉章：比喻文士的诗章读来有金玉之声。\n⑨ 神欢：精神欢悦。凌：乘、驾。\n⑩ 吴中：战国时苏州为吴国国都，故称。彦：才学之士。汪洋：形容群彦诗文如汪洋大海气势磅礴。\n⑪ 大藩地：指苏州是古代诸侯国，属大州大郡，藩为分封给诸侯王的封国。",
+  translate:"",
+  appreciation:"这首诗是韦应物晚年（贞元五年，789）在苏州任刺史时作。张文荪《唐诗清雅集》称：“兴起大方，逐渐叙次，情词蔼然，可谓雅人深致。末以文士胜于财赋，成为深识至言，是通首归宿处。”此诗的高处，在于写官僚燕集而能想到民瘼，非一般泛泛之作。“自惭居处崇，未睹斯民康”，在雨中燕集的欢乐中又感慨系之，曲折致意，思想深厚。后来白居易作苏州刺史时刻此诗于石，在《吴郡诗石记》中说：“韦在此州，歌诗甚多，有《郡斋》诗云‘兵卫森画戟，燕寝凝清香’，最为警策。”受到后人的称道。",
+  question:""
+},
+{
+  title:"初发扬子寄元大校书",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"凄凄去亲爱，泛泛入烟雾。\n归棹洛阳人，残钟广陵树。\n今朝为此别，何处还相遇。\n世事波上舟，沿洄安得住。",
+  notes:"① 扬子：扬子江，古代宜昌以下长江称扬子江，常代称长江。元大：生平不详。校书：校书郎简称，唐代秘书省、弘文馆官职，掌管校勘书籍。\n② 去：离别。亲爱：指亲密朋友。泛泛：形容船只在没有尽头的长江上漂泊。\n③ 归棹：归舟，棹为船桨，常指代船。残钟：形容舟行渐远，钟声渐微。广陵：即扬州。\n④ 沿：顺流直下。洄：逆水而上。安得住：言人生如波上行舟，或顺或逆，哪里有停止的时候。",
+  translate:"",
+  appreciation:"这首诗写离别友人的依依情怀。当时诗人回洛阳，乘船由长江转大运河到扬州，诗即作于扬州，寄别扬州朋友元大。起二句连用两对叠字，把惜别之意表达得亲切而自然。“归棹”二句向称佳句，妙在只点出人和物，情感含蕴不露。沈德潜说：“写离情不可过于凄惋，含蓄不尽，愈见真情。”（《唐诗别裁集》）正是指此。“今朝”二句淡淡道来，末二句对朋友聚散无常、世事多变发出感喟。这一切都只是眼前景、口头语，然而情景交融，在平易浅淡中露出一片真情。",
+  question:""
+},
+{
+  title:"寄全椒山中道士",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"今朝郡斋冷，忽念山中客。\n涧底束荆薪，归来煮白石。\n欲持一瓢酒，远慰风雨夕。\n落叶满空山，何处寻行迹。",
+  notes:"① 全椒：今安徽全椒。山：指全椒西15公里处的神山。\n② 山中客：指山中道士。\n③ 束：捆。荆薪：用作柴火的荆条。煮白石：《晋书·鲍靓传》载鲍靓入海遇风，饥甚，取白石煮食之。这里用以点染道士的仙风道骨。\n④ 夕：傍晚，日落时分。",
+  translate:"",
+  appreciation:"此诗作于滁州刺史任上，是作者的代表作，表现对山中道士的深厚友情和惦念，诗意清远闲适。全诗的关键在一个“冷”字，由自己在郡斋中的冷推想到山中道士的冷，然后生出惦念，时而想到他在涧底束薪、归煮白石，时而想到自己应送酒前去，为其御雨夜之寒，写得切切实实。然而到最后二句，却忽然宕开，转出空山叶落、行迹杳然的萧疏空阔意境，好像说既然无处可寻又何必去寻？诗意由实而虚，一片空灵，使全诗境界幽远，留下巨大的想象空间，韵味无穷。这也就是此诗的妙处所在。",
+  question:""
+},
+{
+  title:"长安遇冯著",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"客从东方来，衣上灞陵雨。\n问客何为来，采山因买斧。\n冥冥花正开，飏飏燕新乳。\n昨别今已春，鬓丝生几缕。",
+  notes:"① 冯著：韦应物同时代人，亲历安史之乱，曾在广州刺史李勉署中任录事，在长安、洛阳、缑氏等地做过小官。\n② 灞陵：即灞上，汉文帝陵墓所在地，位于今西安市东南。\n③ 采山：采伐山上的树木。\n④ 冥冥：冥迷深远，形容细细的春雨迷迷濛濛、纷纷扬扬。飏飏：形容新生小燕子借助风力、展翅翻飞，飏为飞扬、飘扬。\n⑤ 鬓丝：指双鬓生出的白发。",
+  translate:"",
+  appreciation:"冯著曾做过广州刺史兼岭南节度使李勉的幕府录事，这首诗大约作于大历末年，冯从广州回，在长安与作者相聚，因失意而有归隐之心。诗歌不直接劝慰，而是通过描绘春天的明媚景象，展现眼前美景，暗示友人要心情乐观、珍惜时光，用意婉转。诗中两用探询语气问客，声口宛然，很是亲切，表现出对友人的深切关心。全诗文字明白如话，如同口语，但“冥冥”二句又对偶工整，显得精巧，二者结合很妙。宋人刘辰翁说：“不能诗者，亦知是好！”（高棅《唐诗品汇》）",
+  question:""
+},
+{
+  title:"夕次盱眙县",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"落帆逗淮镇，停舫临孤驿。\n浩浩风起波，冥冥日沉夕。\n人归山郭暗，雁下芦洲白。\n独夜忆秦关，听钟未眠客。",
+  notes:"① 次：留、止。盱眙（xū yí）：今江苏盱眙，位于淮河南岸。\n② 落帆：卸落船帆。逗：逗留、停驻。淮镇：淮河小镇，指盱眙。舫：船。临：到。驿：驿站，古代供官府更换传递公文的驿马、车辆，以及中途休息食宿的地方。\n③ 浩浩：水势浩大的样子。冥冥：昏暗、幽暗。\n④ 山郭：山村和城市，城外围加筑的城墙叫郭，常代指城市。芦洲：遍开芦花的沙洲，洲为水中陆地。\n⑤ 独夜：夜晚独自一人。秦关：指陕西，陕西古代属秦地、多关隘，故称。未眠客：夜难成眠、客居他乡的游子，此诗人自称，客为离乡背井、寄居他乡的人。",
+  translate:"",
+  appreciation:"此诗写作者泊舟淮水孤驿，深念家乡关中的旅途客思。诗中特意运用落帆孤驿、风起日沉、郭暗洲白等易于引发客思的意象，造成一种凄黯的氛围，把客思寄寓其中，让读者自去体会。最后二句，又用“独夜”钟声和“未眠客”点醒主题，与前文互相映发，使客思更加浓烈而深长。全诗看似平淡，手法上却很讲究，不露痕迹。这首诗除平仄而外，又很像律诗，整体安排和句式自然精巧，是古诗和律诗的巧妙结合。",
+  question:""
+},
+{
+  title:"东郊",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"吏舍跼终年，出郊旷清曙。\n杨柳散和风，青山澹吾虑。\n依丛适自憩，缘涧还复去。\n微雨霭芳原，春鸠鸣何处？\n乐幽心屡止，遵事迹犹遽。\n终罢斯结庐，慕陶真可庶。",
+  notes:"① 吏舍：诗人居住的官署。跼（jú）：束缚、拘束。旷清曙：曙色中清丽幽远的郊野风景令人心旷神怡，旷为心胸开阔。\n② 散和风：柳枝在和煦春风中像头发一样飘散开。澹吾虑：让心中的忧虑被冲淡，虑为思虑，澹即淡、使澄静。\n③ 依丛：靠着树丛。适：正好。缘涧：沿着山涧。还复去：来又去，形容徘徊踌躇、不愿离去。\n④ 霭：云雾，形容烟雨迷茫、笼罩芳原。\n⑤ 乐幽：喜爱清静、幽居。遵事：遵奉王事、给朝廷办事，指做官。犹：还、仍。遽：急速匆忙。\n⑥ 斯：这里。结庐：修建庐舍，庐为简陋房舍，陶潜《饮酒》“结庐在人境，而无车马喧”。慕陶：仰慕陶潜，陶潜字元亮、一字渊明。可庶：可以接近、效仿，庶为庶几、差不多。",
+  translate:"",
+  appreciation:"做官、办公、处理事务是烦人的事情，工作之暇外出郊游就格外显得放松而情趣悠然。这首诗就是写这种感受。开始一句点出官身不自由，已有无数郁闷隐含其中。接下来纵笔挥洒，写出郊游所见大自然春天的无限美景，心旷神怡，如鸟出樊笼，翩然自喜，与前面形成强烈对照，表现出自己的志愿，要像陶渊明那样辞官归隐，过自由自在的生活。诗歌也尽量模仿陶诗风格，清新明丽，真率自然，虽然不可能达到陶诗的化境，但也是学陶的佳作。",
+  question:""
+},
+{
+  title:"送杨氏女",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"永日方慽慽，出行复悠悠。\n女子今有行，大江溯轻舟。\n尔辈苦无恃，抚念益慈柔。\n幼为长所育，两别泣不休。\n对此结中肠，义往难复留！\n自小阙内训，事姑贻我忧。\n赖兹托令门，任恤庶无尤。\n贫俭诚所尚，资从岂待周？\n孝恭遵妇道，容止顺其猷。\n别离在今晨，见尔当何秋。\n居闲始自遣，临感忽难收。\n归来视幼女，零泪缘缨流。",
+  notes:"① 杨氏女：诗人的女儿嫁与杨家，故称。\n② 永日：整日。方：才、刚。慽慽：忧伤的样子。出行：离开家。悠悠：忧思绵长。\n③ 有行：离家出行，有为虚词。溯：逆流而上。\n④ 尔辈：指诗人的几个子女。无恃：没有依靠，特指儿女失去母爱。抚念：抚养教育儿女的思虑，念为想法。益：更、加倍。\n⑤ 结中肠：郁积于肠中，指极度悲伤。义往：道理上应当去（出嫁），言女大当嫁乃人之常情，《礼记》“女子二十而嫁，义当往也”。\n⑥ 阙：同“缺”，缺乏。内训：女孩子的闺阁教育。事姑：事奉婆婆。贻：留、给。\n⑦ 赖兹：赖于此。托令门：把女儿托付给好人家，令门是诗人对女婿家的客气称呼。任恤：爱怜、体恤。尤：怨尤、责怪。\n⑧ 资从：女儿的嫁妆。周：周全、齐备。\n⑨ 孝：对公婆孝敬。恭：对丈夫恭顺。容止：仪态举止。猷：常道、规矩。何秋：何年。\n⑩ 居闲：闲居无事时，指平时。自遣：自我排遣。临感：临行告别时的感伤。\n⑪ 零泪：泪下如雨，零为下雨。缘：沿着、顺着。缨：古代少女定婚后所系的五彩飘带，表示即将出嫁。诗人由此联想到小女儿不久也将出嫁、舍己而去，于是情难自禁。",
+  translate:"",
+  appreciation:"这是一首送女出嫁的诗，写得感人肺腑。按理说，送女出嫁是一件高兴的事，但全诗却笼罩着一片愁雾，悲悲戚戚。原因有三：一是女儿自幼丧母，是由当父亲的一手拉扯大的，舍不得离去；二是自小缺乏母亲的闺门教养，怕到婆家处不好关系、受到欺负；三是还有一向由她抚养的小妹妹在家，大女一去，小妹何堪？想到这些，诗人禁不住老泪纵横，泪水打湿了帽带。这首诗取材于平常家事，语言质朴无华，但在反复感叹中叮咛告诫，情真意切，感人至深。好诗是真情的自然流露，此诗可以当之。",
+  question:""
+},
+{
+  title:"晨诣超师院读禅经",
+  author:"柳宗元",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"汲井漱寒齿，清心拂尘服。\n闲持贝叶书，步出东斋读。\n真源了无取，妄迹世所逐。\n遗言冀可冥，缮性何由熟？\n道人庭宇静，苔色连深竹。\n日出雾露馀，青松如膏沐。\n澹然离言说，悟悦心自足。",
+  notes:"① 诣：到。超师：法号曰超的僧人。禅经：佛教禅宗的经典。\n② 汲井：从井中打水。拂尘服：拭去衣服上的尘土。\n③ 贝叶书：即佛教经典，印度生长贝多罗树，其树叶可书写，僧人用贝叶抄写佛经，称贝叶经，流传甚少、极为珍贵。步：行走，古人以抬脚两次为一步。\n④ 真源：真理之本源。了：全。无取：没有人去获取探求。妄迹：虚妄的事物。\n⑤ 遗言：禅学大师留给后人的典籍。冀：希望。可冥：能通过深思熟虑而领悟。缮性：修养心性。何由熟：什么方法途径才能使自己的心性成熟。\n⑥ 道人：得道之人，指超师。庭宇：庭园和屋舍，宇本义为屋檐。\n⑦ 雾露馀：晨雾和露珠残留在枝叶上。膏沐：古代妇女润发用的油膏，此处形容雾露中的青松滋润清秀，像刻意打扮、抹了一层油脂。\n⑧ 澹然：澹泊宁静的样子。离言说：疑为“意言说”之误，指诗人推崇的老庄学说“言者所以在意，得意而忘言”（《庄子·外物》）。悟悦：悟“道”的快乐。",
+  translate:"",
+  appreciation:"诗写作者在苦闷中希望通过阅读佛经得到解脱，开始四句写得非常郑重而虔诚。但是读后却发现佛经上的内容与自己奉行的修身养性原则大相径庭，不免感到失望。这时，倒是僧院静静的庭宇、绿苔与深竹、日光映照下带露的青松，显得清幽宁静，使人澄心静虑，不仅得到视觉的愉悦，也仿佛从中悟出了什么道理，获得了心理上的满足。诗歌语言清新自然，意境幽深宁静，体现出作者自家的风格。",
+  question:""
+},
+{
+  title:"溪居",
+  author:"柳宗元",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"久为簪组束，幸此南夷谪。\n闲依农圃邻，偶似山林客。\n晓耕翻露草，夜榜响溪石。\n来往不逢人，长歌楚天碧。",
+  notes:"① 溪居：指柳宗元在湖南零陵愚溪旁的居所。诗人被贬永州时，曾居零陵冉溪之东南，且自将冉溪更名为愚溪。\n② 簪组：指被出仕为官所束缚，簪为把官帽别在头发上的针形首饰，组为官服上的装饰绶带，束为捆绑束缚。南夷：本指南方少数民族，此指永州。春秋战国时永州属楚地，故末句称“楚天”。谪（zhé）：被贬官或被流放。\n③ 榜（bàng）：划船。\n④ 长歌：歌声悠扬绵长。",
+  translate:"",
+  appreciation:"这是一首表现作者谪居湖南永州闲居生活的诗，表面上看，离开波谲云诡的政治中心长安，来到这荒远之地，与农圃山林为邻，与露草溪石为伴，好像很悠闲适意。其实，作者心中翻卷着不平的波澜，“幸此南夷谪”是愤激之词，“来往不逢人，长歌楚天碧”更表现出一种无可奈何的孤独和怨屈难伸的悲愤。诗意在平淡中寓清峭，非常深曲。",
+  question:""
+},
+{
+  title:"塞上曲",
+  author:"王昌龄",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"蝉鸣空桑林，八月萧关道。\n出塞入塞寒，处处黄芦草。\n从来幽并客，皆向沙场老。\n莫学游侠儿，矜夸紫骝好。",
+  notes:"① 塞上曲：乐府《横吹曲》曲调，又作《塞下曲》，边塞诗作。\n② 空桑林：八月秋风萧瑟、桑叶尽落，故言“空”。萧关：古代关塞，在今宁夏固原东南。\n③ 从来：向来。幽并客：指幽、并二州的勇士，“自古言侠勇者，皆推幽、并”（《隋书·地理志》），幽州、并州辖今河北、山西、陕西部分地区，为边防要塞，男儿多骁勇善战。\n④ 游侠儿：四方游历、逞强好斗、恃勇轻生的侠客。矜夸：骄傲地夸耀。紫骝：即紫骝马，一种骏马，此泛指宝马。",
+  translate:"",
+  appreciation:"诗歌赞扬“幽并客”许身报国的忠勇之气。先以蝉鸣空桑、处处黄芦的边塞荒凉苦寒，写出艰苦环境，来衬托“幽并客”愿共“沙尘老”的献身精神。最后两句是叮嘱与规劝，实是以“游侠儿”来反衬“幽并客”的真正英雄气概，言词之间充满钦佩之意，颇为自豪，使“幽并客”的形象更加鲜明突出。",
+  question:""
+},
+{
+  title:"塞下曲",
+  author:"王昌龄",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"饮马渡秋水，水寒风似刀。\n平沙日未没，黯黯见临洮。\n昔日长城战，咸言意气高。\n黄尘足今古，白骨乱蓬蒿。",
+  notes:"① 塞下曲：乐府《横吹曲》曲调，又题为《望临洮》。\n② 平沙：一望无涯的沙漠似一马平川。黯黯：天色昏暗迷朦。\n③ 长城战：临洮为秦长城西起点，公元714年（开元二年）吐蕃侵扰临洮，唐将薛讷、王晙等与吐蕃在临洮长城一带血战，终击败吐蕃。咸：都。意气：作战的士气。\n④ 黄尘：诗人想象中唐军与吐蕃激战时卷起的漫漫黄沙。足：充满。蓬蒿：皆为野草名。",
+  translate:"",
+  appreciation:"这首诗描绘边地的荒寒，表现战争的残酷。“秋水”已觉寒冷，再加上“风似刀”，其水之寒自可使读者不寒而栗，比喻极为生动有力。黄尘漫天，蓬蒿中满是白骨，战争的惨烈亦自可不言而喻，写得极其简练传神。全诗悲壮苍凉，气格雄健，历来被认为是边塞诗的代表作。",
+  question:""
+},
+{
+  title:"关山月",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"明月出天山，苍茫云海间。\n长风几万里，吹度玉门关。\n汉下白登道，胡窥青海湾。\n由来征战地，不见有人还。\n戍客望边邑，思归多苦颜。\n高楼当此夜，叹息未应闲。",
+  notes:"① 关山月：古乐府《横吹曲》曲调。\n② 天山：此指甘肃的祁连山脉，匈奴语称天为“祁连”，因而得名。\n③ 玉门关：古代通西域的重要关塞，在今甘肃敦煌西。\n④ 汉下：汉代军队出兵。白登道：通往白登山的道路，白登山在今山西大同东，汉高祖时匈奴侵扰，高祖亲率汉军御敌，在白登山被困三日，死伤惨重。胡：指西北少数民族，此指吐蕃。窥：从小孔缝隙中看，此指觊觎青海、伺机侵扰。青海湾：即青海湖。\n⑤ 由来：从来。\n⑥ 戍客：守边将士。边邑：边疆城镇，邑为百姓聚居地。苦颜：愁苦表情。\n⑦ 高楼：古诗中高楼多指代妇女居住的闺阁，此指思妇。当：正当。未应闲：即“应未闲”，指叹息一声接一声、没有停止，应表推测，闲为停止。",
+  translate:"",
+  appreciation:"这是一首边地征人思念家乡、妻子的诗。诗意分为三层：首四句以雄豪健爽之气，写出极其辽阔苍凉的边塞景象，为下文预设背景；次四句写汉胡两军对峙，战争一触即发，暗示出剑影刀光，这次白刃厮杀将格外残酷；最后四句承上，在战前死寂之夜，一边写征人想家，一边写妻子思念丈夫，双管齐下，两相呼应，把征人的思念表现得特别深切。全诗结构谨严，而又流畅自然，气氛悲壮。",
+  question:""
+},
+{
+  title:"子夜吴歌",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"长安一片月，万户捣衣声。\n秋风吹不尽，总是玉关情。\n何日平胡虏，良人罢远征？",
+  notes:"① 捣衣：旧时清洗衣服用木杵捶打使其柔软。\n② 玉关情：指思妇们思念在玉门关戍边的丈夫的一往深情，玉关即玉门关。\n③ 虏：对敌人表示蔑视的称谓。良人：妻子对丈夫的称呼。",
+  translate:"",
+  appreciation:"这首诗写秋夜里女子捣衣，表现女子希望尽快结束战争、丈夫早日回家团聚的良好心愿。前二句纯然写景，而深情自在景中；次二句半景半情，情感逐渐显露；末二句纯乎言情，一往情深。诗意层层递进，情感逐渐浓烈，把思妇的深情表现得非常真切动人，再加上诗歌短小流畅、易于成诵，因此千百年来流传不衰。",
+  question:""
+},
+{
+  title:"长干行",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"妾发初覆额，折花门前剧。\n郎骑竹马来，绕床弄青梅。\n同居长干里，两小无嫌猜。\n十四为君妇，羞颜未尝开。\n低头向暗壁，千唤不一回。\n十五始展眉，愿同尘与灰。\n常存抱柱信，岂上望夫台！\n十六君远行，瞿塘滟滪堆。\n五月不可触，猿鸣天上哀。\n门前迟行迹，一一生绿苔。\n苔深不能扫，落叶秋风早。\n八月蝴蝶黄，双飞西园草。\n感此伤妾心，坐愁红颜老。\n早晚下三巴，预将书报家。\n相迎不道远，直至长风沙。",
+  notes:"① 长干行：古乐府《杂曲歌辞》曲调。长干：地名，今南京城南有长干里。行：古乐府诗的一种体裁。\n② 妾：古代女子谦卑的自称。初覆额：头发刚好盖住额头，是女童发式。剧：同“戏”，玩耍、做游戏。\n③ 竹马：儿童跨竹竿当马骑的游戏。绕床：绕着木床互相追逐嬉戏，床指古代可供小憩的坐具，不同于现代卧具。弄青梅：玩青梅，青梅为青色梅子。\n④ 无嫌猜：没有嫌隙、猜忌。\n⑤ 向暗壁：朝墙壁阴暗处，描写新婚娇羞之态，怕人看见。回：回头。\n⑥ 始展眉：才舒展眉头，指不再害羞。愿同尘与灰：即使化成尘土也在一起，是夫妻生死与共、永不分离的誓言。\n⑦ 抱柱信：典出《庄子·盗跖》，尾生与情人相约桥下，女子不来，水至不去，抱梁柱而死，后人以“抱柱信”比喻信守承诺、爱情忠贞。岂：岂料。望夫台：丈夫远行，妻子登高远眺等候的高台。\n⑧ 瞿塘：长江三峡之瞿塘峡。滟滪堆：瞿塘峡口巨礁，江湍水急，是远行必经的险滩。\n⑨ 不可触：谚云“滟滪大如袱，瞿塘不可触”，五月江水上涨，滟滪堆多被淹没成暗礁，凶多吉少。猿声：三峡多猿，渔歌云“巴东三峡巫峡长，猿鸣三声泪沾裳”。\n⑩ 迟行迹：丈夫临行时留下的迟疑徘徊的足迹。\n⑪ 坐：因为。\n⑫ 早晚：无论什么时候。三巴：汉末分巴郡为巴、巴东、巴西三郡，辖今四川东部、重庆及湖北西部。预：预先。\n⑬ 不道远：不嫌远。长风沙：地名，在今安徽安庆东长江边。",
+  translate:"",
+  appreciation:"这是一首思妇诗，却不是作者站在自己的立场客观描写，而是以女子的口吻自道身世，表现出对外出经商而久久不归的丈夫的深深思念。这位女子从自己与丈夫相识、相知谈起，到后来结婚、丈夫远出不归，一路细细道来，口气亲切自然，其中包含无穷的忆念与思恋，极为动人。其中也有哀伤和抱怨，但情绪却明朗而热烈，表现出这位女子多情而开朗的个性，纯真可爱。最后说到要远迎丈夫归来，更是一片痴情不能自已，诗歌具有感人至深的力量。其中“郎骑竹马来，绕床弄青梅”二句，即成语“青梅竹马”所本，至今常用。",
+  question:""
+},
+{
+  title:"烈女操",
+  author:"孟郊",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"梧桐相待老，鸳鸯会双死。\n贞妇贵殉夫，舍生亦如此。\n波澜誓不起，妾心井中水。",
+  notes:"① 烈女操：孟郊自创乐府曲辞，歌颂妇女忠贞不渝、恪守节操的诗歌。操：古琴曲中的一种体裁。\n② 梧桐：事实上梧桐是雌雄同株，但古代传说其雌雄异株，梧为雄、桐为雌，常比喻男女相爱相守。待：守候。鸳鸯：一种水鸟，传说一雄一雌形影不离，其一死，必双死，比喻对爱情忠贞。会：必然。\n③ 殉夫：为丈夫而死。",
+  translate:"",
+  appreciation:"这首诗写女子对爱情的坚贞，但“贞妇贵殉夫”，把坚贞推向了极端，却是陈腐而残酷的封建礼教。但从诗中“舍生亦如此”一句来看，也隐含着对事业的执着追求、对友情的始终如一之意，似乎是别有寄托的。",
+  question:""
+},
+{
+  title:"游子吟",
+  author:"孟郊",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"慈母手中线，游子身上衣。\n临行密密缝，意恐迟迟归。\n谁言寸草心，报得三春晖？",
+  notes:"① 吟：古诗的一种体裁。\n② 寸草心：小草一样细小的心，比喻游子对母亲欲思报答的心意微不足道。三春晖：形容母爱如春天的阳光般温暖光耀、抚育万物，三春指孟春、仲春、季春三个月，晖为阳光。",
+  translate:"",
+  appreciation:"这是一首歌颂母爱的诗。但作者没有作架空的议论，而是通过游子临行前慈母为其缝衣这一真切感人的生活细节，来作形象生动的描述。手中线与身上衣紧紧相连，密密缝寄寓着叮咛早日归来之意，只简单四句，母亲对儿子的体贴入微与万千牵挂，已自在形象之中，使人感动不已。最后二句以寸草春晖设喻，感叹对母爱的无以报答，而母爱的伟大也就自在不言之中。前后两部分结合自然，相得益彰。诗歌质朴自然而又语浅情深，在短章中蕴含着伟大的人生哲理，成为千古绝唱。",
+  question:""
+},
+{
+  title:"登幽州台歌",
+  author:"陈子昂",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"前不见古人，后不见来者。\n念天地之悠悠，独怆然而涕下！",
+  notes:"① 幽州台：传说为战国时燕昭王为求贤才而筑的黄金台，故址在今北京市北郊。幽州今北京市，战国时为燕国国都。歌：古诗体裁，是一种能唱的诗。\n② 古人：暗指战国时代像燕昭王与乐毅那样君臣相得的历史人物。\n③ 念：想。悠悠：渺远无尽。怆然：悲痛伤怀的样子。涕：眼泪。",
+  translate:"",
+  appreciation:"这是一首历来受到传诵的诗歌。作者当时正在幽州从军，遭受排挤，壮志难伸，于极度苦闷中登台眺望，以冀一舒愤懑。往前看，能够重用贤才的圣明之君已经一去不返；往后看，可以信赖依靠的君主又还没有出现。环顾宇宙，独立苍茫，想到人生有限、知己难遇，不禁倍加伤怀，怆然泪下。诗歌只有四句，但劲健有力，以散文的句式表达沉郁雄浑、强烈奔放的感情，读来荡气回肠，撼人心魄。",
+  question:""
+},
+{
+  title:"古意",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"男儿事长征，少小幽燕客。\n赌胜马蹄下，由来轻七尺。\n杀人莫敢前，须如猬毛磔。\n黄云陇底白云飞，未得报恩不能归。\n辽东小妇年十五，惯弹琵琶解歌舞。\n今为羌笛出塞声，使我三军泪如雨！",
+  notes:"① 古意：魏晋六朝以来流行的一种诗体，内容广泛。\n② 事：做、从事。长征：远征。幽燕：唐代幽州古代属燕国，故称，包括今河北、辽宁部分地区，是唐代边防前线、英雄辈出之地。\n③ 马蹄：箭靶名称，指以比赛射箭决胜负。七尺：七尺身躯，指生命。\n④ 杀人：此指与人格斗。莫敢前：没有谁敢上前。猬毛磔（zhé）：似刺猬毛张开，磔指张开。\n⑤ 陇：坡地。\n⑥ 辽东：辽河以东，即今辽宁西南部。小妇：少妇。解：懂得、擅长。\n⑦ 羌笛：源自西南少数民族羌族的管乐器。",
+  translate:"",
+  appreciation:"这首诗描写和歌颂了远征边塞的少年英雄的豪情壮志。前六句以五言正面描写其英雄形象和视死如归的豪迈气概，形象生动，气势逼人。后六句以七言写其以身报国的志愿，同时以辽东小妇的姣好形象与英勇剽悍的英雄形象相映衬，暗示出他对家乡的思念，诗歌在雄豪中富有韵味，耐人含咀。",
+  question:""
+},
+{
+  title:"送陈章甫",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"四月南风大麦黄，枣花未落桐叶长。\n青山朝别暮还见，嘶马出门思旧乡。\n陈侯立身何坦荡，虬须虎眉仍大颡。\n腹中贮书一万卷，不肯低头在草莽。\n东门酤酒饮我曹，心轻万事如鸿毛。\n醉卧不知白日暮，有时空望孤云高。\n长河浪头连天黑，津吏停舟渡不得。\n郑国游人未及家，洛阳行子空叹息。\n闻道故林相识多，罢官昨日今如何？",
+  notes:"① 陈章甫：作者友人，官至太常博士。\n② 虬须：像虬龙一样蜷曲的胡须，虬为传说中的龙。颡（sǎng）：额头。\n③ 在草莽：在草野之间，指没有做官。\n④ 酤：买酒。饮我曹：请我们饮酒，曹为辈，相似于“们”。\n⑤ 津吏：掌管渡口的小官。\n⑥ 郑国游人：指陈章甫，时陈游于洛阳，洛阳春秋时属郑国，故称。及家：到家。洛阳行子：作者自称，时诗人也客游洛阳，行子为行人。\n⑦ 闻道：听说。故林：即故园、故乡。",
+  translate:"",
+  appreciation:"此诗写得酣畅淋漓，是李颀描写人物形象的名篇。开始写送行，最后是相别和劝勉，中间从“陈侯立身何坦荡”到“有时空望孤云高”八句，着意刻画陈章甫的形象，特别生动。他“虬须虎眉仍大颡”的外貌，腹贮万卷的学识，心轻万夫的态度，纵饮醉卧的行迹，以及仰望孤云的身影，一一构成威武傲岸、旷达豪迈的独特性格，人物形象非常鲜明，栩栩如生，呼之欲出。",
+  question:""
+},
+{
+  title:"琴歌",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"主人有酒欢今夕，请奏鸣琴广陵客。\n月照城头乌半飞，霜凄万树风入衣。\n铜炉华烛烛增辉，初弹渌水后楚妃。\n一声已动物皆静，四座无言星欲稀。\n清淮奉使千馀里，敢告云山从此始？",
+  notes:"① 广陵客：晋代嵇康擅奏《广陵散》，嵇康被杀后《广陵散》绝，此后“广陵客”指代擅长奏琴的人。\n② 乌：乌鸦。半飞：纷飞。\n③ 渌水：古乐府《渌水曲》。楚妃：古琴曲名称。\n④ 清淮：唐时地名，临近淮河。敢告：敢于宣告。云山：诗人所向往、归隐的山林。",
+  translate:"",
+  appreciation:"这是一首送别诗，但作者却把笔墨重点花在写弹琴上。写弹琴也不是从正面着笔，而是以衬托的方法表现：先以月照乌飞、霜风入衣衬出弹琴的时间和环境；接着点出弹的曲名，也以“铜炉华烛”相衬；然后以物静星稀衬托琴声的美妙动听。这样，环境和琴声就自然交融。而这一切都发生在送别的宴会之中，寂静夜晚，与朋友一道听着美妙琴声、饮着香醇美酒，送别时的依依不舍之情显得格外浓挚，见出作者的匠心独运。",
+  question:""
+},
+{
+  title:"听董大弹胡笳声兼寄语弄房给事",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"蔡女昔造胡笳声，一弹一十有八拍。\n胡人落泪沾边草，汉使断肠对归客。\n古戍苍苍烽火寒，大荒沉沉飞雪白。\n先拂商弦后角羽，四郊秋叶惊摵摵。\n董夫子，通神明，深山窃听来妖精。\n言迟更速皆应手，将往复旋如有情。\n空山百鸟散还合，万里浮云阴且晴。\n嘶酸雏雁失群夜，断绝胡儿恋母声。\n川为静其波，鸟亦罢其鸣。\n乌孙部落家乡远，逻娑沙尘哀怨生。\n幽音变调忽飘洒，长风吹林雨堕瓦。\n迸泉飒飒飞木末，野鹿呦呦走堂下。\n长安城连东掖垣，凤凰池对青琐门。\n高才脱略名与利，日夕望君抱琴至。",
+  notes:"① 董大：指董庭兰，排行第一，唐代著名音乐家、古琴演奏家。胡笳：类似笛子的乐器，源自西北少数民族，此指琴曲曲调。声、弄：俱为古琴曲中的小调。房给事：指任给事中的房琯，史称房琯好宾客，常设家筵听董大弹琴。\n② 蔡女：指建安女诗人蔡琰，字文姬，蔡邕之女，董卓之乱中被掳至匈奴为左贤王王妃，传说仿胡笳曲调作《胡笳十八拍》写乱离之苦。拍：古乐曲的一个段落。\n③ 沾：浸湿。汉使：指公元207年曹操特派使臣用重金将蔡琰从匈奴赎回。归客：指蔡琰。\n④ 古戍：古人戍守的边防要塞。烽火：边疆有敌情时报警燃起的大火。大荒：广袤苍凉的荒野。\n⑤ 拂：轻弹。商弦：商音。角羽：角音、羽音，古琴有宫、商、角、变徵、徵、羽、变宫七声。\n⑥ 摵摵（shè）：风吹叶落之声。\n⑦ 董夫子：指董大，夫子为对男子的尊称。来：使来、招来。\n⑧ 应手：得心应手。将往复旋：将去又复回，形容指法娴熟、技巧精湛。\n⑨ 嘶酸：琴声如雏雁失群嘶鸣，令人酸楚。胡儿：指蔡琰留在匈奴的子女。\n⑩ 乌孙：西域国名，西汉时江都王刘建之女曾远嫁乌孙和亲。逻娑：今西藏拉萨，唐时属吐蕃，指文成、金城公主入吐蕃和亲。\n⑪ 迸泉：喷涌的泉水。飒飒：风声。木末：树梢。呦呦：鹿鸣之声。\n⑫ 东掖垣：宫禁之东，指房琯住处，给事中属门下省，设于禁中东面。凤凰池：指中书省，以其接近帝王、多受宠任。青琐门：雕饰青色连环图案的宫门。\n⑬ 脱略：忽略、轻视。",
+  translate:"",
+  appreciation:"这也是李颀描写音乐的著名诗篇，赞扬董大弹琴的高超技艺。诗分三层：第一层前六句，从蔡文姬《胡笳十八拍》写起，引入音乐，预为铺垫；第二层从“先拂商弦后角羽”到“野鹿呦呦走堂下”十九句，是本诗主体，或描绘自然景物，或交待历史事件，或抒发个人情感，看似与弹琴无关，却处处关合琴声，把董大的演奏技巧和琴曲的动人神韵，多角度、多层面地表现出来，使人产生丰富联想，如入其境，如聆其音；第三层最后四句，写董大与房琯的情谊，为琴师遇合知音而喜。诗歌三、五、七言并用，笔势纵横矫健，融超逸与雄浑为一体，具有作者特有的个人风格。",
+  question:""
+},
+{
+  title:"听安万善吹觱篥歌",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"南山截竹为觱篥，此乐本自龟兹出。\n流传汉地曲转奇，凉州胡人为我吹。\n傍邻闻者多叹息，远客思乡皆泪垂。\n世人解听不解赏，长飙风中自来往。\n枯桑老柏寒飕飗，九雏鸣凤乱啾啾。\n龙吟虎啸一时发，万籁百泉相与秋。\n忽然更作渔阳掺，黄云萧条白日暗。\n变调如闻杨柳春，上林繁花照眼新。\n岁夜高堂列明烛，美酒一杯声一曲。",
+  notes:"① 觱篥（bì lì）：古代管乐器，又名悲栗、笳管，是唢呐的前身。\n② 龟兹（qiū cí）：今新疆库车一带。凉州胡人：指安万善，安系凉州少数民族，凉州今甘肃武威。\n③ 长飙（biāo）：狂风，形容觱篥声如狂风骤起、气势磅礴。\n④ 飕飗（liú）：形容觱篥声如狂风吹打桑柏。九雏鸣凤：古乐府《陇西行》“凤凰鸣啾啾，一母将九雏”，啾啾为凤凰齐叫的和鸣。\n⑤ 万籁：安万善吹奏出的各种音乐声，籁为自孔穴发出的声音。相与秋：音乐与百泉相和，带秋之肃杀凄凉。\n⑥ 渔阳掺（cān）：即《渔阳掺挝》，古代著名鼓曲，风格悲壮，相传祢衡辱曹操时所奏。\n⑦ 杨柳春：古乐府《折杨柳》，风格明丽清越。上林：西汉武帝时皇家名苑上林苑。\n⑧ 岁夜：岁末除夕，即年三十。",
+  translate:"",
+  appreciation:"此诗写作者听吹觱篥，对音乐的解会与欣赏。觱篥是外来乐器，演奏者又是“胡人”，曲子也很特别，难怪一般人听不懂。而诗人却很能欣赏，他用许多具体可感的形象比喻音乐给人的独特感受，化抽象为具象，使人置身艺术境界，产生听觉共鸣。诗中也暗合知音难遇的感慨。为与这种特殊乐器、特殊乐曲相配合，全诗用韵也很特别，随乐曲变化转韵七次，平仄相间，抑扬抗坠，顿挫有致，富有音乐的美感。",
+  question:""
+},
+{
+  title:"夜归鹿门歌",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"山寺钟鸣昼已昏，渔梁渡头争渡喧。\n人随沙岸向江村，余亦乘舟归鹿门。\n鹿门月照开烟树，忽到庞公栖隐处。\n岩扉松径长寂寥，唯有幽人自来去。",
+  notes:"① 鹿门：鹿门山，在今湖北襄樊，诗人早期隐居于此。\n② 渔梁：湖北襄阳渔梁洲，古渡口名。\n③ 开烟树：烟雾弥漫中的江树渐渐变得明朗。\n④ 庞公：三国时隐居鹿门山的隐士庞德公，荆州刺史刘表多次邀他出山，都被拒绝，唯愿携妻子躬耕山林。\n⑤ 岩扉：岩石做成的门户。幽人：幽居山林之人，此作者自谓。",
+  translate:"",
+  appreciation:"这首诗写作者夜归鹿门山的所见所感，重点在表现鹿门山的清幽环境。诗歌按时间顺序写来，先在途中看到渡头喧闹情景，再转到对鹿门山的描写，轻松自然，而月照烟树、岩扉松径，一派幽寂，气象清远。诗中“唯有幽人自来去”与“渔梁渡头争渡喧”形成强烈对比，表现出作者归隐的情趣和与世无争、与人无争的超然态度。",
+  question:""
+},
+{
+  title:"庐山谣寄卢侍御虚舟",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"我本楚狂人，凤歌笑孔丘。\n手持绿玉杖，朝别黄鹤楼。\n五岳寻仙不辞远，一生好入名山游。\n庐山秀出南斗傍，屏风九叠云锦张。\n影落明湖青黛光，金阙前开二峰长。\n银河倒挂三石梁，香炉瀑布遥相望。\n迥崖沓障凌苍苍。\n翠影红霞映朝日，鸟飞不到吴天长。\n登高壮观天地间，大江茫茫去不还。\n黄云万里动风色，白波九道流雪山。\n好为庐山谣，兴因庐山发。\n闲窥石镜清我心，谢公行处苍苔没。\n早服还丹无世情，琴心三叠道初成。\n遥见仙人彩云里，手把芙蓉朝玉京。\n先期汗漫九垓上，愿接卢敖游太清。",
+  notes:"① 庐山：又称匡庐，在今江西九江市南，唐属浔阳郡、临鄱阳湖，相传西周武王时匡俗兄弟七人结庐此山，成仙后人去庐存，故名。谣：无乐器伴奏所唱之歌。卢侍御虚舟：卢虚舟，字幼真，范阳（今北京）人，肃宗时曾任殿中侍御史，与李白意趣相投。\n② 楚狂人：春秋楚国隐士接舆，佯狂遁世，此诗人自谓。凤歌：《论语·微子》载接舆过孔子前高唱“凤兮凤兮，何德之衰？往者不可谏，来者犹可追！已而，今之从政者殆而”，以讽谏孔子，凤比喻孔子。\n③ 绿玉杖：绿玉装饰的手杖，传说为仙人所持。黄鹤楼：古代名楼，故址在武昌蛇山黄鹤矶，今在武汉长江大桥桥头，下临长江。\n④ 五岳：东岳泰山、南岳衡山、西岳华山、北岳恒山、中岳嵩山。\n⑤ 秀出：秀拔特立。南斗傍：南斗星为浔阳郡分野，庐山居浔阳西北，故称。屏风九叠：庐山五老峰东北的九叠云屏，又称屏风叠。云锦张：华美如锦绣的云彩铺陈于九叠云屏之间。\n⑥ 影：庐山倒影。湖：鄱阳湖。黛：青黑色。金阙：庐山金阙岩，又名石门，在香炉峰西南。\n⑦ 银河：形容三叠泉大瀑布从险峻山峰跌落，似银河倒挂。石梁：形如桥梁的巨大山石。香炉：香炉峰，在庐山东南，山顶常年云雾缭绕如轻烟。瀑布：三叠泉。\n⑧ 迥崖：高峻山崖。沓障：层层叠叠的险峰。凌：高出、超越。苍苍：天空。\n⑨ 吴天长：庐山春秋时属吴国，天空深邃寥廓。\n⑩ 白波九道：古浔阳江河纵横，相传长江至此分为九道，今九江由此得名。雪山：江流卷起的白色浪花如奔涌雪山。\n⑪ 石镜：庐山石镜峰，相传岩石明亮如镜，南朝谢灵运游鄱阳湖时曾“攀岩照石镜”。谢公：谢灵运，南朝刘宋诗人、旅游家，曾任永嘉太守，后居会稽。没：消失、湮灭。\n⑫ 还丹：《抱朴子·金丹》载道家炼丹先将丹砂烧成水银，再还原成丹药，称还丹。琴心三叠：道家修炼心性的术语。\n⑬ 玉京：传说中道家老子、元始天尊居住处。\n⑭ 先期：事先约定。汗漫：神秘迷茫、不可知。九垓：九重天。卢敖：秦朝燕人，《淮南子·道应》载其游北海至蒙谷山遇仙人，仙人言“吾与汗漫期于九垓之外”，纵身消失。诗人反用其意，以卢敖指卢虚舟，以仙人自比。太清：道家三清（玉清、上清、太清）中天空最高处。",
+  translate:"",
+  appreciation:"这首诗作于流放夜郎遇赦、由江夏（今湖北武汉）到庐山时。经过九死一生的波折，作者思想更趋向道家，因此诗中一方面赞美庐山雄秀风光，同时明白表示要弃绝人事而访道寻仙。开头六句为第一层，写来游庐山的缘由，目的在“寻仙”，神思飞越。从“庐山秀出南斗傍”到“白波九道流雪山”十三句为第二层，以雄伟笔力极力描绘庐山秀丽瑰伟，仰观俯看，变化无穷，又一片神行。特别是“登高壮观天地间”以下四句，长江九派争流，景象无比壮观，在豪迈雄阔中展现罕有的襟怀气度，读来令人神旺。“好为庐山谣”以下为第三层，转到游仙，境界神奇缥缈，有“飘飘乎如遗世独立，羽化而登仙”之感。全诗转接自然，通体浑成，境界宏伟雄奇，色彩瑰伟绮丽，雄豪中又有飘逸，音韵跌宕，情感激扬，具有浓郁浪漫气息，这是李白七言古诗的本色体现。",
+  question:""
+},
+{
+  title:"梦游天姥吟留别",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"海客谈瀛洲，烟涛微茫信难求。\n越人语天姥，云霓明灭或可睹。\n天姥连天向天横，势拔五岳掩赤城。\n天台四万八千丈，对此欲倒东南倾。\n我欲因之梦吴越，一夜飞渡镜湖月。\n湖月照我影，送我至剡溪。\n谢公宿处今尚在，绿水荡漾清猿啼。\n脚著谢公屐，身登青云梯。\n半壁见海日，空中闻天鸡。\n千岩万壑路不定，迷花倚石忽已暝。\n熊咆龙吟殷岩泉，慄深林兮惊层巅。\n云青青兮欲雨，水澹澹兮生烟。\n列缺霹雳，丘峦崩摧。\n洞天石扉，訇然中开。\n青冥浩荡不见底，日月照耀金银台。\n霓为衣兮风为马，云之君兮纷纷而来下。\n虎鼓瑟兮鸾回车，仙之人兮列如麻。\n忽魂悸以魄动，恍惊起而长嗟。\n惟觉时之枕席，失向来之烟霞。\n世间行乐亦如此，古来万事东流水。\n别君去兮何时还？且放白鹿青崖间。\n须行即骑访名山。安能摧眉折腰事权贵，使我不得开心颜！",
+  notes:"① 天姥：天姥山，在今浙江新昌，临剡（shàn）溪，传说有登山人听见神仙老太太唱歌，故得名。\n② 海客：漂泊海外寻求成仙得道之术的人。瀛洲：古代方士传说东海有蓬莱、方丈、瀛洲三座神山，上有仙人。微茫：迷离渺茫。信：的确、实在。\n③ 语：说、谈论。明灭：一明一暗。或：或许。\n④ 拔：超出。掩：盖过。赤城：赤城山，仙霞岭支脉，在浙江天台县北。\n⑤ 天台：天台山，在今浙江天台县北，仙霞岭支脉。\n⑥ 镜湖：又名鉴湖，在今浙江绍兴市南。\n⑦ 剡溪：曹娥江上游，在今浙江嵊县南。\n⑧ 谢公屐：谢灵运登山穿的特制木鞋，鞋底安活动锯齿，上山抽前齿、下山抽后齿，便于登山；谢灵运曾游剡溪，有“暝投剡中宿，明登天姥岑”。青云梯：高入云天的石梯。\n⑨ 半壁：半山悬崖上。天鸡：《述异记》载桃都山有桃都树，树枝相距三千里，上有天鸡，清晨阳光照树即啼，天下雄鸡随之而鸣。\n⑩ 殷：象声词，形容熊咆龙吟之声。慄：使惊惧颤栗。\n⑪ 列缺：闪电。霹雳：雷声。\n⑫ 洞天：道家称仙人居住的山洞“别有洞天”。訇然：象声词，石门中开的巨大声响。\n⑬ 青冥：天色苍苍、高远深邃，指苍天。金银台：《史记·封禅书》载齐威王、宣王及燕昭王派人至东海求三神山，见其楼台宫殿皆以金银建成，故以金银台指仙人居处。\n⑭ 霓：雨后与虹同时出现的彩色圆弧，又称副虹，传说仙人以虹霓为衣。云之君：本指云神，泛指云中仙人。\n⑮ 鼓：击打、演奏。瑟：古代弦乐器。鸾：传说中状如野鸡、有五彩纹的神鸟。列如麻：仙人排列成行，多如麻。\n⑯ 悸：惊悸。恍：猛然惊起。长嗟：长长叹息。\n⑰ 惟：只。觉时：梦醒时。向来：刚才，指梦中。烟霞：烟霭云霞，指梦境。\n⑱ 安能：怎能。摧眉：低着眉头即低头。折腰：弯腰。事：侍奉。",
+  translate:"",
+  appreciation:"这是一首记梦诗，写于作者早年离开山东南游吴越之时。诗用浪漫手法，抒写梦游天姥的感受，充满对现实的厌恶和对神仙世界的热烈憧憬。诗歌想象丰富，夸张大胆，把云雾的明灭、神仙的往来和梦境的幻灭，和谐统一，创造出令人神往的仙境：时而波平浪静，景象悠然；时而霹雳震空，惊心动魄；时而彩绘缤纷，明丽轻快；时而慷慨激越，气势磅礴。笔势变化无方，使人目不暇接，极尽奇肆纵恣。《唐宋诗醇》评：“七言歌行，本出楚骚乐府。至于太白，然后穷极笔力，优入圣域……此篇夭矫离奇，不可方物。然因语而梦，因梦而悟，因悟而别，节次相生，丝毫不乱。”通首四、五、七、九言杂用，引入骚体，句式错综变化，增强了音韵情感效果，这也是李白成功的创造。",
+  question:""
+},
+{
+  title:"金陵酒肆留别",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"风吹柳花满店香，吴姬压酒唤客尝。\n金陵子弟来相送，欲行不行各尽觞。\n请君试问东流水，别意与之谁短长？",
+  notes:"① 金陵：今江苏南京。酒肆：酒店，肆为作坊、店铺。\n② 吴姬：吴女，南京古属吴地，姬为对妇女的美称。压酒：传统酿酒工艺，刚酿熟的新酒须榨糟取酒。\n③ 子弟：年轻人。欲行：将行之人。不行：不走的人，指送客的金陵子弟。尽觞（shāng）：干杯，觞为古代酒具。\n④ 东流水：此指长江。与之：同东流水相比。",
+  translate:"",
+  appreciation:"此诗写李白酒肆宴别情景。风吹柳花，“吴姬压酒”，好个清新美丽的环境！而送行的金陵子弟又依依不舍地殷勤相陪饮酒，虽是送别，宴会里却充满青春活力和潇洒情趣。最后以流水为喻，以问句出之，作者与送行者的一片深情见于言外，体现了作者早年开阔的胸怀和豪爽的性格。语言浅易明白，“语不必深，写情已足”（沈德潜《唐诗别裁集》），读来情意盎然，真挚动人。",
+  question:""
+},
+{
+  title:"宣州谢朓楼饯别校书叔云",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"弃我去者，昨日之日不可留；乱我心者，今日之日多烦忧！\n长风万里送秋雁，对此可以酣高楼。\n蓬莱文章建安骨，中间小谢又清发。\n俱怀逸兴壮思飞，欲上青天览明月。\n抽刀断水水更流，举杯销愁愁更愁。\n人生在世不称意，明朝散发弄扁舟。",
+  notes:"① 宣州：今安徽宣城。谢朓楼：谢朓任宣城太守时所建，在宣州陵阳山顶，又名谢公楼、北楼。饯别：摆酒食送行。校书：校书郎，执掌国家图书管理事务的官职，李白族叔李云时为校书郎。\n② 弃我去者：抛弃我而去的，主要指逝去的时间。乱我心者：扰乱我心绪的，指纷乱世事。\n③ 酣高楼：畅饮于高楼之上，酣为饮酒至畅快处。\n④ 蓬莱文章：指李云的文章，蓬莱即蓬莱仙山，传说仙府典籍均藏于此，东汉称藏书的东观为“蓬莱山”，李云掌管藏书，故以蓬莱文章比之。建安骨：赞扬李云文章具有“建安风骨”。建安为汉献帝年号，曹操、曹丕、曹植与孔融、陈琳、王粲等建安七子倡导“慷慨以任气，磊落以使才”（《文心雕龙·时序》）的文风，史称建安风骨。小谢：南朝齐诗人谢朓，字玄晖，以山水诗见长，与谢灵运（大谢）相对称小谢，这里诗人自比小谢。清发：小谢诗风清新可爱、自然淳朴。\n⑤ 俱：都。逸兴：飘逸超脱的诗兴。壮思飞：豪迈情思激荡飞扬。览：同“揽”，用手攀摘。\n⑥ 不称意：不称心、不如意。散发：不愿受礼法束缚，决意归隐。扁（piān）舟：小船。",
+  translate:"",
+  appreciation:"这是一首赠别诗，抒发作者满腔忧愤和豪爽磊落的胸怀。诗歌起处两对排偶句破空而来，如狂涛卷地，强烈感情震撼人心，并笼罩全篇。中间极力推崇汉代文章、建安风骨和谢朓诗歌，同时盛赞朋友文章、自负诗才，写得激扬飞动，英气勃勃。诗中以“欲上青天览明月”比喻逸兴壮思，以“抽刀断水水更流”比喻愁思不尽，想象大胆丰富，极为生动。全诗写愁，却没有一点悲戚感，处处表现豪纵不羁的个性和非同寻常的胸臆。最后以“明朝散发弄扁舟”作结，戛然而止，笔法如天马行空，不可羁勒。",
+  question:""
+},
+{
+  title:"走马川行奉送封大夫出师西征",
+  author:"岑参",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"君不见走马川行雪海边，平沙莽莽黄入天。\n轮台九月风夜吼，一川碎石大如斗，随风满地石乱走。\n匈奴草黄马正肥，金山西见烟尘飞，汉家大将西出师。\n将军金甲夜不脱，半夜军行戈相拨，风头如刀面如割。\n马毛带雪汗气蒸，五花连钱旋作冰，幕中草檄砚水凝。\n虏骑闻之应胆慑，料知短兵不敢接，车师西门伫献捷！",
+  notes:"① 走马川：“走马”音同“左末”，左末河即今新疆境内的车尔成河，川为河流。行：古诗体裁。封大夫：指封常清，公元754年封常清任北庭都护、持节充伊西节度、瀚海军使，驻军轮台，奏请调岑参任安西、北庭节度判官，岑参作此诗为西征的封常清送行。\n② 雪海：泛指大西北终年雨雪苦寒之地。黄入天：北风卷起黄沙弥漫天空。\n③ 轮台：今新疆轮台东南，唐属庭州、隶属北庭都护府。\n④ 金山：即阿尔泰山，在新疆北部，古突厥语阿尔泰意为“金”。烟尘飞：敌人来犯，尘埃飞扬、烽烟四起，形容边情紧急。\n⑤ 五花：即五花马，爱马者将良马鬣毛修剪为五瓣花形作装饰。连钱：即连钱骢，名贵的马，因毛色斑驳似连成串的钱币得名。旋：立即。幕：军帐。草檄：草拟檄文，檄为声讨敌方的文书。\n⑥ 虏骑（jì）：敌人的军队，虏为蔑视称谓，骑为古代一人一马的军制，引申为骑兵。慑：畏惧。短兵：刀剑一类短兵器。\n⑦ 车师：今新疆吉木萨尔以西一带，唐为北庭都护府治所。伫：久立。献捷：献捷报即告捷，捷为胜利。",
+  translate:"",
+  appreciation:"这首诗歌颂唐军将士在边地走马川平叛，英勇赴敌、不畏艰苦的雄壮军威，以满腔热情预祝战争胜利。诗歌具体描绘想象中夜行军的情景，“轮台九月风夜吼”三句，在黄沙弥漫中风吼石跑，惊心动魄；“风头如刀面如割”“马毛带雪汗气蒸”，又冰天雪地、寒气逼人。就是在这样恶劣环境中，军情万分紧急，将士们顶风冒雪开赴战场，表现英勇无畏气概，预示胜利在握。诗歌三句一转韵（“君不见”为一句），句句连押，声情激越高昂而又急促有力，形式上很有创造性。方东树《昭昧詹言》称此诗“奇才奇气，风发泉涌”，表现了岑参诗歌特有的个性。",
+  question:""
+},
+{
+  title:"轮台歌奉送封大夫出师西征",
+  author:"岑参",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"轮台城头夜吹角，轮台城北旄头落。\n羽书昨夜过渠黎，单于已在金山西。\n戍楼西望烟尘黑，汉兵屯在轮台北。\n上将拥旄西出征，平明吹笛大军行。\n四边伐鼓雪海涌，三军大呼阴山动。\n虏塞兵气连云屯，战场白骨缠草根。\n剑河风急云片阔，沙口石冻马蹄脱。\n亚相勤王甘苦辛，誓将报主静边尘。\n古来青史谁不见，今见功名胜古人。",
+  notes:"① 轮台：古地名，今新疆轮台东南，唐属庭州、隶属北庭都护府。歌：古诗体裁，一种能唱的诗。封大夫：即封常清。\n② 角：号角。旄头：星宿名即昴星，古人认为是西北少数民族（胡人）的象征，旄头落即旄头星坠落，预示胡人将覆亡。\n③ 羽书：军中紧急文书插上羽毛，又称羽檄，俗称鸡毛信。渠黎：渠黎都督府，在轮台东南。单（chán）于：匈奴对君王首领的称谓，此泛指北方少数民族首领。金山：新疆北部阿尔泰山。\n④ 屯：驻扎、防守。\n⑤ 上将：大将军。旄：用牦牛尾装饰的旗帜或旄节，为大将军军权凭证。平明：天刚亮。笛：羌笛，羌族管乐器，军队出发时吹奏军乐壮声威。\n⑥ 三军：古代军队统称，三为虚数。阴山：西起河套平原，向东绵延至内蒙古，与大兴安岭相接，是北方天然屏障，汉代匈奴常据阴山扰汉。\n⑦ 虏塞：敌方要塞。兵气连云：战争气氛弥漫天地、杀气冲天。屯：聚集。\n⑧ 剑河：河流名，在今新疆境内。沙口：地名。\n⑨ 亚相：指封常清，时任节度使兼御史大夫，汉代御史大夫称亚相，官位仅次于宰相。勤王：勤勉于王事、为国家效力。静边尘：使边疆战尘归于平静，指消灭敌人、边疆和平安宁。\n⑩ 青史：史书，古代以竹简纪事，竹色为青，故称。",
+  translate:"",
+  appreciation:"这首诗作于轮台，写唐军战士在敌情紧急、气候严寒下奋勇出征杀敌，气势雄伟。与上一首不同，这一首写白天出征，先以城头吹角、羽书连夜、两军对垒，渲染战场紧张气氛。然后写平明大军出征，“四边伐鼓云海涌，三军大呼阴山动”，地动山摇，气壮山河，表现唐军威武雄壮；同时写出战场阴森可怖和冰雪艰苦环境，烘托忠勇报国精神。诗中大胆夸张、奇特想象，构成宏伟壮阔的战争场面，撼人心魄。节奏上另有变化，除最后四句为一个韵外，其余两句一转韵，如急促鼓点，与激烈紧张的战场气氛相配合，鲜明突出了战争氛围。",
+  question:""
+},
+{
+  title:"白雪歌送武判官归京",
+  author:"岑参",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"北风卷地白草折，胡天八月即飞雪。\n忽如一夜春风来，千树万树梨花开。\n散入珠帘湿罗幕，狐裘不暖锦衾薄。\n将军角弓不得控，都护铁衣冷犹著。\n瀚海阑干百丈冰，愁云惨淡万里凝。\n中军置酒饮归客，胡琴琵琶与羌笛。\n纷纷暮雪下辕门，风掣红旗冻不翻。\n轮台东门送君去，去时雪满天山路。\n山回路转不见君，雪上空留马行处。",
+  notes:"① 武判官：姓武的判官，判官为唐代节度使、观察使、防御使等诸使官的僚属。\n② 胡天：指大西北气候，胡为古代对西北部少数民族的统称。\n③ 罗幕：丝帐，罗为轻软而有小孔的丝织品。裘：皮衣。锦衾（qīn）：彩色花纹丝织品制作的被子，衾为被子。\n④ 角弓：牛角装饰的弓。控：开弓。都护：戍边军官。著：穿。\n⑤ 瀚海：此指北方浩瀚沙漠。阑干：纵横交错。\n⑥ 中军：军队主帅。饮归客：使归客饮，归客指武判官。\n⑦ 辕门：军营大门。掣（chè）：拉、牵。",
+  translate:"",
+  appreciation:"一看诗题，便知此诗是咏雪和送别相结合之作。咏雪，写出塞外独特的浩瀚奇丽雪景：“忽如一夜春风来，千树万树梨花开”，想象奇特美丽，出人意外而又比喻生动贴切；特别是严寒中凝冻而不能飘扬的红色军旗，与一望无际的白雪相映衬，分外鲜艳夺目，令人眼目一新、惊叹不已！送别，写“胡琴琵琶与羌笛”这些具有边地色彩的乐器和音乐，正与大雪奇寒的边塞地理环境相扣合，而渐行渐远、留在雪地上的马蹄印，又暗示依依不舍的情怀，意境悠远。这一切，咏雪与送别自然结合，既有大笔挥洒，又有细致勾勒，生动传神，奇景奇思达到高度有机统一，成为唐代边塞诗的代表作。",
+  question:""
+},
+{
+  title:"韦讽录事宅观曹将军画马图",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"国初已来画鞍马，神妙独数江都王。\n将军得名三十载，人间又见真乘黄。\n曾貌先帝照夜白，龙池十日飞霹雳。\n内府殷红玛瑙盘，婕妤传诏才人索。\n盘赐将军拜舞归，轻纨细绮相追飞。\n贵戚权门得笔迹，始觉屏障生光辉。\n昔日太宗拳毛䯄，近时郭家狮子花。\n今之新图有二马，复令识者久叹嗟。\n此皆骑战一敌万，缟素漠漠开风沙。\n其余七匹亦殊绝，迥若寒空杂烟雪。\n霜蹄蹴踏长楸间，马官厮养森成列。\n可怜九马争神骏，顾视清高气深稳。\n借问苦心爱者谁，后有韦讽前支遁。\n忆昔巡幸新丰宫，翠华拂天来向东。\n腾骧磊落三万匹，皆与此图筋骨同。\n自从献宝朝河宗，无复射蛟江水中。\n君不见，金粟堆前松柏里，龙媒去尽鸟呼风。",
+  notes:"① 韦讽：成都人，时任阆州录事参军。曹将军：开元时著名画家曹霸，官左武卫将军，常奉诏为功臣、宫庭御马画像。\n② 国初以来：唐朝建国以来。江都王：唐太宗李世民侄子李绪，以画马见长。\n③ 乘黄：又名“飞黄”，传说黄帝所骑神兽，龙翼马身，黄帝乘之飞天成仙，后泛指名马。\n④ 曾貌：曾经描绘，貌作动词。先帝：唐玄宗李隆基。照夜白：玄宗所骑宝马。龙池：又名兴庆池，在玄宗即位时所居兴庆宫内，传说池中有黄龙。飞霹雳：池中黄龙受感动，电闪雷鸣。\n⑤ 内府：宫庭府库。殷（yān）红：深红色。玛瑙：色彩美丽、质地坚硬的矿石，常制首饰。婕妤、才人：唐代宫廷女官名，婕妤正三品、才人正四品。索：索取。\n⑥ 拜舞：曹霸行臣下朝见皇帝的礼仪。纨：质地薄细的丝织品。绮：织有花纹的丝织品，轻纨细绮指质地精良的画布。相追飞：纷纷追逐曹霸求画。\n⑦ 拳毛䯄（guā）：李世民战刘黑闼时所乘之马，“六骏”之一。郭家：唐代名将郭子仪，公元763年收复陷于吐蕃的长安，代宗赐名马中有狮子骢，即“狮子花”。\n⑧ 一敌万：以一胜万，形容宝马骁勇。敌为抵挡、匹敌。\n⑨ 缟素：白色丝绢，指绘在白绢上的图画。漠漠：沙尘弥漫。\n⑩ 殊：不同。绝：绝妙。迥：远。\n⑪ 蹴：踩、踏。长楸间：大路，古人常于道路旁种楸树护路。厮养：本为侍奉炊事的仆人，此指马夫。森：像树林一样密密站立。\n⑫ 可怜：可爱。\n⑬ 借问：请问。支遁：东晋名僧支道林，爱马，常养数马，人谓出家人不宜养马，答“贫道重其神骏耳”（《世说新语·言语》）。\n⑭ 巡幸：唐玄宗巡幸骊山，幸为帝王到某处。新丰宫：骊山华清宫，在今陕西临潼，汉代属新丰县。翠华：翠鸟羽毛装饰的精美旗帜，帝王出行仪仗。来向东：从长安到华清宫，长安在骊山之东。\n⑮ 腾骧：马昂首阔步、腾空快跑，骧为马抬头快跑。磊落：仪态俊伟坦荡。\n⑯ 献宝：《穆天子传》载周穆王西行时河伯献宝及地图，引导穆王西行，由此归天，此暗示唐玄宗驾崩，河宗即河伯。射蛟：《汉书·武帝纪》载元封五年武帝从浔阳泛长江，亲自射杀一蛟龙，暗喻玄宗游幸。\n⑰ 金粟堆：唐玄宗墓葬泰陵，在今陕西蒲县东北金粟山。龙媒：指良马，古人认为马龙同类，天马现则龙将出，故称良马为龙媒。",
+  translate:"",
+  appreciation:"这首诗赞美曹霸所画《九马图》，寄寓对安史之乱前后国事兴衰的无限感慨。诗意分三层：“国初以来画鞍马”到“始觉屏障生光辉”为第一层，写曹霸早有画名，曾为玄宗画名马“照夜白”得到赏赐，声名鹊起，突出画艺高超和人们对他的崇拜。“昔日太宗拳毛䯄”到“顾视清高气深稳”为第二层，写“九马图”中九匹马一一生动传神，特别突出太宗名马“拳毛䯄”和郭子仪“狮子花”，表现对唐朝开国往事和平息战乱的缅怀。“借问苦心爱者谁”到篇末为第三层，由图画引起对玄宗“巡幸新丰宫”真马的怀想，名马三万，昂首奔驰，气势雄伟、国运昌盛，流露对盛唐的无尽怀念，接着顺势写玄宗出奔和墓地凄凉，感叹无穷。全诗结构宏伟，起伏跌宕，由人而图、由图而国，暗寓人世沧桑、盛衰消长，表现满腔忧国之痛，令人感动。",
+  question:""
+},
+{
+  title:"丹青引赠曹霸将军",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"将军魏武之子孙，于今为庶为清门。\n英雄割据虽已矣，文采风流今尚存。\n学书初学卫夫人，但恨无过王右军。\n丹青不知老将至，富贵于我如浮云。\n开元之中常引见，承恩数上南薰殿。\n凌烟功臣少颜色，将军下笔开生面。\n良相头上进贤冠，猛将腰间大羽箭。\n褒公鄂公毛发动，英姿飒爽犹酣战。\n先帝天马玉花骢，画工如山貌不同。\n是日牵来赤墀下，迥立阊阖生长风。\n诏谓将军拂绢素，意匠惨淡经营中。\n斯须九重真龙出，一洗万古凡马空。\n玉花却在御榻上，榻上庭前屹相向。\n至尊含笑催赐金，圉人太仆皆惆怅。\n弟子韩干早入室，亦能画马穷殊相。\n干惟画肉不画骨，忍使骅骝气凋丧。\n将军画善盖有神，偶逢佳士亦写真。\n即今漂泊干戈际，屡貌寻常行路人。\n途穷反遭俗眼白，世上未有如公贫。\n但看古来盛名下，终日坎壈缠其身！",
+  notes:"① 丹青：指画作，丹为红色颜料、青为深绿色颜料。引：古乐府曲调名，一种诗歌体裁。曹霸：唐代画马大师，曾官左武卫将军，安史之乱后潦倒。\n② 魏武：魏武帝曹操。庶：庶民、平民，曹霸于玄宗末年获罪被贬为庶人。清门：清寒门第。\n③ 已：完毕，指曹操结束群雄割据、统一北方建立魏国。文采风流：指曹操的文学成就及影响力。\n④ 卫夫人：晋代著名女书法家，名铄（shuò），字茂漪，汝阴太守李矩之妻。王右军：晋代大书法家王羲之，字逸少，官至右军将军，早年曾向卫夫人学书。\n⑤ 不知老将至：曹霸潜心作画、不知人之将老。如浮云：甘于清贫、不慕富贵，二句皆语出《论语·述而》：“发愤忘食，乐以忘忧，不知老之将至”“不义而富且贵，于我如浮云”。\n⑥ 开元：唐玄宗年号。引见：被内侍引领接受玄宗召见。数（shuò）：屡次。南薰殿：兴庆宫内一处大殿。\n⑦ 凌烟：即凌烟阁，唐太宗曾让阎立本画开国二十四功臣像于凌烟阁。少颜色：功臣像因历时太久而颜色暗淡。开生面：重新描绘出生动形象，开元间玄宗命曹霸重画二十四功臣像。\n⑧ 进贤冠：本指古代儒士帽子，此指唐文官礼帽。大羽箭：唐太宗特制长箭。\n⑨ 褒公：褒国公段志玄。鄂公：鄂国公尉迟敬德。酣战：激战。\n⑩ 先帝：唐玄宗。玉花骢：玄宗御马。如山：画工众多。貌：描绘。不同：和真马不一样，指画得不像。\n⑪ 赤墀（chí）：宫殿上的红色空地，墀为宫殿台阶或台阶上空地。迥立：卓然挺立。阊阖：皇宫正大门。\n⑫ 拂绢素：拂平画绢，指开始作画，绢为薄而坚韧丝织品，素为未染色丝织品。意匠：精心构思。惨淡经营：苦心构想、布局。\n⑬ 斯须：一会儿。九重：皇宫。真龙：比喻良马，古代身长八尺以上良马称“龙”。\n⑭ “榻上庭前”句：置于榻上的画中玉花骢与屹立庭前的真马。\n⑮ 至尊：皇帝玄宗。圉（yǔ）人：掌管养马的人，圉为养马处。惆怅：失意伤感。\n⑯ 弟子韩干：曹霸弟子，后以画鞍马享誉、自成一派。入室：孔子谓子路“升堂矣，未入于室也”，后人以升堂、入室比喻师承造诣深浅。穷殊相：画尽各种良马的不同神态，穷为尽，殊为不同。\n⑰ 画肉：韩干所画之马肥硕高大。画骨：刻画马的风骨精神。骅骝：传说周穆王“八骏”之一，后泛指名马。气凋丧：意气衰弱、丧失英气，杜甫认为韩干画马太肥，失去马的豪气神韵。\n⑱ 写真：画人物肖像。\n⑲ 干戈际：安史之乱天下战乱不休。屡貌：屡次描画。\n⑳ 途穷：道路尽头，指曹霸人生陷入困境。俗白眼：庸俗之人的鄙视，以白眼对人表示鄙视。\n㉑ 坎壈（lǎn）：困顿失意。",
+  translate:"",
+  appreciation:"这是一首歌咏画家曹霸的诗，对他早年以画艺受朝廷极表钦羡，对晚年四处飘泊、流落民间深致惋惜，其中也寄寓作者个人的身世之叹。开始八句写曹霸家世和学书作画，“文采风流”、浮云富贵，见其非同一般；以下八句追叙画凌烟功臣的盛举，赞扬技艺精湛；接着十六句细细追叙为玄宗画“玉花骢”之事，“意匠惨淡经营中”“斯须九重真龙出，一洗万古凡马空”，兼以弟子韩干“画肉不画骨”作反衬，描写非常精彩，曹霸画马之艺真达到神妙境界！最后八句写现在的曹霸，途穷而飘泊干戈之际，反遭世俗白眼，感慨万端。诗歌如长江大河，浑浩流转，波澜动荡，变化无端，在错综章法中表现出诗人沉郁感慨的情怀和自己的飘零之悲。",
+  question:""
+},
+{
+  title:"寄韩谏议",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"今我不乐思岳阳，身欲奋飞病在床。\n美人娟娟隔秋水，濯足洞庭望八荒。\n鸿飞冥冥日月白，青枫叶赤天雨霜。\n玉京群帝集北斗，或骑麒麟翳凤凰。\n芙蓉旌旗烟雾落，影动倒景摇潇湘。\n星宫之君醉琼浆，羽人稀少不在旁。\n似闻昨者赤松子，恐是汉代韩张良。\n昔随刘氏定长安，帷幄未改神惨伤。\n国家成败吾岂敢，色难腥腐餐枫香。\n周南留滞古所惜，南极老人应寿昌。\n美人胡为隔秋水，焉得置之贡玉堂？",
+  notes:"① 韩谏议：谏议大夫韩注，早年曾参与唐肃宗收复长安的谋划，后闲居洞庭。\n② 岳阳：今湖南岳阳市，唐时为岳州。\n③ 美人：即佳人，理想中仰慕倾心的人，此指韩注。娟娟：姿态优美。濯足洞庭：在洞庭湖中洗足，比喻韩注归隐后怡情山水、澹泊清雅。八荒：八方洪荒之地。\n④ 冥冥：鸿雁高飞，冥迷高远。青枫叶赤：枫叶由青转红，指时令移至深秋、岁月悄逝。\n⑤ 玉京：道家称天帝所居处。群帝：泛指道家诸仙人，如白帝、赤帝。北斗：北斗七星。麒麟：传说神兽，全身鳞甲、头上长角、形似鹿。《集仙录》载神人位最高者乘鸾，次者乘麒麟，再次者乘龙、凤、鹤。翳：本义遮盖，此为乘凤凰而高飞远翥。\n⑥ 芙蓉旌旗：结芙蓉作旌旗。倒景：日光反照，犹言仙人们高高在日月之上，日月倒着从下照耀，景为日光。潇湘：江名，潇水、湘水皆在今湖南。\n⑦ 星宫之君：指星神，暗指侍奉皇帝左右的宠臣。羽人：羽化升天之仙人，比喻如韩注之流远离京师的失意才子。\n⑧ 赤松子：古代传说仙人，神农时为雨师。韩张良：即张良，字子房，其先祖为韩人，故称。\n⑨ 帷幄未改：江山初定，战争中搭建的军帐依旧未变，帷幄为军中幕帐。《史记·高祖纪》载刘邦赞张良“夫运筹于帷幄之中，决胜于千里之外，吾不如子房”。神惨伤：张良神色惨淡伤感，没有开国重臣的骄矜欣喜。刘邦建国后，张良以为兔死狗烹、鸟尽弓藏，决定功成身退以全身远祸，回归江湖，得以善终。\n⑩ 吾岂敢：我岂敢轻疏忘怀。色难：脸上露出为难神色。腥腐：生肉腐烂臭味，腥为生肉，腐为腐臭。《庄子·秋水》载鸱得一腐鼠，唯恐鹓雏夺之，鹓雏嗤之以鼻，此说明韩注甘愿洁身自好、不慕名利。餐枫香：道家用枫香配制药品，此指韩注不愿同流合污，决意效法道家回归山林。周南留滞：西汉太史公司马迁曾滞留于周南，不得武帝信任随侍左右。\n⑪ 周南：指洛阳。南极老人：星宿名，司马迁认为南极老人星主天下太平：“老人见，治安；不见，兵起”（《史记·天官书》），后人以为其主寿昌。\n⑫ 隔秋水：为秋水所阻隔。焉得：哪得怎能。贡玉堂：贡奉于玉堂之上，玉堂指皇家宫殿朝堂。",
+  translate:"",
+  appreciation:"这首诗作于晚年，对隐居岳阳、曾追随肃宗收复长安而后来被疏远的韩谏议深致同情，因为作者也有类似经历，因人感己、物伤其类，诗中充满难以言表的忧愤。浦起龙《读杜心解》称其“源出楚骚，气味大类谪仙”。诗歌写得错综起伏，恍惚缥缈，在杜诗中别具一格。诗中“国家成败吾岂敢”，表现作者在垂暮之年尚以国事为怀的高尚品格，而“美人娟娟隔秋水”“美人胡为隔秋水”，反复致意，希望国家重视人才、重用人才，一片殷殷报国之心，感人至深。",
+  question:""
+},
+{
+  title:"古柏行",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"孔明庙前有老柏，柯如青铜根如石。\n霜皮溜雨四十围，黛色参天二千尺。\n君臣已与时际会，树木犹为人爱惜。\n云来气接巫峡长，月出寒通雪山白。\n忆昨路绕锦亭东，先主武侯同閟宫。\n崔嵬枝干郊原古，窈窕丹青户牖空。\n落落盘踞虽得地，冥冥孤高多烈风。\n扶持自是神明力，正直原因造化功。\n大厦如倾要梁栋，万牛回首丘山重。\n不露文章世已惊，未辞剪伐谁能送？\n苦心岂免容蝼蚁？香叶终经宿鸾凤。\n志士幽人莫怨嗟，古来材大难为用！",
+  notes:"① 古柏：指夔州（今重庆奉节）武侯祠前古柏。行：古乐府诗的一种体裁。\n② 孔明：诸葛亮，三国蜀汉政治家、军事家，字孔明，琅玡阳都（今山东沂南）人，公元223年刘禅继位，被封武乡侯、领益州牧。柯：树枝。\n③ 霜皮：经历风霜的老树皮，指树干。溜雨：雨水沿霜皮流下。围：古代以双手合抱，或五寸、或一尺为一围。黛色：青黑色，此为树叶颜色。\n④ 君：指刘备，三国蜀汉建立者，谥昭烈帝。臣：诸葛亮。与时：适逢其时。际会：彼此相遇，际为彼此之间。\n⑤ 巫峡：长江三峡之一，在夔州之东，以巫山云雨著称。寒通雪山：清冷月光与雪山寒气相连，雪山指四川成都大邑西岭雪山。\n⑥ 锦亭：在成都杜甫草堂内，成都武侯祠在杜甫草堂以东。先主：刘备。同閟（bì）宫：供奉在同一处祠庙，指成都昭烈庙和武侯祠同在一处，閟宫指祠庙。\n⑦ 崔嵬：古柏高大挺拔。窈窕：宫室幽深。丹青：祠庙内绘画彩饰。户牖空：殿宇内空虚无人，户为单扇门，牖为窗。\n⑧ 落落：古柏秀拔卓立。盘踞：本义占据，此形容古柏木节盘绕、枝叶交错，屹然挺立。冥冥：古柏给人高大深邃之感。多烈风：树大招风，古柏常能引起狂风。\n⑨ “扶持”句：古柏不为烈风摧折，自是有神明暗中扶持。“正直”句：古柏秀拔挺直是因天地造化之功，原因：原本因为，造化：创造世界的自然力。\n⑩ 大厦如倾：国家危亡。要：需要。梁栋：房屋正梁，比喻担当国家重任、改变民族命运的人。万牛回首：万牛因不堪重负而回头看。丘山重：巨大梁栋之材重如山丘，比喻贤才得不到任用。\n⑪ 文章：华美精致的色彩花纹，章为花纹，此指古柏朴实无华，不以绚丽花枝炫耀。未辞：不躲避。剪：剪削。伐：砍。谁能送：谁能送古柏去做栋梁，指进贤不易、人尽其才甚难。\n⑫ 苦心：柏树心苦。容蝼蚁：古柏心苦仍难免为蝼蚁所害，比喻贤才常被小人暗算。终经：一直到树主干顶端，经指树主干。鸾：传说中状如野鸡、有五彩纹的神鸟。凤：常称凤凰，凤为雄、凰为雌，神话中百鸟之王。\n⑬ 幽人：幽居归隐之人。莫怨嗟：不要怨愤叹息。",
+  translate:"",
+  appreciation:"“君臣已与时际会，树木犹为人爱惜”，这是此诗写作的缘由，亦即借树咏人，发出“古来材大难为用”的感慨，寄寓怀才不遇的情怀。全诗三段，每段八句，每次转韵自成段落。首八句单刀直入，写古柏参天雄姿，暗喻诸葛亮在君臣际会中的英雄气概，充满钦羡。次八句用对比手法，以成都武侯祠古柏与夔州古柏相衬托，突出此处古柏正直孤高的特点，令人肃然生敬。最后八句写栋梁之才的重要作用，又感叹大材难用，意思反复曲折；联系杜甫身世，政治上不为肃宗所容，遭受挫折，垂老漂泊西南，其中也包含对自己坎坷一生、大志不遂、难得际遇的深沉感慨。",
+  question:""
+},
+{
+  title:"观公孙大娘弟子舞剑器行 并序",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"昔有佳人公孙氏，一舞剑器动四方。观者如山色沮丧，天地为之久低昂。\n㸌如羿射九日落，矫如群帝骖龙翔。来如雷霆收震怒，罢如江海凝清光。\n绛唇珠袖两寂寞，晚有弟子传芬芳。临颍美人在白帝，妙舞此曲神扬扬。\n与余问答既有以，感时抚事增惋伤。先帝侍女八千人，公孙剑器初第一。\n五十年间似反掌，风尘澒洞昏王室。梨园子弟散如烟，女乐馀姿映寒日。\n金粟堆前木已拱，瞿塘石城草萧瑟。玳筵急管曲复终，乐极哀来月东出。\n老夫不知其所往，足茧荒山转愁疾。",
+  notes:"① 公孙大娘：开元时期极负盛名的舞蹈家，尤擅剑舞，名冠天下，大娘是古时对年长女性的尊称，也可能指公孙氏排行第一。弟子：门人，指李十二娘。剑器：舞蹈名，源于西域（今新疆及中亚），唐代舞蹈分健舞、软舞，剑器属健舞，由女子著男装表演，一说持剑、一说徒手，本诗所写应为持剑而舞。\n② 大历二年：公元767年，大历为唐代宗年号。别驾：官职名。元持：时任夔州都督府别驾。临颍：今河南临颍。李十二娘：姓李、排行十二。蔚跂（qì）：舞蹈中变化不定、脚跟不点地的高难动作。\n③ 开元三载：公元715年。稚：年幼。郾（yǎn）城：今河南郾城。剑器浑脱：将剑器舞和浑脱舞融为一体的新型舞蹈，浑脱舞源于西域，舞者戴乌羊毛做的浑脱毡帽。浏漓：同“流利”，舞姿敏捷流转、酣畅淋漓。顿挫：舞姿停顿转折、富有节奏。冠时：为当时之冠。\n④ 高头：即前头，《教坊记》载伎女人宜春院，称前头人或内人，因常在皇帝跟前表演得名。宜春、梨园：皆唐教坊名，开元二年（714）置教坊于蓬莱宫，唐玄宗亲自教乐工歌伎练习歌舞，称“梨园弟子”，后梨园成为传统戏曲界别称。伎坊：即教坊，专事培训伎女乐工的机构。洎（jì）：及、到。外供奉：不住在皇宫内、随时应召的伎女。晓：通晓。圣文神武皇帝：公元739年群臣给唐玄宗所上尊号。\n⑤ 玉貌锦衣：当年公孙大娘美颜如玉、著五彩华衣。余：我。兹弟子：此弟子，指李十二娘。亦匪盛颜：也不是青春年盛时的容颜。\n⑥ 辨：弄明白。由来：李十二娘的舞学渊源。波澜莫二：舞蹈技艺同出一脉、师承相同。抚事：因接触眼前人事而有所感怀。\n⑦ 张旭：唐代书法名家，今江苏苏州人，自称观公孙大娘《剑器》舞而得其神，将舞蹈融入书法（见李肇《国史补》）。邺县：今河南安阳。西河剑器：《剑器》舞的一种，流行于河西（今甘肃西部）。感激：充满激情。公孙可知：可从中得知公孙大娘的舞蹈何等精彩高妙。\n⑧ 观者如山：观众甚多。色沮丧：因惊讶而失色、面无表情。久低昂：天地因感于公孙大娘舞蹈的低昂而久久沉郁。\n⑨ 㸌：闪烁。羿：即后羿，神话神射手、嫦娥丈夫，传说尧时十日并出，羿射去九个太阳。矫：矫健敏捷。群帝：天上诸位天神。骖：本义为车前三匹或四匹马中居于两边的马，此引申为驾驭。\n⑩ 绛唇珠袖：红色嘴唇和珍珠装饰衣袖，指公孙大娘的容颜舞姿。传芬芳：弟子继承公孙氏精湛的舞蹈艺术。\n⑪ 临颍美人：指李十二娘。白帝：即白帝城，东汉公孙述所筑，在今重庆奉节白帝山上，公孙述自称白帝。扬扬：神采飞扬。\n⑫ 既有以：即既有因，既然得知原委，以指原委因由。惋伤：叹惋伤怀。\n⑬ 先帝：唐玄宗。初第一：本是第一。\n⑭ 五十年间：从开元五年观公孙大娘舞剑器至大历二年作此诗（公元717至767），正好50年。似反掌：时间飞逝，犹如把手掌翻转。风尘：指安史之乱。澒（hòng）洞：弥漫天地、迷茫无际。\n⑮ 女乐：泛指歌舞伎，此指李十二娘。馀姿：李十二娘舞蹈得公孙氏真传，保存开元歌舞风姿，故称馀姿。\n⑯ 金粟堆：唐玄宗葬于今陕西蒲城东北金粟山，称泰陵。木已拱：墓树已长至双手合围，拱为两手合抱。瞿塘石城：一说指夔州、一说指白帝城，石城即山城。萧瑟：景色荒凉凄清。\n⑰ 玳筵：华美盛筵，玳即玳瑁（dài mào），状如龟的海生动物，壳黄褐色、有黑斑，用以做装饰品。急管：急促管乐声。\n⑱ 老夫：杜甫自谓。足茧荒山：诗人漂泊不定，一直在西南荒山野岭间辗转奔走，足茧为脚底生厚皮，形容奔走不止。转愁疾：愈来愈愁闷凄苦。",
+  translate:"",
+  appreciation:"此诗作于杜甫客居夔州之时，诗中既高度赞扬公孙大娘师徒精妙绝伦的舞技，同时也抒发了对自开元、天宝以来五十年间国家兴衰、社会动乱的无尽感怆情怀。王嗣奭《杜臆》说：“此诗见剑器而伤往事，所谓抚事慷慨也。故咏李氏却思公孙，咏公孙却思先帝，全是为开元、天宝五十年治乱兴衰而发。”全诗开合动荡，气势节奏纡回顿挫，激情喷涌，不胜今昔沧桑之感，具有震撼人心的艺术魅力，是一篇千秋传诵的杰作。序中提到的“浏漓顿挫”“抚事慷慨”“豪荡感激”，也正好是杜甫自己诗歌风格的基本特征。",
+  question:""
+},
+{
+  title:"石鱼湖上醉歌 并序",
+  author:"元结",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"石鱼湖，似洞庭，夏水欲满君山青。山为樽，水为沼，酒徒历历坐洲岛。\n长风连日作大浪，不能废人运酒舫。我持长瓢坐巴丘，酌饮四座以散愁。",
+  notes:"① 石鱼湖：在今湖南道县东，唐时为道州城，湖心有石状如游鱼，故称。元结将石鱼凹处修葺贮酒于其中。\n② 漫叟：元结自号漫叟。公田：唐代制度规定州有公田，刺史可支配其收入，元结以公田所产稻米酿酒。因：于是就。休暇：工作之余空闲。\n③ 据：依靠着。引：伸出。向鱼取酒：向石鱼取所贮之酒。舫：船。遍饮坐者：让在坐的人喝个遍。\n④ 意疑：想象中好比，疑通“拟”、比拟。巴丘：山名即巴陵，在今湖南岳阳城内西南，下临洞庭湖。酌：斟酒饮酒。君山：又名湘山，在洞庭湖中，传说湘君游居处，故称君山（《水经注·湘水》）。泛泛然：舟舫往来不定、晃晃悠悠，怡然自得。长（zhǎng）：助兴。\n⑤ 夏水：古江名，冬塞而夏通，从湖北沙市东南分长江而出，向东至沔阳入汉水，是长江天然排洪道。夏水欲满：夏秋之际夏水将满、洞庭水涨，君山正青。\n⑥ 樽：古代酒器。沼：水池。酒徒：嗜酒之徒。历历：一个个清清楚楚。坐洲岛：坐于石鱼之上犹如坐在洞庭湖的洲岛之上。\n⑦ 连日：接连数日。废人：阻止嗜酒者。\n⑧ 四座：环湖而坐的饮者。散愁：消愁。",
+  translate:"",
+  appreciation:"此诗以奇特想象，描绘在湖光山色中从“石鱼”中取酒畅饮的场面，奇事奇思奇情，出人意表。吴瑞荣《唐诗笺要》说：“有古怪兴会，始有古怪文章。豪于饮者，世不乏人，吾断推次山第一。”于“古怪”中，我们亦不难想象作者对社会现实的厌恶，因此寄情山水，“酌饮四座以散愁”，借这种古怪形式来浇灭自家胸中非同一般的块垒。诗歌很短小，以三字句与七字句杂用，明白如话，琅琅上口，很像民歌。",
+  question:""
+},
+{
+  title:"山石",
+  author:"韩愈",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"山石荦确行径微，黄昏到寺蝙蝠飞。升堂坐阶新雨足，芭蕉叶大栀子肥。\n僧言古壁佛画好，以火来照所见稀。铺床拂席置羹饭，疏粝亦足饱我饥。\n夜深静卧百虫绝，清月出岭光入扉。天明独去无道路，出入高下穷烟霏。\n山红涧碧纷烂漫，时见松枥皆十围。当流赤足踏涧石，水声激激风生衣。\n人生如此自可乐，岂必局促为人靰！嗟哉吾党二三子，安得至老不更归！",
+  notes:"① 山石：诗人取诗句开头二字作篇名，并非咏物诗，而是记游诗。公元801年7月（贞元十七年）韩愈从徐州到洛阳途中，投宿古寺作此诗。\n② 荦（luò）确：巨石耸立、险峻不平。行径：行走的通道小路，径为小路。微：小，指道路狭窄。\n③ 升堂：进入堂屋，升为登。坐阶：坐在石阶上。栀子：常绿灌木，夏天开白花、味香，果实可入药、做染料。\n④ 所见稀：少有所见，佛画极为珍贵。\n⑤ 铺床拂席：打扫整理床铺，拂为轻轻擦。置羹饭：摆上饭菜。羹：古代用肉或菜做成的带汁食物，不同于汤，羹饭泛指食物。疏粝：粗糙食物，疏为粗疏，粝为糙米。\n⑥ 百虫绝：百虫鸣叫声尽皆断绝，形容自然界极为静谧。扉：门户。\n⑦ 无道路：一说晨雾缭绕看不清道路，一说信步而去、不择道路。穷烟霏：看尽山间烟霭流云，霏为烟云缭绕弥漫。\n⑧ 山红：山花。涧碧：溪水。纷烂漫：五彩缤纷、鲜艳夺目。枥：同“栎”，又称橡树或麻栎树，落叶乔木。十围：树干粗大，须十人合围，围为一人两手合抱。\n⑨ 当流：迎着溪流，当为正对着。激激：溪水在涧石上激荡奔涌、淙淙流过。\n⑩ 局促：被拘束限制。为人靰：被人羁勒控制，靰为缰绳套在牲畜口中的部分。\n⑪ 吾党二三子：与我志同道合的朋友。党：古代党指同一亲族或同一集团，此指同道，二三为虚指。不更归：即“更不归”，更不得回归自然山水。",
+  translate:"",
+  appreciation:"此诗以《山石》为题，只是摘取首二字作篇名，并非全咏山石，而是一首叙写山野旅游情趣的诗。韩愈古体诗多有散文化倾向，亦即“以文为诗”，这首诗就是典型。结构上采取记游散文写法，完全按行程日期，记叙由黄昏到寺、夜深留宿、天明下山的全过程，平铺直叙，逐一写来，很像一篇山水游记。句式上散文句子较多，如“僧言古壁佛画好，以火来照所见稀”，就很典型，显得古朴自然而又音节遒劲，读来自有一种生新苍劲、清峻雄浑之感。描写又很生动形象，“芭蕉叶大栀子肥”“清月出岭光入扉”“山红涧碧纷烂漫”等，简练传神，风景如画。最后二句，隐隐透出希望摆脱官场羁束、投入大自然怀抱的个人愿望，使诗歌思想性得到提升。",
+  question:""
+},
+{
+  title:"八月十五夜赠张功曹",
+  author:"韩愈",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"纤云四卷天无河，清风吹空月舒波。沙平水息声影绝，一杯相属君当歌。\n君歌声酸辞正苦，不能听终泪如雨。洞庭连天九嶷高，蛟龙出没猩鼯号。\n十生九死到官所，幽居默默如藏逃。下床畏蛇食畏药，海气湿蛰熏腥臊。\n昨者州前捶大鼓，嗣皇继圣登夔皋。赦书一日行千里，罪从大辟皆除死。\n迁者追回流者还，涤瑕荡垢清朝班。州家申名使家抑，坎轲只得移荆蛮。\n判司卑官不堪说，未免捶楚尘埃间。同时辈流多上道，天路幽险难追攀。\n君歌且休听我歌，我歌今与君殊科。一年明月今宵多，人生由命非由他。有酒不饮奈明何！",
+  notes:"① 八月十五夜：传统中秋节之夜，民间有赏月习俗。张功曹：指张署，功曹为官职名即功曹参军。公元803年（贞元十九年），张署与韩愈皆任监察御使，因上书论天旱人饥、请求宽延民税触怒唐德宗，张署贬湖南临武令、韩愈贬广东阳山令。公元805年8月唐宪宗继位大赦，二人改派湖北江陵府，张署任功曹参军、韩愈任法曹参军；同年中秋二人赴湖南郴（chēn）州待命，韩愈赋诗赠张署。\n② 纤云：薄薄云层，纤为细小。四卷：从四方翻卷。天无河：即无天河，天河指银河，因纤云四卷、云未散尽，银河未显现。舒：舒展，引申为放射出。波：如波的月色，即月光如水。\n③ 沙平水息：平坦沙滩风平浪静，息为停止。属（zhǔ）：通“嘱”，此意为劝酒。\n④ 声酸：歌声酸楚悲凉。辞正苦：歌词内容苦涩。听终：听完。\n⑤ 洞庭连天：洞庭湖烟波浩渺、一望无涯，似与天相接。九嶷：山名，在今湖南宁远南。鼯（wú）：鼯鼠，外形像松鼠，尾长，前后肢间有宽大薄膜，可从高处滑翔，生活在高山树木中。号（háo）：大声哭叫。\n⑥ 十生九死：同“九死一生”。官所：做官处，指张署被贬之临武县。幽居：深居不出。默默：不为人所知。如藏逃：好似藏匿逃亡。\n⑦ 药：此指药蛊，据传用南方边远地区毒虫特制成的毒药。海气：海水蒸腾的湿热潮气。湿蛰（zhé）：蛰伏在潮湿土壤中的虫蛇所释放的毒素，蛰为动物冬眠、藏起来不食不动。熏腥臊：腥臊之气袭人，熏为气味，腥为生肉味，臊为类似尿或狐臭气味。\n⑧ 州前：州府衙门门前。捶大鼓：指朝廷颁布大赦令，唐代大赦时州府击鼓召集官吏百姓宣布。嗣皇：刚继位的唐宪宗，嗣为继承。继圣：继承帝位。登：引进任用。夔皋：代指贤臣。夔：传说尧舜时贤臣，善典乐，击石拊石、百兽率舞，修《九招》《六列》《六英》。皋：即皋陶，尧时贤臣，为大理、作五刑，令独角羊断案。\n⑨ 赦书：大赦诏令。大辟：死刑。除死：免于处死。\n⑩ 迁者：被贬官放逐的官员。流者：被判刑流放边远之地的人。涤瑕荡垢：荡涤瑕垢、洗清瑕疵污垢，指恢复清白白名，瑕为玉石上斑点。清朝班：列入朝堂上的清班，即清白尊贵官员的行列。\n⑪ 州家：指郴州刺史。申名：申报提名。使家：指湖南观察使。抑：按压、抑制，指按下不报。坎轲：通“坎坷”，道路不平，比喻不顺利、多劫难。移荆蛮：调往江陵，江陵古属荆州、为楚地，周人称南方民族为蛮，故称荆蛮。\n⑫ 判司：唐代诸曹参军统称判司。卑官：地位低下的小官。捶楚：受鞭笞，唐代判司、簿、尉等小官有过被罚即受鞭刑。\n⑬ 同时流辈：同时被流放贬官之人。上道：上路回京。天路：登天之路，比喻进身朝庭、做高官的门路。\n⑭ 且休：暂且停止。殊科：不同类。\n⑮ 今宵多：今晚最明亮。\n⑯ 奈明何：怎么对得起明亮月光呢。",
+  translate:"",
+  appreciation:"此诗为韩愈贬谪南方后，与张功曹一道改官江陵时的作品，是发泄愤慨、排遣苦闷之作。诗分三段：开始六句为第一段，写作者与张功曹在中秋之夜对月饮酒，引起张对贬谪生活的痛苦回忆；接着十八句为第二段，是全诗主体，都是张的诉说，从贬谪南荒环境恶劣，说到遇赦北归却只能到达“荆蛮”，官卑职小、难免捶楚，这些酸苦之语如破闸之水，奔泻无余。其实这是韩愈借他人酒杯、浇自家块垒，表现遭受政治打击下的艰难经历和苦闷；最后五句为第三段，是作者回答，写出韩愈无可奈何的旷达。诗歌颇具散文特点，结构上与散文《进学解》《送穷文》等设为宾主问答很相似。最后点出“一年明月今宵多”，与开篇“清风吹空月舒波”相照应，结构谨严，篇法圆紧。",
+  question:""
+},
+{
+  title:"谒衡岳庙遂宿岳寺题门楼",
+  author:"韩愈",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"五岳祭秩皆三公，四方环镇嵩当中。火维地荒足妖怪，天假神柄专其雄。\n喷云泄雾藏半腹，虽有绝顶谁能穷？我来正逢秋雨节，阴气晦昧无清风。\n潜心默祷若有应，岂非正直能感通！须臾静扫众峰出，仰见突兀撑青空。\n紫盖连延接天柱，石廪腾掷堆祝融。森然魄动下马拜，松柏一迳趋灵宫。\n粉墙丹柱动光彩，鬼物图画填青红。升阶伛偻荐脯酒，欲以菲薄明其衷。\n庙令老人识神意，睢盱侦伺能鞠躬。手持杯珓导我掷，云此最吉馀难同。\n窜逐蛮荒幸不死，衣食才足甘长终。侯王将相望久绝，神纵欲福难为功！\n夜投佛寺上高阁，星月掩映云曈昽。猿鸣钟动不知曙，杲杲寒日生于东。",
+  notes:"① 谒：拜见走访。衡岳庙：在今湖南衡山西三十里处，衡岳即南岳衡山。公元805年秋韩愈从郴州赴江陵就职，途经衡山谒庙作此诗。\n② 五岳：东岳泰山、西岳华山、南岳衡山、北岳恒山、中岳嵩山。祭秩：天子行祭礼的位秩等级。《礼记·王制》载祭五岳比照三公礼节，三公为周代太师、太保、太傅，皆朝庭最高官职。四方环镇：东西南北四大名山环镇四方。嵩当中：嵩山在正中。\n③ 火维：即火乡，维为隅、角落。传说衡山神为赤帝和祝融氏，赤帝即炎帝，祝融氏为火神，传为炎帝后裔。足：充足多。假：授予。神柄：神权，柄为权柄。专：独。\n④ 泄：流出散发。藏半腹：藏起半山腰，云遮雾盖、从半山起就消失。穷：尽，指看完衡山。\n⑤ 晦昧：昏暗不明。\n⑥ 潜心：用心极深而专。若有应：好像有感应。岂非：岂不是。正直：一说指诗人清正率真，一说指衡山神赤帝。能感通：能感动神灵、与神相通。\n⑦ 须臾：片刻瞬间。静扫：山风吹来、云雾一扫而光。仰见：抬头看。突兀：高耸突起的山峰。\n⑧ 紫盖：衡山山峰名，衡山七十二峰中以芙蓉、紫盖、石廪（lǐn）、天柱、祝融为五大险峰，祝融峰最高（《长沙记》）。连延：连绵不断。腾掷：峰峦起伏跌宕，呈抛掷腾挪状。堆祝融：众峰突起簇拥祝融峰。\n⑨ 森然：森严可畏，形容山峰高峻齐天、使人惊心动魄、顿生敬畏。松柏一迳：道路两旁松柏夹道。趋：快走直奔。灵宫：神灵宫殿，指衡岳庙。\n⑩ 丹柱：红漆柱。动光彩：光彩飞转流动。鬼物图画：以鬼怪为题材的壁画。填青红：以青、红两色填充。\n⑪ 升阶：登上石阶。伛偻（yǔ lǚ）：弯腰曲背、表恭敬。荐：献。脯（fǔ）：干肉。菲薄：不丰厚的祭品。明其衷：向神灵表明内心敬意，衷为内心。\n⑫ 庙令：掌管寺庙的住持，《唐六典》《新唐书》载五岳寺庙各设四渎令一人，专掌祭祀寺庙事务，官正九品上。睢盱（suī xū）：张开眼叫睢、闭上眼叫盱，此偏指睢，形容庙令瞪眼看。侦伺：从旁窥察、监看祭神。能鞠躬：惯于鞠躬敬神。\n⑬ 杯珓（jiào）：古代占卜器具，用玉、蚌、竹、木制成，仅两片，可分合，占卜时两片合起掷地，视其俯仰向背定吉凶，又作杯角、杯教、杯校。导我掷：教我掷。云：说。馀难同：其馀难同此卦。\n⑭ 窜逐蛮荒：指公元803年（贞元十九年）韩愈任监察御使时，因上书论天旱人饥、请求宽延税钱触怒唐德宗，被贬广东阳山令；公元805年8月唐宪宗继位大赦，改派湖北江陵府任法曹参军。窜：放逐。甘长终：甘愿长此以往以至终身。\n⑮ 望久绝：做侯王将相的希望早已断绝。纵：即使。欲：将要。福：赐福。难为功：无能为力。\n⑯ 投：投宿。阁：架空的楼。曈昽：光线微弱、隐约可见，形容星月透过云层放射朦胧光晕。\n⑰ 钟动：寺钟敲响。曙：天刚亮。杲杲（gǎo）：日出光亮四射。",
+  translate:"",
+  appreciation:"这首诗是作者从南荒贬所北归江陵，途经南岳衡山的谒庙之作，抒发对仕途坎坷的满腔幽愤。诗分四层：“五岳”以下六句写衡山地理形势；“我来”以下八句写自己虔诚祷祝，秋雨停止、天亦放晴，露出群峰突兀的峥嵘气势；“森然”以下十四句写求神情景、占卜吉凶，表现对坎坷遭遇的不平；“夜投”以下四句写寺中投宿，夜景和黎明饶有余味。诗中表现作者兀傲不平的个性，章法错综交织，夹叙夹议，语言庄谐结合，挥洒自如，风格古朴苍劲，气势磅礴，是韩愈七古名篇。全诗一韵到底，多用三平调，音韵上也很有特色。",
+  question:""
+},
+{
+  title:"石鼓歌",
+  author:"韩愈",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"张生手持石鼓文，劝我来作石鼓歌。少陵无人谪仙死，才薄将奈石鼓何！\n周纲凌迟四海沸，宣王愤起挥天戈。大开明堂受朝贺，诸侯剑佩鸣相磨。\n搜于岐阳骋雄俊，万里禽兽皆遮罗。镌功勒成告万世，凿石作鼓隳嵯峨。\n从臣才艺咸第一，拣选撰刻留山阿。雨淋日炙野火燎，鬼物守护烦㧑呵。\n公从何处得纸本？毫发尽备无差讹。辞严义密读难晓，字体不类隶与蝌。\n年深岂免有缺画，快剑斫断生蛟鼍。鸾翔凤翥众仙下，珊瑚碧树交枝柯。\n金绳铁索锁钮壮，古鼎跃水龙腾梭。陋儒编诗不收入，二雅褊迫无委蛇。\n孔子西行不到秦，掎摭星宿遗羲娥。嗟予好古生苦晚，对此涕泪双滂沱。\n忆昔初蒙博士征，其年始改称元和。故人从军在右辅，为我度量掘臼科。\n濯冠沐浴告祭酒，如此至宝存岂多！毡包席裹可立致，十鼓只载数骆驼。\n荐诸太庙比郜鼎，光价岂止百倍过！圣恩若许留太学，诸生讲解得切磋。\n观经鸿都尚填咽，坐见举国来奔波。剜苔剔藓露节角，安置妥帖平不颇。\n大厦深檐与盖覆，经历久远期无佗。中朝大官老于事，讵肯感激徒媕婀。\n牧童敲火牛砺角，谁复著手为摩挲？日销月铄就埋没，六年西顾空吟哦。\n羲之俗书趁姿媚，数纸尚可博白鹅。继周八代争战罢，无人收拾理则那。\n方今太平日无事，柄任儒术崇丘轲。安能以此上论列，愿借辩口如悬河。\n石鼓之歌止于此，呜呼吾意其蹉跎！",
+  notes:"① 石鼓：唐代初年在今陕西凤翔出土十个石鼓，每只石鼓上刻一篇有韵的诗，歌咏秦国国君游猎盛况。唐人普遍认为是周代遗物，近代考古发现约为公元前7世纪（春秋时期）秦国文物，现存北京故宫博物院。韩愈作此诗呼吁朝廷重视保护。\n② 张生：指唐代诗人张籍。石鼓文：石鼓上文字制作的拓片。\n③ 少陵：指杜甫，曾在长安少陵原之西定居，故称杜少陵。谪仙：指李白，贺知章曾称李白为“谪仙人”。才薄：才学浅薄，诗人自谦。将奈石鼓何：把石鼓怎么办，指不知怎么写《石鼓歌》。\n④ 周纲：周朝纲纪。凌迟：衰微湮没。沸：天下大乱如烧开的沸水。宣王：周厉王之子周宣王姬静，史称周代“中兴之主”，公元前827年至前782年在位。挥天戈：指挥、训练军队。\n⑤ 明堂：天子接受诸侯王朝觐的殿堂。剑佩：诸侯佩戴的宝剑、玉珮等饰物。鸣相磨：走路时剑珮相摩擦、发出清脆声音。\n⑥ 搜：春天狩猎。岐阳：岐山南面，山之南为阳，岐山在今陕西扶风。骋雄俊：尽情施展英雄豪情，骋为放开、不受拘束。遮罗：拦截并网罗捕获。\n⑦ 镌（juān）功勒成：把功绩刻在石鼓上，镌为凿、勒为刻。隳嵯峨：因凿石作鼓而毁坏大山，隳（huī）为毁坏，嵯峨（cuó é）为山势高峻。\n⑧ 从臣：随侍大臣。咸：都。撰：撰写草拟。山阿：泛指山陵。\n⑨ 炙：烤。燎：延烧。㧑（huī）：同“挥”，指挥挥动。呵：大声责骂。\n⑩ 公：指张籍。纸本：石鼓文拓本。毫发：极细小的东西。差讹：差错，讹本义为谣言、引申为错误。\n⑪ 隶：指隶书，秦初程邈所造。蝌：指蝌蚪文，又称籀（zhòu）文、即大篆。汉武帝时鲁恭王从曲阜孔子旧宅得先秦典籍《尚书》《春秋》《论语》《孝经》，时人见其头大尾小、状似蝌蚪，称蝌蚪文。\n⑫ 年深：时间久远。斫：用刀斧砍。蛟：蛟龙，传说中引发洪水的龙。鼍：鼍龙，鳄鱼一种，俗称猪婆龙。“快剑”句描绘拓本笔画断缺处。翥（zhù）：鸟高飞。碧树：玉树。交枝柯：枝节交错，柯为树枝，此句描绘石鼓文虽字体残断、却流转生动。\n⑬ 钮：器物上用以提拿的纽结。古鼎跃水：《水经注·泗水》载周显王四十二年九鼎沉入泗水深处，秦始皇派数千人打捞，一说虽得、被神龙咬断绳索，终不可得。龙腾梭：《晋书·陶侃传》载陶侃少时捕鱼网得一梭，挂于壁上，雷雨交加中梭自化龙而去，此句形容石鼓文风格如鼎跃龙飞，纵横恣肆、洒脱遒劲。\n⑭ 陋儒：才疏学浅的读书人。诗：指《诗经》。二雅：《诗经》中的大雅、小雅。褊迫：褊狭粗疏，指诗作气度小、不精湛。委蛇（wēi yí）：同“逶迤”，从容自信。\n⑮ “孔子西行”句：孔子西行还没走到秦国，整理《诗经》时无从知晓石鼓文，好比摘下星星却遗漏日月。掎（jǐ）：牵拉。摭（zhí）：摘取拾取。遗：遗漏。羲娥：羲和与嫦娥，指日月，羲和主日月之神，嫦娥为后羿妻，偷食不死药飞入月中为月神。此句将《诗经》比作星宿（xiù）、石鼓文比作日月，意在夸张石鼓文价值，后人对韩愈观点颇多非议，确是过分夸大。\n⑯ 嗟予：可叹我。好古：珍爱古物。滂沱：雨下得很大，此形容泪如雨下、涕泪纵横。\n⑰ 初蒙博士征：当初得蒙皇恩征召进京为博士，公元806年（元和元年）韩愈被征召任权知国子博士。\n⑱ 故人：老友。右辅：右扶风，即凤翔府，辅为京城附近地区。度量：忖度思量、指谋划。臼（jiù）科：舂米器具，俗称沙窝，指发现石鼓文的原地。\n⑲ 濯：洗。祭酒：官职名，国子监负责人，从三品。至宝：最珍贵罕有的宝物。\n⑳ 毡包席裹：用毡和席包裹，形容包装仔细。立致：使立刻送到。\n㉑ 荐：献。太庙：皇帝祖庙。郜（gào）鼎：春秋时郜人所造的鼎，郜为春秋诸侯国，都城在今山东城武。光价：价值。百倍过：胜过郜鼎百倍。\n㉒ 太学：即国学，古代国家所立学校，始于西汉，汉武帝元朔五年置太学、立五经博士，唐时太学为国子监一部分。切磋：相互仔细研讨琢磨。\n㉓ 观经鸿都：东汉末年争相观看立于太学门前的熹平石经旧事，鸿都指太学。《水经注》载蔡邕于熹平四年上书灵帝请求正定六经，将六经镌刻石碑立于太学门外，碑初立，每日观看抄写者如云，以至“车乘日千馀辆”、街巷阻塞。填咽（yè）：阻塞不通。坐：因。来奔波：纷纷奔走而来。\n㉔ 剜苔剔藓：剜剔苔藓，剜为挖、剔为刮。露节角：石刻文字笔画的转折。颇：偏邪。\n㉕ “大厦深檐”句：用高楼深院将石鼓文好好保存。期：期望。无佗（tuō）：没有问题，佗本义为负荷。\n㉖ 中朝：即朝中。老于事：老于世故。讵肯：岂肯。感激：因受感动而情绪激昂。徒媕（ān）婀：白白唯唯诺诺、没有主见。\n㉗ 敲火：敲打石鼓取火。砺：磨，形容石鼓不为人们爱护，任凭牛在石鼓上磨角。摩挲（mó suō）：用手抚摩、表爱惜。\n㉘ 日销月铄（shuò）：一日一月地被磨蚀损坏，销为熔化消失，铄为熔化耗损。吟哦：叹息呻吟，哦为吟咏。\n㉙ “羲之俗书”句：韩愈认为王羲之书法不讲究偏旁、追求形式美，所以称俗书。趁姿媚：追求字形美好可爱，趁为追赶，姿为姿态、指书法形式。数纸：王羲之几幅字。博白鹅：换得白鹅，《晋书·王羲之传》载王羲之爱鹅，山阴道士好养鹅，王羲之坚持要买，道士以王羲之写《道德经》一篇为条件，将全部爱鹅相赠，博为换取。\n㉚ 继周八代：继周秦以后唐以前的八个朝代：汉、魏、晋、宋、齐、梁、陈、隋。则那：又奈何，那（nuò）为“奈何”的合拼。\n㉛ 柄任：给予权力和重任。术：思想学说。崇：崇尚。丘轲：儒家代表人物孔子和孟子，孔子名丘、孟子名轲。\n㉜ 上论列：向上一一陈述、讲明道理。辩口：善辩者的口舌。如悬河：口若悬河，说话如悬河泻水（《世说新语·言语》），滔滔不绝，形容能言善辩。\n㉝ 其：句中语助词，表推测将。蹉跎：本义为时间白白过去，此指失时不遇、一事无成。",
+  translate:"",
+  appreciation:"这一篇在题材上很有新意，是一篇写金石考古的诗。诗歌一开始介绍自己作《石鼓歌》的缘由，接着叙述石鼓制作由来，特别指出其美妙古奥，具有很高的历史研究价值，必须很好保存。然后写到自己建议移石鼓于太学，又怕建议不被重视、愿望难以实现，因此“愿借辩口如悬河”，还须反复建议。诗中再三致意，表现韩愈对石鼓文化意蕴的深刻理解和对传统文化的高度重视，这是他在历史上的重大贡献之一。全诗采用散文体写法，气魄雄伟，言辞正大。孙昌武《韩愈选集》评：“本诗在写法上，借用诗中的话，可以说是‘辞严义密’。叙事笔力健举，描摹形神兼备，音节铿锵有致，气格浑穆厚重，典型地代表了韩诗雄奇高古的风格。”",
+  question:""
+},
+{
+  title:"渔翁",
+  author:"柳宗元",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"渔翁夜傍西岩宿，晓汲清湘燃楚竹。烟销日出不见人，欸乃一声山水绿。\n回看天际下中流，岩上无心云相逐。",
+  notes:"① 西岩：指永州西山，在今湖南零陵境内。宿：过夜住宿。汲：取水。清湘：清澈的湘江水。燃楚竹：点燃楚地竹子，永州战国时属楚地，故称。\n② 烟销：清晨江上烟雾渐渐消散，销通“消”、消失。欸（ǎi）乃：此指唐代民间渔歌《欸乃曲》，欸乃本为象声词，形容摇橹声音。\n③ 天际：天边。下中流：渔舟直下中流。无心：白云无拘无束、自在飘浮。相逐：追逐渔船。",
+  translate:"",
+  appreciation:"此诗短小而有“奇趣”。诗中首句的“西岩”，即柳宗元散文《始得西山宴游记》中的西山，而诗中那在青山绿水处自遣自歌、独往独来的“渔翁”，显然含有自况之意。渔翁行踪飘然，突现一种孤芳自赏的情绪，“不见人”“回看天际”等语，又流露出几分孤寂情怀。在艺术上此诗尤为后人瞩目。苏轼赞叹：“诗以奇趣为宗，反常合道为趣。熟味此诗有奇趣。”（《全唐诗话续编》卷上引惠洪《冷斋夜话》）信然！",
+  question:""
+},
+{
+  title:"长恨歌",
+  author:"白居易",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"汉皇重色思倾国，御宇多年求不得。杨家有女初长成，养在深闺人未识。\n天生丽质难自弃，一朝选在君王侧。回眸一笑百媚生，六宫粉黛无颜色。\n春寒赐浴华清池，温泉水滑洗凝脂。侍儿扶起娇无力，始是新承恩泽时。\n云鬓花颜金步摇，芙蓉帐暖度春宵。春宵苦短日高起，从此君王不早朝。\n承欢侍宴无闲暇，春从春游夜专夜。后宫佳丽三千人，三千宠爱在一身。\n金屋妆成娇侍夜，玉楼宴罢醉和春。姊妹弟兄皆列土，可怜光彩生门户。\n遂令天下父母心，不重生男重生女。骊宫高处入青云，仙乐风飘处处闻。\n缓歌慢舞凝丝竹，尽日君王看不足。渔阳鼙鼓动地来，惊破霓裳羽衣曲。\n九重城阙烟尘生，千乘万骑西南行。翠华摇摇行复止，西出都门百馀里。\n六军不发无奈何，宛转蛾眉马前死。花钿委地无人收，翠翘金雀玉搔头。\n君王掩面救不得，回看血泪相和流。黄埃散漫风萧索，云栈萦纡登剑阁。\n峨嵋山下少人行，旌旗无光日色薄。蜀江水碧蜀山青，圣主朝朝暮暮情。\n行宫见月伤心色，夜雨闻铃肠断声。天旋地转回龙驭，到此踌躇不能去。\n马嵬坡下泥土中，不见玉颜空死处。君臣相顾尽沾衣，东望都门信马归。\n归来池苑皆依旧，太液芙蓉未央柳。芙蓉如面柳如眉，对此如何不泪垂！\n春风桃李花开日，秋雨梧桐叶落时。西宫南内多秋草，落叶满阶红不扫。\n梨园弟子白发新，椒房阿监青娥老。夕殿萤飞思悄然，孤灯挑尽未成眠。\n迟迟钟鼓初长夜，耿耿星河欲曙天。鸳鸯瓦冷霜华重，翡翠衾寒谁与共？\n悠悠生死别经年，魂魄不曾来入梦。临邛道士鸿都客，能以精诚致魂魄。\n为感君王辗转思，遂教方士殷勤觅。排空驭气奔如电，升天入地求之遍。\n上穷碧落下黄泉，两处茫茫皆不见。忽闻海上有仙山，山在虚无缥缈间。\n楼阁玲珑五云起，其中绰约多仙子。中有一人字太真，雪肤花貌参差是。\n金阙西厢叩玉扃，转教小玉报双成。闻道汉家天子使，九华帐里梦魂惊。\n揽衣推枕起徘徊，珠箔银屏迤逦开。云鬓半偏新睡觉，花冠不整下堂来。\n风吹仙袂飘飘举，犹似霓裳羽衣舞。玉容寂寞泪阑干，梨花一枝春带雨。\n含情凝睇谢君王，一别音容两渺茫。昭阳殿里恩爱绝，蓬莱宫中日月长。\n回头下望人寰处，不见长安见尘雾。惟将旧物表深情，钿合金钗寄将去。\n钗留一股合一扇，钗擘黄金合分钿。但教心似金钿坚，天上人间会相见。\n临别殷勤重寄词，词中有誓两心知。七月七日长生殿，夜半无人私语时。\n在天愿作比翼鸟，在地愿为连理枝。天长地久有时尽，此恨绵绵无绝期！",
+  notes:"① 此诗写作缘起见陈鸿《长恨歌传》：元和元年（806）冬，白乐天自校书郎尉于周至，地近马嵬坡，与陈鸿、王质夫游仙游寺话及此事，质夫谓乐天“深于诗、多于情”，请试为歌之，乐天因作《长恨歌》。\n② 汉皇：汉武帝刘彻，此借指唐玄宗李隆基。倾国：绝色美人，《汉书·外戚传》载李延年歌“北方有佳人，绝世而独立，一顾倾人城，再顾倾人国”，倾为倒斜。\n③ 御宇：统治天下，御为驾御，宇为天下、国土。\n④ 杨家有女：指杨贵妃，名玉环，幼孤，养于叔父家，初为寿王李瑁妃。开元二十五年武惠妃薨，玄宗召玉环入宫，后令其为女道士、号太真，天宝四载（745）册为贵妃。“养在深闺人未识”是为玄宗遮掩。\n⑤ 难自弃：难以丢弃。一朝：某一天。\n⑥ 回眸：眼珠转动，眸为瞳仁。六宫粉黛：泛指宫中嫔妃，粉为脂粉，黛为青黑色画眉颜料，无颜色指与贵妃相比失去美色。\n⑦ 华清池：骊山上温泉，开元间建温泉宫，天宝时更名华清宫，玄宗常在此避寒。凝脂：形容女子皮肤白嫩滋润。\n⑧ 侍儿：宫娥婢女。始：方才。\n⑨ 云鬓：秀发如云，鬓为耳旁头发。金步摇：黄金钗，上有垂珠、一步一摇。芙蓉帐：绣荷花的帐子。\n⑩ 承欢：受喜爱。专：独占。\n⑪ 后宫佳丽三千：三千为虚数、极言其多。\n⑫ 金屋：典出《汉武故事》，武帝少时谓若得阿娇“当作金屋贮之”。玉楼：华美之楼。醉和春：醉意与春意交融。\n⑬ 姊妹弟兄：指贵妃全家，列土为分封土地、受封赏。《新唐书·杨贵妃传》载贵妃父、叔、兄弟皆授高官，三姊封韩国、虢（guó）国、秦国夫人。可怜：可爱、值得艳羡。\n⑭ 不重生男重生女：贵妃得宠、鸡犬升天，改变重男轻女观念，《长恨歌传》载时谣“生女勿悲酸，生男勿喜欢”。\n⑮ 骊宫：华清宫，因建骊山得名。\n⑯ 缓歌慢舞：歌舞悠婉转、柔靡。凝丝竹：乐声从丝竹中舒缓散出，丝为弦乐、竹为管乐。\n⑰ 渔阳：渔阳郡，此泛指范阳，天宝十四载（755）安禄山自范阳起兵。鼙（pí）鼓：军中小鼓，击鼓表出击。霓裳羽衣曲：舞曲，本西域乐舞《婆罗门》，西凉节度使杨敬述进献，玄宗修改润色并填词。\n⑱ 九重城阙：指长安，皇宫宫门九重，阙为宫前瞭望楼台。乘（shèng）：车辆。\n⑲ 翠华：翠鸟羽毛装饰的帝王仪仗，翠为青绿雌鸟。都门：长安城门。百馀里：指马嵬坡。\n⑳ 六军：天子军队，后泛指军队，此指皇家羽林军。\n㉑ 蛾眉：本形容美人眉细长弯，指代杨贵妃。马前死：据《旧唐书》《长恨歌传》，潼关失守，玄宗至马嵬驿，六军不发，诛杨国忠，又请“以贵妃塞天下怨”，贵妃被缢杀于佛堂，年38，马嵬驿在今陕西兴平西北。\n㉒ 花钿、翠翘、金雀、玉搔头：皆贵妃首饰，委地为扔在地上。\n㉓ 黄埃：黄尘。萧索：寒风瑟瑟。云栈：山崖绝壁上竹木搭成的栈道，萦纡为迂回曲折。剑阁：今四川剑阁，大剑山、小剑山对峙成剑门关，有三十里栈道，为秦入蜀必经。\n㉔ 峨嵋山：今四川峨眉山市，玄宗入蜀未到峨嵋，此指蜀道难。日色薄：日光暗淡。\n㉕ 圣主：颂扬君王。朝朝暮暮情：永记于心。\n㉖ 行宫：帝王出行居所。夜雨闻铃：《明皇杂录》载玄宗入蜀，栈道雨中闻铃，思念贵妃，作《雨霖铃》。\n㉗ 天旋地转：时局巨变，至德二载（757）郭子仪收复长安，迎玄宗还。龙驭：皇帝车驾，龙为帝王象征。踌躇：犹疑徘徊。\n㉘ 空死处：空见贵妃死处，物是人非。\n㉙ 相顾：相见。沾衣：泪湿衣衫。信马归：信马由缰、悲伤失神，信为随意放任。\n㉚ 苑：帝王游猎园林。太液：大明宫内水池。未央：汉代未央殿，故址在今西安西北。\n㉛ 泪垂：落泪。\n㉜ 西宫：太极宫。南内：兴庆宫。玄宗还京初居兴庆宫，肃宗恐其复辟，迁至太极宫甘露殿，变相软禁。红不扫：无人打扫落红。\n㉝ 梨园弟子：开元二年（714）玄宗选乐师三百、宫女数百，亲教歌舞，称梨园弟子，后梨园为戏曲界别称。\n㉞ 椒房：后妃宫殿，以椒泥涂壁，取香暖多子之意。阿监：宫中女官，阿为语气词。青娥：青春娇美容貌。\n㉟ 夕殿萤飞：荒凉少人。孤灯挑尽：灯芯燃尽、凄苦清寒，宫廷本燃蜡烛。\n㊱ 迟迟：时间过得慢。耿耿：光微明。欲曙天：天将亮。\n㊲ 鸳鸯瓦：两瓦俯仰相合。霜华重：厚霜。翡翠衾：饰翡翠羽毛的被子。\n㊳ 经年：又过一年。\n㊴ 临邛（qióng）：今四川邛崃。鸿都：东汉洛阳鸿都门，借指长安。以精诚致魂魄：用真心招回魂魄。\n㊵ 辗转：翻覆难眠。方士：求仙炼丹之人。觅：寻找。\n㊶ 排空驭气：直上云霄、驾云，奔如电。\n㊷ 碧落：天界，道家称东方第一天为碧落。黄泉：地下、阴曹地府。\n㊸ 玲珑：雕琢精美。五云：五彩云霞。绰约：女子姿态柔美。仙子：仙女。\n㊹ 太真：杨贵妃为女道士时号。参差是：仿佛像。\n㊺ 金阙、玉扃（jiōng）：皆指仙界，金阙为黄金门楼，玉扃为玉门，扃为门户。\n㊻ 小玉、双成：皆仙女，借指太真侍女。\n㊼ 九华帐：饰满花色的帐子，九为虚数。\n㊽ 珠箔：珍珠帘，箔本为竹帘。银屏：嵌银屏风。迤逦：曲折幽深。\n㊾ 袂（mèi）：衣袖。\n㊿ 阑干：热泪纵横。\n51 含情凝睇：深情凝视，睇为斜眼看。\n52 昭阳殿：汉成帝赵飞燕寝宫，借指贵妃生前寝宫。蓬莱宫：海上仙山宫殿，借指贵妃升天后仙宫。\n53 人寰：人间。\n54 旧物：与玄宗情物。钿合：镶金银贝的盒子，分两扇。\n55 七月七日：七夕，牛郎织女相会，民间有乞巧风俗。长生殿：华清宫内殿，《唐会要》载天宝元年造，名集灵台。\n56 比翼鸟：名鹣鹣，《尔雅》谓“不比不飞”，比为雌雄并排。连理枝：两树枝干长在一起。\n57 绵绵：连续不断。无绝期：不断绝。",
+  translate:"",
+  appreciation:"这是白居易成名作，至今广为传颂，在中国诗歌史上地位重要。全诗咏唐玄宗、杨贵妃生离死别，写一场生死之恋，是浪漫主义言情杰作。长诗分三大段：篇首至“惊破霓裳羽衣曲”，写安史之乱前二人共浴爱河；“九重城阙烟尘生”至“魂魄不曾来入梦”，写兵变中生死离别及玄宗对杨妃的无尽思念；“临邛道士鸿都客”至篇末，在幻想神仙世界里刻画生者对死者的刻骨眷恋，补足杨妃形象。“天长地久有时尽，此恨绵绵无绝期”的悲剧结局，突破传统文化喜“大团圆”心理，尤为可贵。古代叙事诗不发达，此作在人物外貌、心理刻画上突过前人，细致入微；环境烘染绝妙，前段春景温馨、后段秋景悲冷。全诗抒情浓郁，婉转细腻，雍容华贵，赵翼评“以易传之事，为绝妙之词，有声有色，可歌可泣，自是千古绝作”，为歌行体开辟新路，也影响后世戏剧。",
+  question:""
+},
+{
+  title:"琵琶行 并序",
+  author:"白居易",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"浔阳江头夜送客，枫叶荻花秋瑟瑟。主人下马客在船，举酒欲饮无管弦。\n醉不成欢惨将别，别时茫茫江浸月。忽闻水上琵琶声，主人忘归客不发。\n寻声暗问弹者谁，琵琶声停欲语迟。移船相近邀相见，添酒回灯重开宴。\n千呼万唤始出来，犹抱琵琶半遮面。转轴拨弦三两声，未成曲调先有情。\n弦弦掩抑声声思，似诉平生不得志。低眉信手续续弹，说尽心中无限事。\n轻拢慢捻抹复挑，初为霓裳后六幺。大弦嘈嘈如急雨，小弦切切如私语。\n嘈嘈切切错杂弹，大珠小珠落玉盘。间关莺语花底滑，幽咽泉流水下滩。\n冰泉冷涩弦凝绝，凝绝不通声渐歇。别有幽愁暗恨生，此时无声胜有声。\n银瓶乍破水浆迸，铁骑突出刀枪鸣。曲终收拨当心画，四弦一声如裂帛。\n东船西舫悄无言，唯见江心秋月白。沉吟放拨插弦中，整顿衣裳起敛容。\n自言本是京城女，家在虾蟆陵下住。十三学得琵琶成，名属教坊第一部。\n曲罢曾教善才服，妆成每被秋娘妒。五陵年少争缠头，一曲红绡不知数。\n钿头银篦击节碎，血色罗裙翻酒污。今年欢笑复明年，秋月春风等闲度。\n弟走从军阿姨死，暮去朝来颜色故。门前冷落车马稀，老大嫁作商人妇。\n商人重利轻别离，前月浮梁买茶去。去来江口守空船，绕船月明江水寒。\n夜深忽梦少年事，梦啼妆泪红阑干。我闻琵琶已叹息，又闻此语重唧唧。\n同是天涯沦落人，相逢何必曾相识！我从去年辞帝京，谪居卧病浔阳城。\n浔阳地僻无音乐，终岁不闻丝竹声。住近湓江地低湿，黄芦苦竹绕宅生。\n其间旦暮闻何物？杜鹃啼血猿哀鸣。春江花朝秋月夜，往往取酒还独倾。\n岂无山歌与村笛，呕哑嘲哳难为听！今夜闻君琵琶语，如听仙乐耳暂明。\n莫辞更坐弹一曲，为君翻作琵琶行。感我此言良久立，却坐促弦弦转急。\n凄凄不似向前声，满座重闻皆掩泣。座中泣下谁最多，江州司马青衫湿！",
+  notes:"① 行：古乐府《杂曲歌辞》曲调，或作引。\n② 元和十年（815）：藩镇暗杀宰相武元衡，白居易上书请捕凶手，遭谗贬江州司马。左迁即贬官，古以右为尊。江州治所在今江西九江，司马为州刺史副职、闲职。\n③ 湓浦口：湓水入长江处，又称湓口，湓水今名龙开河。\n④ 铮铮：金属敲击声，形容琵琶声清脆。京都声：长安流行的琵琶演奏风格韵味。\n⑤ 倡女：倡家女子，倡为歌舞艺人。善才：唐代对琵琶师称谓。\n⑥ 委身：出嫁。贾（gǔ）人：商人。\n⑦ 命酒：叫人摆酒。悯然：凄苦无言。\n⑧ 漂沦：漂泊沦落。憔悴：脸色清瘦发黄。转徙：辗转迁徙。\n⑨ 出官：京官贬为地方官。恬然：心神安适。迁谪：贬职流放。\n⑩ 凡：总共。六百一十二言实为六百一十六言，传抄讹误。\n⑪ 浔阳江：长江流经浔阳一段，浔阳即今九江。荻：像芦苇的草本，紫色花穗，茎可编席。瑟瑟：风吹草木声。\n⑫ “主人下马”句：互文，主客皆下马在船。管弦代指音乐。\n⑬ 醉不成欢：将别虽醉无欢。惨：黯淡凄凉。浸月：水中月影，浸为液体泡。\n⑭ 寻声：循声寻找。暗问：低声问。迟：犹疑。\n⑮ 回灯：重新布置灯盏。\n⑯ 始：才。\n⑰ 转轴拨弦：演奏前转轴调音、拨弦试弹。\n⑱ 弦弦掩抑：音符低回沉郁。声声思（sì）：乐音饱含情思。\n⑲ 信手：随手，言弹奏熟练。续续：连续不断。\n⑳ 拢、捻：左手指法，拢为叩弦、捻为揉弦。抹、挑：右手技法，抹为下拨、挑为回拨。霓裳：《霓裳羽衣曲》。六幺：长安舞曲，本名《录要》，讹作绿腰、六幺。\n㉑ 大弦：最粗弦。嘈嘈：沉重急促。小弦：细弦。切切：轻柔细碎绵长。私语：低声说悄悄话。\n㉒ “大珠小珠”句：琴声清脆圆润、流转悠扬，如珠落玉盘。\n㉓ 间关：鸟鸣声。花底滑：琴声婉转流畅。幽咽（yè）：如泣如诉。水下滩：泉流艰难缓慢，段玉裁谓当作“冰下难”，与“花底滑”对仗，此说被采纳。\n㉔ “冰泉”句：琴声冷涩如弦凝固断绝。幽愁暗恨：深藏难诉的愁恨。\n㉕ 银瓶乍破：沉寂后琴声突发清越，乍为突然。铁骑突出：乐音急促雄壮，铁骑为披甲骑兵。\n㉖ 拨：拨弦工具，薄斧形。当心画：收拨时对准四弦一划表曲终，画同划。如裂帛：如丝绸撕裂般清脆，帛为丝织品。\n㉗ 沉吟：深深叹息。起敛容：起身、表情恭敬矜持。\n㉘ 虾蟆陵：即下马陵，讹作虾蟆陵，在长安曲江一带，歌舞繁华之地，董仲舒墓在此，后学者下马致敬得名。\n㉙ 教坊：宫廷音乐歌舞机构。\n㉚ 伏：同服、折服。秋娘：长安名伎，后多为歌舞伎艺名。\n㉛ 五陵年少：富豪子弟，五陵为汉代五座帝陵，富豪迁居陵旁。争缠头：歌舞后赠绢帛，称缠头彩，绡为薄丝绸。\n㉜ 钿头银篦：饰钿花的银梳，昂贵饰物。击节碎：打节拍敲碎，言生活奢靡。血色罗裙：红丝裙。翻酒污：酒翻污裙。\n㉝ 等闲度：随便消磨、不珍惜青春。\n㉞ 走：离开。颜色故：容颜衰老。\n㉟ 车马稀：年长色衰无人问津。\n㊱ 重利轻别离：看重钱财轻视情感。浮梁：今江西景德镇。\n㊲ 去来：偏指去。\n㊳ 梦啼妆泪：梦中啼哭，泪流过妆面。红阑干：泪弄污胭脂，阑干为纵横交错。\n㊴ 重唧唧：再发叹息。唧唧：叹息声。\n㊵ 沦落人：漂泊流落外乡者。相逢何必曾相识：偶然相逢亦可倾心相交。\n㊶ 帝京：长安。谪居：贬后定居。卧病：生病卧床。\n㊷ 终岁：全年。丝竹：管弦乐器，代音乐。\n㊸ 黄芦：芦苇。苦竹：笋味苦的竹。\n㊹ 杜鹃啼血：杜鹃又名子规，传说蜀王望帝所化，春啼“不如归去”，凄恻，啼血言极度悲伤。\n㊺ 花朝：花开的早晨。独倾：独酌。\n㊻ 呕哑嘲哳（ōu yā zhāo zhā）：声音繁乱琐碎难听。\n㊼ 琵琶语：琵琶曲。耳暂明：耳暂明净、听曲享受。\n㊽ 莫辞：不要推辞。更坐：重新落座。翻作：按曲意重新创作。\n㊾ 却坐：退回坐下。促弦：紧弦、音定更高。\n㊿ 向前：从前。掩泣：掩面低泣。\n51 青衫：唐代八、九品小官着青衫，司马为从九品将仕郎。",
+  translate:"",
+  appreciation:"如果说《长恨歌》是浪漫主义奇葩，这首同为七言长篇叙事抒情诗的《琵琶行》则是现实主义佳构，地位同样重要。元和十年（815）白居易贬江州司马，一腔哀怨无处发泄，次年秋送客湓口，借琵琶女叹身世，寄天涯沦落之恨。全诗分五段：开篇至“主人忘归客不发”为引子，交代相遇时地；“寻声暗问”至“唯见江心秋月白”写饯宴重开、琵琶独奏，音乐描绘具体生动；“沉吟放拨”至“梦啼妆泪红阑干”，琵琶女自诉凄凉遭际；“我闻琵琶”至“为君翻作琵琶行”，陈辞勾起诗人隐痛同情；末六句写琵琶女即兴再弹，满座掩泣，诗人青衫湿。作品不以情节曲折见长，而深刻写出专制时代人才被摧残压抑的悲剧，“同是天涯沦落人，相逢何必曾相识”为全诗主题，具普遍性典型性。全诗笔力集中，结构谨严，琵琶声乐描绘臻于化境，历来称道，具感动人心的艺术魅力。",
+  question:""
+},
+{
+  title:"韩碑",
+  author:"李商隐",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"元和天子神武姿，彼何人哉轩与羲。誓将上雪列圣耻，坐法宫中朝四夷。\n淮西有贼五十载，封狼生䝙䝙生罴。不据山河据平地，长戈利矛日可麾。\n帝得圣相相曰度，贼斫不死神扶持。腰悬相印作都统，阴风惨淡天王旗。\n愬武古通作牙爪，仪曹外郎载笔随。行军司马智且勇，十四万众犹虎貔。\n入蔡缚贼献太庙，功无与让恩不訾。帝曰汝度功第一，汝从事愈宜为辞。\n愈拜稽首蹈且舞，金石刻画臣能为。古者世称大手笔，此事不系于职司。\n当仁自古有不让，言讫屡颔天子颐。公退斋戒坐小阁，濡染大笔何淋漓！\n点窜尧典舜典字，涂改清庙生民诗。文成破体书在纸，清晨再拜铺丹墀。\n表曰臣愈昧死上，咏神圣功书之碑。碑高三丈字如斗，负以灵鳌蟠以螭。\n句奇语重喻者少，谗之天子言其私。长绳百尺拽碑倒，粗沙大石相磨治。\n公之斯文若元气，先时已入人肝脾。汤盘孔鼎有述作，今无其器存其辞。\n呜呼圣皇及圣相，相与煊赫流淳熙。公之斯文不示后，曷与三五相攀追。\n愿书万本诵万过，口角流沫右手胝。传之七十有二代，以为封禅玉检明堂基。",
+  notes:"① 韩碑：韩愈所作《平淮西碑》。《旧唐书·韩愈传》载元和十二年（817）八月宰相裴度为淮西宣慰处置使，韩愈任行军司马，十二月平淮西还朝，韩愈授刑部侍郎，奉诏草拟《平淮西碑》，多叙裴度功劳。但首先入蔡州擒吴元济的是李愬，不服；武士石孝忠欲推碑；李愬妻为唐安公主女，向宪宗陈碑文不实，宪宗乃诏磨去韩愈碑文，命段文昌重撰刻碑。\n② 元和天子：唐宪宗李纯。神武姿：神圣威武。轩与羲：轩辕（黄帝）和伏羲，黄帝姓姬，败炎帝、杀蚩尤；伏羲为人类始祖，与女娲结婚生人类，教民结网渔猎、作八卦。\n③ 列圣：宪宗以前唐代历朝皇帝。法宫：帝王正殿。朝四夷：接受四夷朝见，夷为少数民族统称。\n④ “淮西”句：自李希烈起，经陈仙奇、吴少阳、吴元济割据五十年。封狼：大狼。䝙（chū）：狸猫类大动物。罴：熊类，皆指代割据藩镇。\n⑤ 日可麾：言军力强大。《淮南子·览冥》载鲁阳公与韩构大战，援戈扐之，日返三舍。麾通扐，指挥。\n⑥ 相曰度：宰相叫裴度。贼斫不死：元和十年六月李师道、王承宗派刺客杀武元衡、伤裴度，裴度后痊愈。斫：砍、刺杀。\n⑦ “腰悬”句：裴度以宰相任淮西宣慰处置使，行都统职权。都统：天下兵马元帅都统。阴风惨淡：军容整肃暗藏杀气。天王旗：帝王旗帜，宪宗派神策军三百骑随从，亲到通化门送行。\n⑧ 愬武古通：裴度四员大将李愬、韩公武、李道古、李文通。作牙爪：受调遣的得力帮手。仪曹外郎：礼部员外郎，李正封、冯宿、李宗闵随裴度出征。\n⑨ 行军司马：此指韩愈，兼御史中丞。虎貔（pí）：勇猛军队，貔为猛兽。\n⑩ 蔡：蔡州城，今河南上蔡，李愬破蔡州生擒吴元济。献太庙：献俘于太庙。无与让：没人可比。恩不訾：恩赏无数，訾（zī）通赀，估量。\n⑪ 从事：随从、属下，指韩愈。宜为辞：适合撰写碑文。\n⑫ 稽首：最重跪拜礼，叩头及地长跪。蹈且舞：行礼顿足、一丝不苟。金石刻画：指撰写碑铭，刻于金石以流传。\n⑬ “古者”句：此类文字由当世大手笔撰写，不一定与职司有关。系：关联。职司：指翰林。\n⑭ “当仁”句：《论语·卫灵公》“当仁不让于师”，该做的不退让。言讫：撰写完毕。屡颔天子颐：天子点头赞同，颔为点头，颐为面颊。\n⑮ 斋戒：祭祀前沐浴、吃素、戒酒、更衣，清洁心绪示恭谨。濡染：蘸墨撰写，濡为沾湿。淋漓：痛快。\n⑯ 点窜、涂改：借鉴运用。尧典舜典：《尚书》篇目。清庙：《诗经·颂》篇目；生民：《诗经·雅》篇目。\n⑰ 破体：对前人文章既借鉴又突破创新。丹墀：涂红漆的台阶，墀为宫殿前空地。\n⑱ 昧死：冒死，《进撰平淮西碑文表》有“罪当诛死”。\n⑲ 负以灵鳌：碑底座刻鳌，鳌为海生大龟。蟠以螭（chī）：碑身刻盘曲螭龙，螭为无角龙。\n⑳ 喻：明白。言其私：说韩愈偏私，暗指李愬妻进谗。\n㉑ 拽：拉，石孝忠欲拉倒石碑。磨治：磨去文字。\n㉒ 斯文：碑文。元气：古人认为构成万物的本原。入人肝脾：深入人心。\n㉓ 汤盘孔鼎：言碑虽倒、文却如汤盘孔鼎万世流传。汤盘为成汤沐浴盘，铭“苟日新，日日新，又日新”；孔鼎为孔子先祖正考父鼎，铭“一命而偻，再命而伛，三命而俯，循墙而走，亦莫予敢侮”。\n㉔ 煊赫：温暖显耀。淳熙：光泽明亮。\n㉕ 曷：何。三五：三皇五帝，三皇指伏羲、女娲、神农，五帝指黄帝、颛顼、帝喾、唐尧、虞舜。\n㉖ 胝（zhī）：胼胝、老茧。\n㉗ 七十有二代：《史记·封禅书》载封泰山禅梁父者七十二家，言碑文可与封禅书媲美。玉检：封禅文书玉牒上的标签。明堂：天子接受诸侯朝觐处，《平淮西碑》末句“既定淮蔡，四夷毕来，遂于明堂，坐以治之”。",
+  translate:"",
+  appreciation:"李商隐一向以写爱情律诗见长，这首七言古诗却是他的杰作，历来受好评。诗叙韩愈撰《平淮西碑》及立碑、毁碑经过，对皇帝听信谗言磨去韩碑深致不满，表现对裴度、韩愈的推崇。李商隐身处唐末藩镇割据、中央尾大不掉之世，深感时局艰危，与裴度、韩愈一样主张抑制藩镇、维护国家统一，此诗即借咏韩碑表明政治态度。诗歌一反作者绮丽朦胧风格，摹仿韩愈诗风，以文为诗，多发议论，雄健豪纵，庄重古朴，大笔濡染，酣畅淋漓，非大手笔莫能为。与韩愈《平淮西碑》对读，领会更深；细品又另具清新明快之风，体现自家特色。",
+  question:""
+},
+{
+  title:"燕歌行 并序",
+  author:"高适",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"汉家烟尘在东北，汉将辞家破残贼。男儿本自重横行，天子非常赐颜色。\n枞金伐鼓下榆关，旌旆逶迤碣石间。校尉羽书飞瀚海，单于猎火照狼山。\n山川萧条极边土，胡骑凭陵杂风雨。战士军前半死生，美人帐下犹歌舞。\n大漠穷秋塞草衰，孤城落日斗兵稀。身当恩遇常轻敌，力尽关山未解围。\n铁衣远戍辛勤久，玉箸应啼别离后。少妇城南欲断肠，征人蓟北空回首。\n边庭飘摇那可度，绝域苍茫更何有！杀气三时作阵云，寒声一夜传刁斗。\n相看白刃血纷纷，死节从来岂顾勋？君不见沙场争战苦，至今犹忆李将军！",
+  notes:"① 燕歌行：乐府《相和歌辞·平调曲》旧题，多写征戍离别。\n② 开元二十六年（738）：元戎指幽州节度使张守珪，守北疆屡建战功，部将赵堪假其令攻奚部，初胜后败，张守珪隐瞒妄奏，次年败露贬括州刺史。示适：给高适看。\n③ 和：依照别人题材格律创作以回应。\n④ 汉家：借指唐王朝，以汉拟唐。烟尘：战争烽烟尘土。残贼：残余敌军。\n⑤ 重横行：推崇纵横驰骋、建功立业。赐颜色：赏识而给厚遇。\n⑥ 枞（chuāng）金：敲锣收兵。伐鼓：击鼓出击。榆关：山海关，在今河北秦皇岛。旌旆：旗帜。逶迤：曲折连绵。碣石：山名，在今河北昌黎。\n⑦ 校尉：武官，泛指将军。羽书：插羽毛的紧急文书，俗称鸡毛信。瀚海：浩瀚沙漠，在今内蒙西拉木伦河上游。单（chán）于：匈奴首领，此指奚、契丹首领。猎火：打猎篝火，为战争预兆。狼山：狼居胥山，在今内蒙古西北。\n⑧ 萧条：荒凉无生气。极：穷尽。凭陵：倚仗有利条件侵扰。\n⑨ 半死生：出生入死。帐下：将帅营帐。\n⑩ 穷秋：深秋。衰：枯萎。斗兵稀：死伤惨重、能战者少。\n⑪ 恩遇：朝廷恩赐。轻敌：轻视敌人。关山：关塞山岳。\n⑫ 铁衣：铠甲。玉箸：玉筷，比喻思妇眼泪。\n⑬ 城南：长安城南，思妇所居。征人：征战戍边者。蓟北：蓟州以北，今北京大兴一带，泛指东北边地。\n⑭ 绝域：极远边地。苍茫：迷茫无际。\n⑮ 三时：早中晚、全天。阵云：战云。刁斗：铜制用具，夜打更、昼炊饭。\n⑯ 死节：为国牺牲气节。岂顾勋：哪顾个人功勋。\n⑰ 李将军：战国赵将李牧，大败秦军封武安君，后赵王中秦离间计杀之，为高适推崇的军事家。",
+  translate:"",
+  appreciation:"此诗针对边地军政败坏而作，又不限于一人一事，综合诗人蓟门见闻，是对整个边塞战争的更高艺术概括，兼具现实性与典型性。全诗四句一解：“汉家烟尘”写将士辞阙赴边；“枞金伐鼓”写奔赴途中；“山川萧条”写沙场苦战、军中苦乐不均；“大漠穷秋”写失利与士卒悲哀；“铁衣远戍”写久戍与思妇相思；“边庭飘摇”写军中苦寒；“相看白刃”点明题旨。《燕歌行》是盛唐边塞诗力作，思想与生活内容深度广度首屈一指，既多角度描写，又集中揭露军中矛盾，表现对将帅不得其人的愤慨、对和平的向往。写法双管齐下，主次分明，形象丰满，气势开阔，音调浏亮，浑厚老成，纯乎唐音。",
+  question:""
+},
+{
+  title:"古从军行",
+  author:"李颀",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"白日登山望烽火，黄昏饮马傍交河。行人刁斗风沙暗，公主琵琶幽怨多。\n野营万里无城郭，雨雪纷纷连大漠。胡雁哀鸣夜夜飞，胡儿眼泪双双落。\n闻道玉门犹被遮，应将性命逐轻车。年年战骨埋荒外，空见蒲萄入汉家。",
+  notes:"① 古从军行：仿乐府旧题《从军行》作新篇，属古乐府相和歌辞。\n② 烽火：边地高台积柴草狼粪，有军情则燃，昼烟夜火，又称狼烟。傍：靠近。交河：在今新疆吐鲁番，古属车师。\n③ 行人：征人。公主琵琶：汉武帝以江都王女刘细君嫁乌孙王，途中弹琵琶慰思乡之情。\n④ 野营：野外宿营。无城郭：荒无人烟，城郭泛指城市，郭为外城墙。\n⑤ “胡雁”句：以胡雁哀鸣起兴，引出胡儿眼泪。胡：西北各民族统称。胡儿：西北民族子弟。\n⑥ 玉门：玉门关，在今甘肃敦煌西。犹被遮：《史记·大宛传》载李广利攻大宛不利请班师，武帝遮玉门关曰“军有敢入者辄斩之”，遮为拦阻。逐轻车：跟随将帅作战，轻车为汉代将帅封号。\n⑦ 战骨：战死士兵尸骨。蒲萄入汉家：《汉书·西域传》载武帝引进葡萄种子植离宫，言战争换来的只是统治者苟安荒淫。",
+  translate:"",
+  appreciation:"本诗借汉代边塞故事，实针对唐玄宗时对西北长期用兵给战士带来的痛苦，反对穷兵黩武。意思分三层：开始四句写汉兵紧张边塞生活，以“公主琵琶幽怨多”寄托兵士哀怨；接下来四句写古战场环境和胡儿哀怨，表现唐兵苦于征战的悲伤；最后四句写汉兵战死沙场，只换来“空见蒲萄入汉家”，反对无谓牺牲。全诗融叙事、写景、抒情、议论为一体，景象开阔，格调苍凉悲壮。连连用“纷纷”“夜夜”“双双”等叠字，渲染艰难悲凉气氛，生动表现主题。",
+  question:""
+},
+{
+  title:"洛阳女儿行",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"洛阳女儿对门居，才可容颜十五馀。良人玉勒乘骢马，侍女金盘鲙鲤鱼。\n画阁朱楼尽相望，红桃绿柳垂檐向。罗帷送上七香车，宝扇迎归九华帐。\n狂夫富贵在青春，意气骄奢剧季伦。自怜碧玉亲教舞，不惜珊瑚持与人。\n春窗曙灭九微火，九微片片飞花琐。戏罢曾无理曲时，妆成只是薰香坐。\n城中相识尽繁华，日夜经过赵李家。谁怜越女颜如玉，贫贱江头自浣纱！",
+  notes:"① 洛阳女儿行：新乐府曲辞，取梁武帝萧衍《河中之水》“洛阳女儿名莫愁”诗意，写贵族妇女生活情感。\n② 才可：刚、恰好。\n③ 良人：丈夫。玉勒：镶美玉的马笼头。骢：青白相间的马。鲙（kuài）：细切鱼肉。\n④ 垂檐向：朝屋檐低垂。\n⑤ 罗帏：丝绸帐子。七香车：七种香木制作、奢华之车。宝扇：迎娶仪仗羽扇。\n⑥ 狂夫：洛阳女儿丈夫，少年任性轻狂。剧：胜过。季伦：晋巨富石崇，字季伦，常斗富。\n⑦ 怜：爱惜。碧玉：本梁汝南王侍妾，《采莲曲》“碧玉小家女，来嫁汝南王”，后小家碧玉指小户人家美貌女子。不惜珊瑚：《晋书·石崇传》载石崇与王恺斗富，打碎皇帝赐王恺的珊瑚，抬出更高珊瑚，言出手阔绰。\n⑧ 曙：天刚亮。九微：灯名，《博物志》载王母至西殿、宫中设九微灯。片片：灯花飞落。琐：细小。\n⑨ 理曲：练习歌曲。薰香：燃香炉去浊气。\n⑩ 赵李家：汉成帝宠妃赵飞燕、李平两家外戚，泛指受宠皇室贵戚。\n⑪ 越女：西施，苎萝（今浙江诸暨）人，出身贫贱，在若耶溪浣纱。",
+  translate:"",
+  appreciation:"这是作者早年乐府诗，极尽铺叙，写洛阳女儿豪华骄贵而又空虚无聊的生活，及其丈夫意气骄横、结交权贵，夫妇沆瀣一气。诗末“谁怜越女颜如玉，贫贱江头自浣纱”猛然一跌，以越女与洛阳女儿对照，与前面形成强烈反差，有力表现对贫富悬殊这一不合理社会现象的不满，讽刺见于言外。卒章显志，寓意深刻，写法别具一格。",
+  question:""
+},
+{
+  title:"老将行",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"少年十五二十时，步行夺得胡马骑。射杀山中白额虎，肯数邺下黄须儿！\n一身转战三千里，一剑曾当百万师。汉兵奋迅如霹雳，虏骑崩腾畏蒺藜。\n卫青不败由天幸，李广无功缘数奇。自从弃置便衰朽，世事蹉跎成白首。\n昔时飞箭无全目，今日垂杨生左肘。路旁时卖故侯瓜，门前学种先生柳。\n苍茫古木连穷巷，寥落寒山对虚牖。誓令疏勒出飞泉，不似颍川空使酒。\n贺兰山下阵如云，羽檄交驰日夕闻。节使三河募年少，诏书五道出将军。\n试拂铁衣如雪色，聊持宝剑动星文。愿得燕弓射大将，耻令越甲鸣吾君。\n莫嫌旧日云中守，犹堪一战立功勋！",
+  notes:"① 老将行：属新乐府曲辞。\n② “步行”句：以李广作比，写少年骁勇。《史记·李将军列传》载李广负伤被擒，押解途中飞身上马推下士兵、夺弓驰回汉营。\n③ “射杀”句：《史记》载李广为右北平太守时多次射杀猛虎。肯数：岂肯称道。邺下黄须儿：曹操次子曹彰，《三国志》载其黄须、性刚烈，征乌桓骁勇，曹操夸“我黄须儿竟大奇也”。\n④ 当：抵挡。师：军队。\n⑤ 奋迅：奋勇迅捷。虏骑：敌骑。崩腾：驰骋。蒺藜：带刺草本，此指铁蒺藜、形似蒺藜的障碍物。\n⑥ 卫青：汉武帝名将，字仲卿，与霍去病远征匈奴未遭挫败，世称天幸。缘数奇（jī）：命运不好，武帝嘱卫青“李广年老数奇，不可对阵”，后李广因失道被责、自杀，故言无功。\n⑦ 弃置：抛弃闲置。蹉跎：困顿不顺心。\n⑧ 无全目：射雀眼百发百中，《帝王世纪》载羿误中右目、发愤练射后百发百中。垂杨生左肘：胳膊如长瘤、不灵便，言闲置太久，《庄子·至乐》“柳生其左肘”，柳即瘤。\n⑨ 时卖故侯瓜：《史记·萧相国世家》载秦东陵侯召平秦亡后隐居长安门外种瓜，世称东陵瓜。先生柳：陶潜归隐门前种五柳，自号五柳先生，作《五柳先生传》。\n⑩ 苍茫：青葱茫然。穷巷：偏僻小巷。虚牖（yǒu）：敞开的窗子。\n⑪ 疏勒出飞泉：《后汉书·耿恭传》载耿恭守西域疏勒，断水，掘地十五丈，效贰师将军李广利刺山出泉，祈祷得水，匈奴引兵去。颍川空使酒：汉将灌夫事犯法居颍川，使酒横暴，后灭族。\n⑫ 贺兰山：在今宁夏，唐西北主战场。阵如云：军帐密集。羽檄：羽书，插羽毛的紧急文书，俗称鸡毛信。\n⑬ 节使：持符节使者。三河：河东、河南、河内。募年少：募青少年从军。五道出将军：《汉书·常惠传》载五将军分道攻匈奴，指田广明、赵充国、田顺、范明友、韩增。\n⑭ 如雪色：铁衣（铠甲）擦得锃亮。动星文：宝剑七星文闪烁，《吴越春秋》载伍子胥剑刻北斗七星文。\n⑮ 燕弓：燕地劲弓。越甲鸣吾君：《说苑·立节》载齐雍门子狄因越兵攻齐、惊了君主，自刎，言耻于敌军惊君。\n⑯ 云中守：云中太守魏尚，匈奴不敢犯，因多报六首级被削职，冯唐持节赦之复职，云中在今内蒙古托克托。犹堪：还能。",
+  translate:"",
+  appreciation:"此诗被前人誉为“文人乐府之杰构”，是王维七言古诗佳作，以边塞为题材，生动塑造“老将”艺术形象。全诗每十句一段：第一段写老将年少能征惯战却遭不平；第二段写其无可奈何、以闲散自遣；第三段写边塞战发，老将雄心勃发、愿重上疆场报效国家，英雄形象呼之欲出，极生动感人。诗歌章法严谨，属对工整，用事贴切，艺术性很高。",
+  question:""
+},
+{
+  title:"桃源行",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"渔舟逐水爱山春，两岸桃花夹古津。坐看红树不知远，行尽青溪忽值人。\n山口潜行始隈隩，山开旷望旋平陆。遥看一处攒云树，近入千家散花竹。\n樵客初传汉姓名，居人未改秦衣服。居人共住武陵源，还从物外起田园。\n月明松下房栊静，日出云中鸡犬喧。惊闻俗客争来集，竞引还家问都邑。\n平明闾巷扫花开，薄暮渔樵乘水入。初因避地去人间，更问神仙遂不还。\n峡里谁知有人事？世中遥望空云山。不疑灵境难闻见，尘心未尽思乡县。\n出洞无论隔山水，辞家终拟长游衍。自谓经过旧不迷，安知峰壑今来变？\n当时只记入山深，青溪几度到云林。春来遍是桃花水，不辨仙源何处寻。",
+  notes:"① 桃源行：新乐府曲辞，题材据陶渊明《桃花源记》《桃花源诗》。\n② 逐水：顺水。津：渡口。\n③ 值：遇上。\n④ 潜行：船身吃水深、在水面以下行。隈隩（wēi yù）：弯曲幽深隐蔽。旷望：视野开阔。旋：忽然。平陆：平坦原野。\n⑤ 攒（cuán）云树：白云缭绕的树木，攒为聚积。散花竹：花竹家家栽种，散为散布。\n⑥ 樵客：樵夫，避乱世至桃花源。居人：定居者。\n⑦ 武陵源：今湖南桃源，晋属武陵郡。物外：尘世之外，指桃花源。田园：田地园圃。\n⑧ 房栊：房舍，栊为窗户。\n⑨ 竞：竞直。都邑：城镇。\n⑩ 平明：天亮。闾（lǘ）巷：小街道，二十五户为一闾。扫花：扫落花，古人以扫花径表好客。薄暮：傍晚。\n⑪ 去：离开。\n⑫ 灵境：神灵居所，指桃花源。尘心：凡心，言桃源中人未泯思乡之心。\n⑬ 出洞：离开桃花源。无论：休说。拟：打算。长游衍：尽情游乐，衍为恣意漫延。\n⑭ 不迷：不迷路。安知：怎知。壑：山谷。\n⑮ 青溪几度：走过好几道青溪。\n⑯ 桃花水：春天雨水，《汉书·沟洫志》“来春桃花水盛”，亦指与桃花源山水相近处。不辨：分辨不出。仙源：桃花源。",
+  translate:"",
+  appreciation:"此诗以陶渊明《桃花源记》为题材创作乐府诗。王士禛《池北偶谈》评唐宋《桃源行》，谓王维作“多少自在”，韩愈、王安石“如努力挽强，不免面红耳赤，此盛唐所以高不可及”，评价极高。诗歌借写桃花源，表现对理想中美好田园生活的向往。前四句写接近桃花源，中间二十二句写入内见闻感想，后四句写欲重游不可得，暗示理想难以实现。全诗“诗中有画”，风景明丽，色彩鲜妍，格调高妙自然，诗意回味不尽。",
+  question:""
+},
+{
+  title:"蜀道难",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"噫吁嚱，危乎高哉！蜀道之难难于上青天！蚕丛及鱼凫，开国何茫然！\n尔来四万八千岁，始与秦塞通人烟。西当太白有鸟道，可以横绝峨嵋巅。\n地崩山摧壮士死，然后天梯石栈相钩连。上有六龙回日之高标，下有冲波逆折之回川。\n黄鹤之飞尚不得过，猿猱欲度愁攀缘。青泥何盘盘，百步九折萦岩峦。\n扪参历井仰胁息，以手抚膺坐长叹。问君西游何时还？畏途巉岩不可攀！\n但见悲鸟号古木，雄飞雌从绕林间。又闻子规啼夜月，愁空山。\n蜀道之难难于上青天！使人听此凋朱颜。连峰去天不盈尺，枯松倒挂倚绝壁。\n飞湍瀑流争喧豗，砯崖转石万壑雷。其险也如此！嗟尔远道之人，胡为乎来哉？\n剑阁峥嵘而崔嵬。一夫当关，万夫莫开。所守或匪亲，化为狼与豺。\n朝避猛虎，夕避长蛇。磨牙吮血，杀人如麻。锦城虽云乐，不如早还家。\n蜀道之难难于上青天！侧身西望长咨嗟！",
+  notes:"① 蜀道难：乐府《相和歌·瑟调曲》旧题，李白沿用创新。\n② 噫吁嚱（yī xū xī）：惊叹声。危：高峻。\n③ 蚕丛、鱼凫：传说上古蜀国两位君主。茫然：迷茫浩渺。\n④ 尔来：从那时以来。四万八千岁：夸张言久远。秦塞：秦国四面关塞、四塞之国。\n⑤ 太白：山名，又名太乙，在今陕西眉县东南。鸟道：飞鸟路径，言山高无路。横绝：横渡。峨嵋：在今四川峨眉山市西南。巅：顶峰。\n⑥ 地崩山摧壮士死：《华阳国志·蜀志》载秦惠王许五美女，蜀王派五力士迎，至梓潼拉大蟒、山崩，力士美女皆压死。\n⑦ 六龙回日：羲和驾六龙拉太阳车，回日为纡回轨迹。高标：蜀中最高峰。冲波：奔腾水波。逆折：曲折蜿蜒。回川：漩涡。\n⑧ 黄鹤：黄鹄，善飞。猱（náo）：猿类，善攀。\n⑨ 青泥：山岭名，在今陕西略阳西北，入蜀要道。盘盘：曲折迂回。百步九折：虚数，言多弯。萦：绕。岩峦：高峻山峰。\n⑩ 扪参历井：互文，摸过参星井星，言蜀道险峻，参为蜀分野、井为秦分野。胁息：屏住呼吸。膺：胸。坐：徒然。\n⑪ 巉（chán）岩：险要高峻。\n⑫ 号（háo）古木：在古树上啼叫。\n⑬ 子规：杜鹃，传说望帝所化，春啼“不如归去”，声凄恻，衬托离人思乡。愁空山：愁满空山。\n⑭ 凋朱颜：衰老，朱颜为青春容颜。\n⑮ 连峰：连绵山峰。去：距离。不盈尺：不足一尺。倚：靠。\n⑯ 飞湍：飞泻急流。喧豗（huī）：急流撞山巨响。砯（pīng）：水冲岩声。转石：岩石翻滚。万壑雷：山谷如雷鸣。\n⑰ 胡为乎：为什么。\n⑱ 剑阁：今四川剑阁，大剑山、小剑山对峙成剑门关，三十里栈道，秦入蜀必经。峥嵘：高峻突兀。崔嵬：高大险峻。\n⑲ 一夫当关，万夫莫开：《剑阁铭》“一夫荷戟，万夫趑趄”，言易守难攻。或匪亲：据关者非亲善者，匪同非。\n⑳ 锦城：锦官城，今成都。虽云乐：虽说是乐土。\n㉑ 长咨嗟：长久叹息。",
+  translate:"",
+  appreciation:"安旗《李白全集编年注释》谓此篇“纯用比兴，借蜀道巉岩畏途喻仕途坎坷，借旅人蹇步愁思喻失志幽愤”，点明主题。全诗三段：首段写蜀道自古难通，五丁开山、栈道相连方通行；中段极写山势之高、山道之难；末段写蜀道艰险、发诗人慨叹。全诗围绕“蜀道之难难于上青天”主题句，以惊人想象与大胆夸张，反复描写奇险壮美山川，艺术感染力强烈。笔力纵横，气势雄伟，句式参差，韵散兼用，富于变化，表现李白豪纵个性与不受格律束缚的创造才能，是千古名篇。殷璠《河岳英灵集》评“奇之又奇，自骚人以还，鲜有此体调”。",
+  question:""
+},
+{
+  title:"长相思·其一",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"长相思，在长安。络纬秋啼金井阑，微霜凄凄簟色寒。\n孤灯不明思欲绝，卷帷望月空长叹。美人如花隔云端。\n上有青冥之长天，下有渌水之波澜。天长路远魂飞苦，梦魂不到关山难。\n长相思，摧心肝！",
+  notes:"① 长相思：乐府旧题，属《杂曲歌辞》，始于六朝吴迈远，写两地相思，《古诗》有“上言长相思，下言久别离”。\n② 络纬：昆虫，俗称纺织娘，又名莎鸡。金井阑：水井精美栏杆，阑为栅栏。微霜：薄霜。簟（diàn）：竹凉席。\n③ 思欲绝：情思将断。帷：无顶帐幔。\n④ 青冥：苍天高远。长天：高朗空阔。渌（lù）水：清水。\n⑤ 关山难：难越关山、路途阻隔。摧心肝：极度悲痛，摧为毁坏。",
+  translate:"",
+  appreciation:"此首写男思女，描绘一个孤栖幽独者在凄清秋夜刻骨思念“美人”的形象。形式匀称，“美人如花隔云端”独立句把全诗分为均衡两部分：前以两个三言句发端、四个七言句拓展；后以四个七言句叙写、两个三言句作结。全诗从“长相思”展开抒情，又于“长相思”一语收拢，具对称整饬之美，韵律感强，大有助于抒情，收到回环往复、一唱三叹之效。",
+  question:""
+},
+{
+  title:"长相思·其二",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"日色欲尽花含烟，月明如素愁不眠。赵瑟初停凤凰柱，蜀琴欲奏鸳鸯弦。\n此曲有意无人传，愿随春风寄燕然。忆君迢迢隔青天。\n昔时横波目，今作流泪泉。不信妾肠断，归来看取明镜前。",
+  notes:"① 日色欲尽：日暮。花含烟：花笼罩烟霭。如素：月色皎洁如白丝绢，素为未染色白绸。\n② 赵瑟：瑟为古弦乐，十五或十六弦，相传赵人善奏瑟。凤凰柱：饰凤凰的瑟柱。蜀琴：古琴，五弦后变七弦，司马相如为蜀人善琴，故称。鸳鸯弦：琴弦粗细不一，又称子母弦。\n③ 燕然：一说燕然都护府，在今内蒙古杭锦后旗；一说杭爱山，此泛指边地。\n④ 横波目：眼如秋水横波、顾盼有情。\n⑤ 取：语气助词，无实义。",
+  translate:"",
+  appreciation:"此首写女思男。“日色欲尽花含烟，月明如素愁不眠”感物起兴，女子春夜思念远戍丈夫，愁思难眠，起而弹琴，欲借琴声寄相思。后五句极为凄苦，一片痴情，表现对爱情的专一。全诗五言、七言杂用，节奏跳跃灵动，诗思含蓄缠绵，悱恻动人。",
+  question:""
+},
+{
+  title:"行路难",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"金樽清酒斗十千，玉盘珍羞直万钱。停杯投箸不能食，拔剑四顾心茫然。\n欲渡黄河冰塞川，将登太行雪满山。闲来垂钓坐溪上，忽复乘舟梦日边。\n行路难，行路难！多歧路，今安在？长风破浪会有时，直挂云帆济沧海。",
+  notes:"① 行路难：乐府旧题，属《杂曲歌辞》，写人生多艰、离愁别恨。\n② 金樽：黄金酒杯。斗十千：一斗酒值十千钱，言酒贵。珍羞：珍贵菜肴，羞同馐。直：同值。\n③ 投：扔。箸（zhù）：竹筷。茫然：内心空虚、不知何去何从。\n④ 冰塞川：冰阻塞河道，喻人生道路多阻。\n⑤ “闲来”句：用姜尚、伊尹旧事，言前人建不世之功常出偶然。姜尚在渭水磻溪直钩垂钓，遇周文王；伊尹被商汤重用前梦乘船过日月。\n⑥ 歧路：岔路。今安在：今何在，言迷茫。\n⑦ 长风破浪：《南史·宗悫（què）传》载宗悫年少答“愿乘长风破万里浪”，喻冲破阻挠实现理想。会：当。济：渡。",
+  translate:"",
+  appreciation:"这组《行路难》共三首，一般认为天宝三载（744）作者被“赐金放还”离长安后作。第一首借行路之难，表现政治失意的抑郁不平。诗从高堂华筵写起，“停杯”“投箸”“拔剑”“四顾”一连串动作，生动表现难以控制的失落悲愤。“欲渡黄河”二句为象征性写景，象征一入长安、满怀壮志却备受坎坷、找不到出路。“闲来”二句企盼时来运转、一骋雄才。最后几个短句写理想破灭、陷入迷惘。全诗音情大起大落，表现理想与现实矛盾，虽几度悲愤，结尾却奏出最强音，自有李白英风豪气。拉杂使事、长短其句，是李诗特点。",
+  question:""
+},
+{
+  title:"将进酒",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"君不见黄河之水天上来，奔流到海不复回。君不见高堂明镜悲白发，朝如青丝暮成雪。\n人生得意须尽欢，莫使金樽空对月！天生我材必有用，千金散尽还复来。\n烹羊宰牛且为乐，会须一饮三百杯！岑夫子，丹丘生，将进酒，君莫停！\n与君歌一曲，请君为我侧耳听！钟鼓馔玉何足贵，但愿长醉不愿醒！\n古来圣贤皆寂寞，惟有饮者留其名！陈王昔时宴平乐，斗酒十千恣欢谑。\n主人何为言少钱？径须沽取对君酌。五花马，千金裘，呼儿将出换美酒，与尔同销万古愁！",
+  notes:"① 将（qiāng）进酒：乐府旧题，属《鼓吹曲·饶歌》，将为请。\n② 天上来：黄河发源青藏高原，似从天而来。复：再。\n③ 高堂明镜悲白发：对镜见白发而悲。青丝：青春秀发。\n④ 得意：心情愉快有兴致。须：应当。\n⑤ 会须：正应该。\n⑥ 岑夫子：岑勋。丹丘生：元丹丘，李白友人。生为对读书人称呼。\n⑦ 倾耳听：侧耳认真听。\n⑧ 钟鼓：《汉书》载富豪进餐鸣钟列鼎，钟鸣鼎食代富豪之家。馔玉：精美昂贵食品，馔为食物。但：只。\n⑨ 寂寞：本为安静无声，此言湮没无闻、声名沉寂。\n⑩ 陈王：陈思王曹植。宴平乐：在平乐宫宴饮，曹植《名都篇》“归来宴平乐，美酒斗十千”。恣欢谑：纵情调笑，恣为放纵，谑为玩笑。\n⑪ 径：径直。沽：买。\n⑫ 五花马：良马鬣毛修剪为五瓣花，泛指名贵宝马。千金裘：价值千金皮衣，裘为皮衣。将出：拿出。",
+  translate:"",
+  appreciation:"这是一首“劝酒歌”，表现狂放豪情、博大胸怀和怀才不遇悲愤。两组排比长句发端，如挟天风海雨：上句写大河来势不可挡、去势不可回，是空间夸张；下句“高堂明镜悲白发”，叹人生短在朝暮，是时间夸张。极度夸张中突出“人生得意须尽欢，莫使金樽空对月”主题，震撼心灵。以下反复写饮酒之乐，想象奇绝，感情浓烈，有“惊天地泣鬼神”气概。全诗大起大落，五音繁会，笔酣墨饱，情极悲愤而作狂放，语极豪纵而又沉著，具振动古今的气势力量，根源在那充实深厚的内在感情、酒话底下如波涛汹涌的郁勃情绪。以七言为主，三、五言破之，参差错落；散行为主，短小对仗点染，节奏疾徐尽变。《唐诗别裁集》谓“于雄快之中得深远宕逸之神，才是谪仙人面目”。",
+  question:""
+},
+{
+  title:"兵车行",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"车辚辚，马萧萧，行人弓箭各在腰。耶娘妻子走相送，尘埃不见咸阳桥。\n牵衣顿足拦道哭，哭声直上干云霄！道旁过者问行人，行人但云点行频。\n或从十五北防河，便至四十西营田。去时里正与裹头，归来头白还戍边！\n边庭流血成海水，武皇开边意未已。君不闻汉家山东二百州，千村万落生荆杞！\n纵有健妇把锄犁，禾生陇亩无东西。况复秦兵耐苦战，被驱不异犬与鸡。\n长者虽有问，役夫敢申恨？且如今年冬，未休关西卒。县官急索租，租税从何出？\n信知生男恶，反是生女好。生女犹得嫁比邻，生男埋没随百草！君不见，青海头，古来白骨无人收。\n新鬼烦冤旧鬼哭，天阴雨湿声啾啾！",
+  notes:"① 兵车行：杜甫自创新乐府诗题，反映现实，行是古诗体裁。\n② 辚辚：车轮声。萧萧：马嘶鸣。行人：征人。\n③ 耶：同爷，指父亲。妻子：妻和子。走：跑。咸阳桥：渭桥，在长安西北，赴西北边地必经。\n④ 点行：按名册征调。频：频繁。\n⑤ 北防河：在黄河以北守卫，防吐蕃。西营田：西部边地垦荒，《新唐书·食货志》载戍边战士休战垦荒。\n⑥ 里正：百家为一里，设里正。与裹头：为征人裹头巾，言其年幼不能自裹。\n⑦ 边庭流血：《资治通鉴》载天宝八载（749）哥舒翰攻吐蕃石堡城，下城而损兵数万。武皇：“圣文神武皇帝”，唐玄宗尊号。已：了结。\n⑧ 山东二百州：华山、潼关以东广大地区。生荆杞：长满荆杞、土地荒芜，荆为紫花灌木，杞为杞柳。\n⑨ 把犁锄：拿起犁锄耕种。陇亩：田地，陇为田埂。无东西：庄稼稀疏零乱、不成行列。\n⑩ 秦兵：秦地（今陕西）士兵。耐苦战：能忍艰苦战斗。不异：没什么不同。\n⑪ 长者：年老者，即道旁过者。役夫：服役之人。敢：岂敢。申恨：倾诉怨恨。\n⑫ 今年冬：天宝九载（750）冬，攻吐蕃克五桥、占树敦城，士兵不得轮换。休：休战。关西：潼关以西。\n⑬ 索：征敛。\n⑭ 信：的确。恶：坏。\n⑮ 比邻：近邻，五家为比。埋没随百草：战死弃尸荒野、无人掩埋。\n⑯ 青海头：青海湖边，唐高宗后为唐与吐蕃主战场。\n⑰ 烦冤：冤死烦乱。声啾啾：啾啾本为鸟鸣，此为冤鬼凄厉哭声。",
+  translate:"",
+  appreciation:"这是“即事名篇，无复依傍”的新题乐府，控诉穷兵黩武给人民带来的深重灾难。虽就征兵立题，却不限于某一战争，集中反映天宝年间开边战争引起的一系列社会问题，概括力强。一起七句开门见山，展开征送行场面，声情悲壮、场面巨大。接着诗人以“道旁过者”身份与老兵对话，借老兵之口诉说战争不断、田地荒芜、租税无着、生育观念畸变等社会惨状。客观叙述，前半记事、后半记言，又打成一片，倾注深厚感情。句式长短错综，融合顶真、问答、征引、口语化等民歌修辞，情事紧迫与起伏跌宕天衣无缝，是杜诗优秀代表作。",
+  question:""
+},
+{
+  title:"丽人行",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"三月三日天气新，长安水边多丽人。态浓意远淑且真，肌理细腻骨肉匀。\n绣罗衣裳照暮春，蹙金孔雀银麒麟。头上何所有？翠微匎叶垂鬓唇。背后何所见？\n珠压腰衱稳称身。就中云幕椒房亲，赐名大国虢与秦。紫驼之峰出翠釜，水精之盘行素鳞。\n犀箸厌饫久未下，鸾刀缕切空纷纶。黄门飞鞚不动尘，御厨络绎送八珍。\n箫鼓哀吟感鬼神，宾从杂遝实要津。后来鞍马何逡巡，当轩下马入锦茵。\n杨花雪落覆白蘋，青鸟飞去衔红巾。炙手可热势绝伦，慎莫近前丞相嗔！",
+  notes:"① 丽人行：杜甫自创新乐府诗题，讽宫廷政治阴暗、生活奢靡。丽人泛指盛装贵族妇女。\n② 三月三日：上巳节，春游节，至水边祭祀消灾，后演变为踏青宴饮。水边指曲江，在长安东南，汉武帝时始建，唐开元修葺，有紫云楼、芙蓉苑、杏园、慈恩寺等名胜。\n③ 态浓：妆扮艳丽。意远：神情高雅。淑：善良。真：纯真。肌理：肌肤纹理。骨肉匀：身材匀称。\n④ 绣罗：绣花丝绸。照暮春：暮春中光彩闪亮。蹙（cù）：刺绣手法。金孔雀银麒麟：金银线绣成的图案。\n⑤ 翠微：薄翠玉，妇女首饰。匎叶：发髻花饰。鬓唇：鬓发边。\n⑥ 珠压腰衱（jié）：珍珠装饰腰带，衱一说腰带、一说衣后襟。稳称身：衣服稳重贴身。\n⑦ 云幕椒房：本指后妃居所，借指杨贵妃。云幕见《西京杂记》“三云殿”；椒房以椒泥涂壁，取香暖多子。赐名大国虢与秦：杨贵妃三姊封韩、虢（guó）、秦三国夫人。\n⑧ 紫驼之峰：紫驼肉峰，名贵菜品。翠釜：名贵饮具，釜似锅。水精：水晶。行：盛。素鳞：白鳞鱼。\n⑨ 犀箸：犀牛角筷。厌饫（yù）：吃饱腻味。鸾刀：带铃铛宝刀。缕切：切成细丝。空：徒然。纷纶：忙乱。\n⑩ 黄门：宦官。飞鞚：飞马，鞚本为马勒。不动尘：马轻快稳健。御厨：皇家厨师。八珍：珍奇佳肴，泛指精美菜。\n⑪ 箫鼓：古代乐器，代音乐。哀吟：乐声婉转如泣。宾从：宾客随从。杂遝（tà）：众多纷乱。实要津：塞满要道，喻占朝庭要职。\n⑫ 后来鞍马：杨国忠。逡巡：傲慢。当轩下马：走到厅堂前下马，轩为堂前平台。锦茵：锦制坐垫，言豪华。\n⑬ 杨花雪落：杨花如雪飞落。覆：盖。蘋：浅水蕨类。青鸟：《山海经》载西王母使者，后指传情信使。衔：含。红巾：妇女手帕、情感信物。\n⑭ 炙（zhì）手可热：手靠近即烤热，言权势极盛。势绝伦：权倾朝野。嗔：发怒。",
+  translate:"",
+  appreciation:"这是即事名篇的新题乐府，写杨贵妃、杨国忠奢侈骄横，揭露玄宗晚年荒淫腐败。诗分三段：开篇十句写曲江游女佳丽，极写杨氏姊妹姿色艳、服饰盛；“就中”十句写诸姨宴饮肴馔阔气排场；末六句讥讽兄妹丑闻和炙手可热权势。主旨在揭露骄奢淫逸之丑，笔致却华美庄重，点到为止，前人谓“美人相、富贵相，最后乃现出罗刹相，真可笑可畏”。不作断语，含而不露，是为善讽。浦起龙《读杜心解》谓“无一刺讥语，描摹处语语刺讥；无一慨叹声，点逗处声声慨叹”，中肯綮。",
+  question:""
+},
+{
+  title:"哀江头",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"少陵野老吞声哭，春日潜行曲江曲。江头宫殿锁千门，细柳新蒲为谁绿？\n忆昔霓旌下南苑，苑中景物生颜色。昭阳殿里第一人，同辇随君侍君侧。\n辇前才人带弓箭，白马嚼啮黄金勒。翻身向天仰射云，一箭正坠双飞翼。\n明眸皓齿今何在？血污游魂归不得！清渭东流剑阁深，去住彼此无消息。\n人生有情泪沾臆，江水江花岂终极？黄昏胡骑尘满城，欲往城南望城北。",
+  notes:"① 哀江头：杜甫自创新乐府诗题。江指曲江，安史之乱后冷落荒凉，故曰哀。\n② 少陵野老：杜甫自称，少陵为汉宣帝许后墓葬，杜甫曾居于此，又自称杜陵布衣。吞声哭：哭泣不出声。潜行：暗中行走，曲江已陷叛军。曲：僻静处。\n③ 江头宫殿：曲江沿岸行宫台殿，有紫云楼、芙蓉苑、杏园、慈恩寺。新蒲：新发香蒲，可制蒲席蒲扇。\n④ 霓旌：如虹霓的彩旗，代帝后巡幸。南苑：曲江南芙蓉苑，皇家园林。生颜色：帝后临幸而增色。\n⑤ 昭阳殿里第一人：指杨贵妃，本指汉成帝赵皇后飞燕，此借指最受宠者。辇（niǎn）：皇帝车驾。\n⑥ 才人：带弓箭善射的宫中女官。啮：咬。勒：马勒嚼口。\n⑦ 一箭：才人射击动作。坠：射落。双飞翼：双飞鸟。\n⑧ 明眸皓齿：明亮眼眸、洁白牙齿，言杨贵妃美貌。血污游魂：指杨贵妃被杀，《旧唐书》《长恨歌传》载马嵬驿兵变，贵妃自缢佛堂，年38。\n⑨ 清渭：清澈渭水。剑阁：今四川剑阁剑门关。深：远。去住：去者为入蜀唐玄宗，住者为葬马嵬杨贵妃，一东一西、生死永诀。\n⑩ 沾臆：湿胸襟，臆为胸。\n⑪ 胡骑（jì）：安禄山骑兵，安禄山为突厥人，骑为一人一马。“欲往”句：悲愤迷惘、辨不清方向。望城北：向城北，唐口语“向”读“望”。",
+  translate:"",
+  appreciation:"这是肃宗至德二载（757）春杜甫被安史乱军拘留长安时作。诗人偷行至曲江，目睹江柳、江花、江水及宫殿荒凉，忆玄宗、杨妃游幸旧事，想马嵬之变凄凉，面对国破城残，深思巨变原因。全诗三部分：前四句写潜行曲江、满目悲凉；继八句写乱前帝后游幸盛况；末八句写马嵬事变伤感。与《长恨歌》不同，此诗写时事，忠实历史，倾向悲伤痛心，不作铺陈，更多抒情感慨，深藏杜甫对现实关切、对国事殷忧、对酿成大祸的深沉思考。",
+  question:""
+},
+{
+  title:"哀王孙",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"长安城头白乌，夜飞延秋门上呼。又向人家啄大屋，屋底达官走避胡。\n金鞭断折九马死，骨肉不待同驰驱。腰下宝玦青珊瑚，可怜王孙泣路隅！\n问之不肯道姓名，但道困苦乞为奴。已经百日窜荆棘，身上无有完肌肤。\n高帝子孙尽隆准，龙种自与常人殊。豺狼在邑龙在野，王孙善保千金躯。\n不敢长语临郊衢，且为王孙立斯须。昨夜东风吹血腥，东来橐驼满旧都。\n朔方健儿好身手，昔何勇锐今何愚！窃闻天子已传位，圣德北服南单于。\n花门剺面请雪耻，慎勿出口他人狙！哀哉王孙慎勿疏，五陵佳气无时无。",
+  notes:"① 哀王孙：杜甫自创新乐府诗题，写安史之乱中叛乱者暴虐、公子王孙悲哀，王孙本为封王者后裔，后泛指贵族子弟。\n② 头白乌：白头乌，民间以为不祥之鸟。延秋门：长安西南城门，《南史·侯景传》载侯景篡梁后白头乌集门楼，童谣喻其覆亡，此以侯景之乱比安禄山造反。\n③ 啄大屋：鸟叩击富贵人家大屋。达官：高官。走避：逃跑躲避。\n④ 金鞭断折：挥鞭催马、金鞭折断。九马死：汉文帝有九匹良马，九为虚数，言良马驱驰累死，贵族出逃惊惶疲于奔命。骨肉：父母兄弟子女等至亲。\n⑤ 玦（jué）：环形有缺口的佩玉。青珊瑚：青色珊瑚，皆贵重饰物。路隅：路边角落，言王孙华丽而泣于路旁，暗含讽刺。\n⑥ 窜荆棘：躲藏奔逃于荆棘之间。\n⑦ 高帝：汉高祖刘邦。隆准：高鼻子，准为鼻子，《汉书》载刘邦“隆准而龙颜”，以隆准为帝王相。龙种：天子为真龙，其子孙为龙种。殊：不同。\n⑧ 豺狼：指安禄山。邑：长安。龙：唐玄宗。野：与朝相对，在朝廷之外、民间。\n⑨ 长语：长时间交谈。衢（qú）：十字路口。斯须：片刻。\n⑩ 吹血腥：安禄山大肆杀戮。橐（tuó）驼：骆驼，《旧唐书》载安禄山以骆驼运送掳掠物资，满旧都。\n⑪ 朔方：北方。安禄山初为张守珪养子，任范阳、平卢、河东三节度使，拥兵十五万，将士多北方子弟、本为精锐，安史之乱却随其反叛，诗人称愚。\n⑫ 窃闻：私下听说，天宝十五载（756）玄宗传位肃宗，肃宗于宁夏即位，与回纥和亲、得其助讨安禄山。南单于：匈奴首领称谓，此指回纥君主。\n⑬ 花门：花门山堡，在今甘肃张掖东北，回纥辖地，代回纥。剺（lí）面：刺面，回纥宣誓仪式，言愿出兵。狙：狙击。\n⑭ 勿疏：不要疏忽。五陵：唐代五座帝王陵墓，高祖献陵、太宗昭陵、高宗乾陵、中宗定陵、睿宗桥陵。佳气：兴旺气象，古迷信以为陵墓之气反映子孙兴衰。无时无：无时不有，言唐气数未尽、必将中兴。",
+  translate:"",
+  appreciation:"这首诗也是杜甫被安史乱军拘留长安时作。诗人眼见乱军暴行和王孙流落窜逃的可悲景象，深感国家残破，寄寓满腔悲愤。诗意三层：起四句写安史乱起、达官逃窜、京城混乱凄惨，勾出事件背景；中十二句写玄宗只顾逃命、丢弃王孙，王孙流落路边、狼狈不堪；后十二句写作者向王孙密告政治军事形势，语气亲切恳挚，反复叮嘱宽慰，表现对王孙的关心和平定叛乱、恢复统一的殷切希望。诗歌简练、生动、传神，人物栩栩如生，如临其境、如闻其声，是历史事实的真实记载。王嗣奭《杜臆》评“通篇哀痛顾惜，潦倒淋漓，似乱而整，断而复续，无一懈语，无一死字，真下笔有神”，艺术评价很高。",
+  question:""
+},
+{
+  title:"经邹鲁祭孔子而叹之",
+  author:"唐玄宗",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"夫子何为者，栖栖一代中。地犹鄹氏邑，宅即鲁王宫。\n叹凤嗟身否，伤麟怨道穷。今看两楹奠，当与梦时同。",
+  notes:"① 开元十三年（725）唐玄宗泰山封禅，经孔宅祭奠孔子并赋此诗。邹、鲁：春秋战国诸侯国，在今山东，孔子为鲁人。\n② 栖栖：四处奔走、寝食难安，《论语·宪问》微生亩问“丘何为是栖栖者欤”。一代中：孔子为一代宗师、国家核心。\n③ 鄹氏邑：鄹氏封地，孔子故乡今山东曲阜东南鄹城。鲁王宫：《尚书序》载鲁恭王曾在孔子旧宅居住。\n④ 叹凤：《论语·子罕》孔子叹“凤鸟不至，河图不出，吾已矣夫”，凤至、河图为圣世吉兆。嗟身否（pǐ）：叹身世不幸，否本《周易》卦名，不通顺谓否，后命运好坏称泰否。伤麟：麒麟为瑞兽，传说孔子见猎获麒麟而大恸，麟出而死，喻政治抱负难成。道穷：路尽不通，喻人生多挫折。\n⑤ 楹：柱子。奠：祭奠。孔子曾梦坐两柱之间受人祭奠。梦时同：玄宗祭孔使其梦实现，故言与梦同。",
+  translate:"",
+  appreciation:"这首诗表现唐玄宗对孔子的敬意。起联自问自答，流露出对孔子一生积极用世精神的理解肯定。“叹凤”一联又对孔子生不逢时、理想难成表示深深叹息。玄宗崇儒，诗末以孔子当今受隆重祭奠作结，隐然以孔子知音自况，全诗充满景仰追慕之情。",
+  question:""
+},
+{
+  title:"望月怀远",
+  author:"张九龄",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"海上生明月，天涯共此时。情人怨遥夜，竟夕起相思！\n灭烛怜光满，披衣觉露滋。不堪盈手赠，还寝梦佳期。",
+  notes:"① 怀远：思念远方的人。\n② 天涯共此时：远在天涯，此时共一轮明月，犹如彼此在一起。\n③ 情人：所怀念之人。怨遥夜：怨恨长夜难尽。竟夕：整夜通宵。\n④ 怜：爱惜。光满：月色笼罩天地。露滋：露水沾湿。\n⑤ 不堪：不能。盈手：满盛手中，陆机《拟明月何皎皎》“照之有余辉，揽之不盈手”。",
+  translate:"",
+  appreciation:"此诗如诗题所标，是望月而思念远方亲人之作。全诗紧扣“月”字生发诗意：见明月当空，引起对同月映照下亲人的牵挂，灭烛披衣、起而徘徊，生出捧月相赠的奇想，又无法实现，只能寄相思于梦中。层次清楚，委婉情深。除首句以明月领起外，余皆不见“月”，而清光弥漫、无处不在，意境清幽朦胧美好。“海上生明月，天涯共此时”为千古佳句，意象优美，境界雄浑阔大，寄意深远，苏轼“但愿人长久，千里共婵娟”与此异曲同工，并传不衰。",
+  question:""
+},
+{
+  title:"送杜少府之任蜀州",
+  author:"王勃",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"城阙辅三秦，风烟望五津。与君离别意，同是宦游人。\n海内存知己，天涯若比邻。无为在歧路，儿女共沾巾。",
+  notes:"① 又题《送杜少府之任蜀川》，考应为蜀川，唐初无蜀州，垂拱二年（686）始设，时王勃已去世。杜少府即县尉，之任为上任，蜀川泛指蜀地今四川。\n② 城阙：代长安城，阙为宫前瞭望楼台。辅三秦：三秦要塞拱卫长安，辅含保护守卫意，三秦指今陕南关中，本秦地，项羽亡秦分雍、塞、翟封三降将，称三秦。五津：四川长江沿线五渡口，《华阳国志》载白华津、里津、江首津、涉头津、江南津。\n③ 宦游人：离家远游做官之人。\n④ 海内：四海之内。比邻：近邻，紧挨五家为比。\n⑤ 无为：不用，无即毋。歧路：岔道，分手处。儿女共沾巾：如小儿女泪湿手帕，巾为擦抹手巾。",
+  translate:"",
+  appreciation:"“悲莫悲兮生别离”，送别本黯然神伤，王勃此诗却胸怀宽广、态度乐观。“同是宦游人”，到哪里做官都一样；知己朋友在，再遥远亦如比邻而居，故分别时不必作儿女之态、挥泪殒涕。情意恳挚旷达，格调爽朗高远，一扫齐梁靡弱之风，为盛唐诗歌开先路。“海内存知己，天涯若比邻”从曹植《赠白马王彪》“丈夫志四海，万里犹比邻”化出，曹植偏言大丈夫四海为家，王勃更强调志同道合者心理上的亲近、道义上的支持鼓舞，成为对崇高友谊的赞歌，特别为人称道。",
+  question:""
+},
+{
+  title:"在狱咏蝉 并序",
+  author:"骆宾王",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"西陆蝉声唱，南冠客思深。那堪玄鬓影，来对白头吟！\n露重飞难进，风多响易沉。无人信高洁，谁为表予心？",
+  notes:"① 在狱：凤仪三年（678）骆宾王因数次上书讽谏武后专权，获罪下狱。\n② 禁垣西：监狱大墙西面，垣为墙。法厅事：又作法曹厅事，法官审讯囚犯的公堂。\n③ 殷仲文：东晋名士，《世说新语·黜免》载其叹老槐“婆娑，无复生意”，言己如枯树。周召伯之甘棠：《诗经·召南·甘棠》召公断案事，诗人以古槐比甘棠，点明受审处。\n④ 疏引：蝉声清越悠扬。幽息：深沉叹息。有切尝闻：凄切之声胜过曾闻的蝉鸣。\n⑤ 曩时：从前。虫响：蝉鸣。\n⑥ 声以动容：蝉声动人。德以象贤：蝉品似圣贤，禀君子达人高行。\n⑦ 仙都羽化：古人以蝉蜕、羽化喻弃世登仙，赞蝉有仙姿。\n⑧ 候时而来：蝉应季节而生，数为定数。审藏用之机：审度进退藏露玄机。\n⑨ 道昏：道路昏暗，喻世道黑暗。昧其视：眯眼、视而不见。易其真：不因权势富贵改纯洁操守。\n⑩ 乔树：高大树木。悲风：迎风悲鸣。韵姿天纵：风韵天资。清畏人知：《晋书·胡威传》载胡质“清恐人知”。\n⑪ 失路艰虞：政治上遭挫、忧患，虞为忧虑。徽纆：绳索，捆绑，指囚禁。\n⑫ 未摇落而先衰：未秋先衰，本宋玉《九辩》“草木摇落而变衰”。\n⑬ 蟪蛄：短命之蝉，春生夏死。悟平反之已奏：预感平反，《汉书·隽不疑传》载其母喜平反。螳螂之抱影：《后汉书·蔡邕传》载琴中见螳螂捕蝉、暗藏杀机，喻己有危险。\n⑭ 缀诗：作诗，集字成句。\n⑮ 情沿物应：情感与事物相应。道寄人知：人智感悟自然，知同智。弱羽、余声：指蝉，诗人自况。\n⑯ 非谓文墨：不为辞彩。幽忧：深忧。云尔：如此，结束。\n⑰ 西陆：秋季，《隋书·天文志》载行西陆谓之秋，本指昴宿。南冠：囚犯，《左传·成公九年》载钟仪为楚囚、着南冠，后为囚犯代称。\n⑱ 玄鬓影：蝉首黑如黑发，喻己值壮年。白头吟：乐府古题，曲调哀婉，抒清正罹罪的愤懑。\n⑲ “露重”句：秋蝉露重难飞、风多响沉，喻己难得自由、不被了解，沉为消失。\n⑳ 高洁：蝉栖乔木、居高食洁，为高洁象征。表予心：表明心迹。",
+  translate:"",
+  appreciation:"从序文可知，此诗抒发作者身陷冤狱时的“幽忧”。古来执法有“有罪推定”传统，下狱即证有罪，尤其武则天时代鼓励告密、深文周纳，登峰造极。处此环境，诗人特在诗中表明“高洁”，以冀平反洗雪，此即创作主旨。作为咏物体诗，此首达到物我浑成境地，处处语意双关，寄托遥深，深切表现受迫害者“人为刀俎，我为鱼肉”的悲愤，是对黑暗政治的有力控诉，具很高认识价值与审美价值。",
+  question:""
+},
+{
+  title:"和晋陵陆丞早春游望",
+  author:"杜审言",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"独有宦游人，偏惊物候新。云霞出海曙，梅柳渡江春。\n淑气催黄鸟，晴光转绿蘋。忽闻歌古调，归思欲沾巾。",
+  notes:"① 晋陵：今江苏武进。陆丞：晋陵县丞，副县令，《早春游望》为其原题，此为和诗。\n② 宦游人：离家求官者，既指陆丞亦自谓。物候新：季节变迁、万物更新，春回大地。\n③ 云霞出海曙：红日海面喷薄、云蒸霞蔚。梅柳渡江春：早春渡江，梅柳染绿。\n④ 淑气：和煦天气，淑为美。催黄鸟：催黄鹂歌唱。转绿蘋：蘋草转绿，蘋为浅水蕨类。\n⑤ 古调：陆丞《早春游望》，古朴典雅。归思：思乡盼归情思。沾巾：泪湿手巾。",
+  translate:"",
+  appreciation:"此诗写宦情旅思，叹浮沉卑位、浪迹远方。中间两联全从“物候新”三字衍出：曙光先见云霞，故言“云霞出海曙”；梅柳乃早春物候，气候由江南向江北转暖，故言“梅柳渡江春”。律诗因声律对仗，以实词为主、少虚词，安排灵活、容量增大，读者对句比勘可悟深长诗意。观察细致，篇法圆紧，向来称道。",
+  question:""
+},
+{
+  title:"杂诗",
+  author:"沈佺期",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"闻道黄龙戍，频年不解兵。可怜闺里月，长在汉家营。\n少妇今春意，良人昨夜情。谁能将旗鼓，一为取龙城？",
+  notes:"① 杂诗：此题共三首，本为其三，凡一时难标题之作皆可称杂诗，李善注“杂者，不拘流例，遇物即言”。\n② 黄龙：今辽宁开原西北，唐东北边防要塞。频年：连年。解兵：卸武器、休战。\n③ 可怜：可爱，形容月色。闺里月：思妇闺中望月。汉家：以汉代唐。\n④ 今春意：少妇此刻情意。良人：丈夫。昨夜情：丈夫旧日情怀，言两地情一样真挚深长。\n⑤ 将：率领。旗鼓：进军号令器物，代军队。一为：一举。龙城：匈奴祭天处，泛指侵略者军营重镇。",
+  translate:"",
+  appreciation:"本篇写征人、少妇两地相思，绵绵情意超越时空，情深意挚。普遍社会问题与永恒人性在此朴素表现，洗净宫廷诗华丽辞藻，娴熟运用美妙格律，纯乎唐音。“可怜”二句流水对增流畅感；“少妇”二句工稳对仗中倍见情深。后来写边防战士与家中妻子思念之诗，大多不能翻出此诗掌心，很有代表性。",
+  question:""
+},
+{
+  title:"题大庾岭北驿",
+  author:"宋之问",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"阳月南飞雁，传闻至此回。我行殊未已，何日复归来？\n江静潮初落，林昏瘴不开。明朝望乡处，应见陇头梅。",
+  notes:"① 大庾岭：今广东、广西交界处，多梅树又称梅岭，为入粤要道。北驿：驿站，供官府换马、休息食宿。\n② 阳月：十月，鸿雁九月南飞、正月北上。至此回：鸿雁南飞至大庾岭即栖息、不再南下。\n③ 殊未已：实在不能停下，言己不如鸿雁、仍要南走，足见贬地边远，殊为很实。\n④ 瘴：瘴气，热带山林湿热有害空气。不开：不散。\n⑤ 陇头梅：家乡田间梅花，陇为田陇，诗人由大庾岭梅花联想自家梅花，人是而物非。",
+  translate:"",
+  appreciation:"此诗为作者贬谪赴泷州（今广东罗定南）途中作。前四句以南飞大雁也不度大庾岭，反衬己被贬南荒、行行不已的远谪之悲。后四句以环境恶劣表现对故乡的深切思念，盼早日归去。全诗流畅自然、应规中矩，情思低回曲折而真切有味，是初唐五律成功之作。",
+  question:""
+},
+{
+  title:"次北固山下",
+  author:"王湾",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"客路青山外，行舟绿水前。潮平两岸阔，风正一帆悬。\n海日生残夜，江春入旧年。乡书何处达？归雁洛阳边。",
+  notes:"① 次：临时住宿、停泊。北固山：今江苏镇江北，三临长江、地势险要。\n② 客路：旅途。\n③ 风正：顺风而吹。一帆悬：挂一页风帆即乘风破浪。\n④ 残夜：夜将尽、快天亮。江春入旧年：旧年未过、春气已临。\n⑤ 乡书：家书。归雁洛阳边：请北归雁带书回洛阳，雁为候鸟。《汉书·苏武传》载汉使诈称天子上林获雁、足系帛书，匈奴乃归苏武，后鸿雁为信使代称。",
+  translate:"",
+  appreciation:"此诗写景抒怀，表现旅途景物与故园之思。前六句皆舟中所见，景象恢宏壮阔又清新美丽，历历如绘。第三联尤新颖精警，既寄寓漂泊游子之情，又景物鲜明、富有哲理。殷璠《河岳英灵集》谓“诗人已来少有此句”，张说手题政事堂、令为楷式，当时极受推崇，后世脍炙人口。末二句由春景引起淡淡乡愁，前后对照，余味隽永。",
+  question:""
+},
+{
+  title:"破山寺后禅院",
+  author:"常建",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"清晨入古寺，初日照高林。曲径通幽处，禅房花木深。\n山光悦鸟性，潭影空人心。万籁此皆寂，惟闻钟磬音。",
+  notes:"① 破山寺：今江苏常熟虞山兴福寺。\n② 初日：初升太阳。高林：乔木林。\n③ 曲径：弯曲小路。幽处：幽深僻静。禅房：僧侣居所。\n④ 悦鸟性：使鸟儿欢快。空人心：使人心境空朗澄澈、无世俗名利杂念。\n⑤ 万籁：自然界一切声音。磬：禅院铜铁鸣器。",
+  translate:"",
+  appreciation:"这是著名山水诗，写后禅院幽静。欧阳修《题青州山斋》谓喜“曲径通幽处，禅房花木深”，欲效一联而不可得，乃知造意难工。寥寥数语抓住曲径、幽处、禅房、花木，绘出幽深静寂，“曲径通幽”隐含游心方外、澄心静虑的禅意，留无尽遐思启迪。景物鲜明，语言质朴明净、清新淡雅，与闲适高雅情怀浑然一体，如钟磬清越，余音袅袅。",
+  question:""
+},
+{
+  title:"寄左省杜拾遗",
+  author:"岑参",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"联步趋丹陛，分曹限紫薇。晓随天仗入，暮惹御香归。\n白发悲花落，青云羡鸟飞。圣朝无阙事，自觉谏书稀。",
+  notes:"① 左省：门下省，在宣政殿以东。杜拾遗：杜甫，至德二载（758）至乾元元年（759）任左拾遗，从八品上。\n② 联步：并排同步，时岑参任右补阙、属中书省，与杜甫同为谏官。丹陛：红漆皇宫台阶。分曹：因官署不同分列左右，曹为官署。限紫薇：中书省多紫薇、为分隔，后紫薇代中书省。\n③ 天仗：天子仪仗。暮惹御香归：傍晚沾御香而归，惹为沾染，御为皇家专用。\n④ 白发：诗人自谓年高。青云：喻仕途顺畅飞腾，《解嘲》“当途者升青云”。\n⑤ 阙：通缺，差错。谏书：臣下指陈时政缺失的奏章。",
+  translate:"",
+  appreciation:"岑参与杜甫为盛唐诗人、亲密朋友，曾同朝为谏官。此诗写在朝为官生活，倾吐心曲，流露对个人际遇、朝政日非的不满。前四句“丹陛”“紫薇”“天仗”“御香”辞藻华丽，背后却藏宫廷生活的空虚无聊。后半悲花落、羡鸟飞，写时光虚掷、不得自由之闷；“圣朝”二句为反语见讽，委婉表现对肃宗不善纳谏的感伤绝望。笔法隐晦曲折，含蓄中见愤懑，平易中有骨气，很见分寸。",
+  question:""
+},
+{
+  title:"赠孟浩然",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"吾爱孟夫子，风流天下闻。红颜弃轩冕，白首卧松云。\n醉月频中圣，迷花不事君。高山安可仰，徒此揖清芬。",
+  notes:"① 风流：孟浩然风骨清雅、才华横溢。\n② 红颜：青年时期。弃轩冕：放弃仕途，轩为大夫所乘车，冕为礼帽。卧松云：卧听松风、卧看白云，指归隐，孟浩然曾隐鹿门山、终南山。\n③ 醉月：月下饮酒沉醉，频为屡次，中圣指中酒、酒醉，魏晋名士称清酒为圣人。迷花：沉迷花间、沉湎自然。不事君：不愿入朝做官。\n④ 安：怎。徒此：只能在此。揖清芬：作揖对清明品格表敬意，揖为躬身行礼。",
+  translate:"",
+  appreciation:"李白个性傲岸、鄙视权贵，却对隐士孟浩然深致敬意。此诗生动描绘孟浩然风流倜傥、旷放超逸的隐士生活，表现深深敬仰。“红颜弃轩冕，白首卧松云”精确概括其一生，正是隐居不仕的高洁情怀使李白倾心、成为知交。虽为律诗，却如古诗般自然明快、不事雕琢，如行云流水，舒卷自如，读来爽心悦目，情意真挚动人。",
+  question:""
+},
+{
+  title:"渡荆门送别",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"渡远荆门外，来从楚国游。山随平野尽，江入大荒流。\n月下飞天镜，云生结海楼。仍怜故乡水，万里送行舟。",
+  notes:"① 渡远：乘舟远行。荆门：山名，长江南岸，与虎牙山对峙若门户，在今湖北宜都西北。楚国：今湖南湖北一带，春秋为楚。\n② “山随”句：山随平原旷野而渐失，长江在大地上奔流。大荒：大地荒原。\n③ 飞天镜：明月西沉如明镜飞过。云生结海楼：晓云笼罩山村如海市蜃楼，海楼即蜃楼，空气折射全反射而成，古人以为蜃吐气。\n④ 怜：爱。故乡水：家乡四川的长江水，李白为今四川江油青莲人。",
+  translate:"",
+  appreciation:"此诗为送别友人之作，抒发李白离蜀至楚地荆门，“仗剑去国，辞亲远游”时积极向上的豪迈情怀。三、四句写渡荆门壮阔景象：崇山随江汉平原渐失，长江在无际原野浩浩东向，“两岸不见见涯涘”，气象阔大。“一切景语皆情语”，既真绘自然，也是诗人青年心雄万夫、奋发踔厉胸怀的写照，气势飞腾。格律谨严而自然流畅、字字飞动。结尾露故乡怀恋，却绝无愁思，一片乐观。",
+  question:""
+},
+{
+  title:"送友人",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"青山横北郭，白水绕东城。此地一为别，孤蓬万里征。\n浮云游子意，落日故人情。挥手自兹去，萧萧班马鸣。",
+  notes:"① 横：横亘。郭：城墙外加筑的外城。\n② 一为别：一旦作别。孤蓬万里征：如孤蓬随风飘转、一行万里，喻辗转迁徙、居无定所，蓬为草本、秋开黄白花。\n③ “浮云”句：浮云随风、不知所往，喻游子行踪不定。“落日”句：西斜落日依依不舍，喻故人惜别难舍。\n④ 自兹去：从此离去，兹为此。萧萧：骏马嘶鸣。班马：离群之马。",
+  translate:"",
+  appreciation:"这是著名送别诗。五律通常由破题、写景、抒情，李白此诗却不同，基本是写景——抒情——再写景（象喻）——再抒情，从“此地一为别”到“挥手自兹去”，构成螺旋式推进结构，饶有回肠荡气之致。诗人避免直抒，反复以青山、白水、孤蓬、浮云等自然意象及现成诗语隐喻烘托别情，末以班马长嘶作结，浓厚别情尽兴发抒。",
+  question:""
+},
+{
+  title:"听蜀僧浚弹琴",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"蜀僧抱绿绮，西下峨眉峰。为我一挥手，如听万壑松。\n客心洗流水，馀响入霜钟。不觉碧山暮，秋云暗几重。",
+  notes:"① 蜀僧浚（jùn）：四川法号为浚的僧人，生平不详。\n② 绿绮：本古琴名，传西汉司马相如有“绿绮”琴，此泛指名贵古琴。\n③ 挥手：弹琴，动作娴熟潇洒，嵇康《琴赋》“伯牙挥手，钟期听声”。万壑松：千山万壑松风，琴曲有《风入松》。\n④ 客心洗流水：琴音荡涤心灵，《列子·汤问》载高山流水、钟子期善听。霜钟：《山海经》载丰山九钟、霜降自鸣，喻琴声与寺钟相和。\n⑤ 暗几重：灰暗秋云层层叠叠布满天空。",
+  translate:"",
+  appreciation:"这是李白描写音乐的五律。五律体制短小，有限文字中传达音乐美妙非易，此诗却极精妙。首二句写弹琴之人，“一挥手”后以万壑松、高山流水、清秋霜钟喻琴声，把无形音乐具象化，如闻其声。更妙在次第比喻中暗含琴曲变化：初起如松风回荡、气势宏大；继如高山雄秀、流水涓涓，起伏跌宕；末转舒缓，如霜钟清越悠远、不绝如缕，完整表现琴曲。“不觉”二字传出听琴入神，琴声与青山秋云融合，余音袅袅。全诗景物、琴声一体，一气挥洒中见对琴师真情，空灵蕴藉，妙极自然。",
+  question:""
+},
+{
+  title:"夜泊牛渚怀古",
+  author:"李白",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"牛渚西江夜，青天无片云。登舟望秋月，空忆谢将军。\n余亦能高咏，斯人不可闻。明朝挂帆去，枫叶落纷纷。",
+  notes:"① 牛渚：山名，今安徽当涂西北，突入长江即采石矶。《世说新语·文学》载谢尚镇牛渚，夜闻运租船中袁宏咏《咏史诗》，叹美邀谈至天明。\n② 西江：江西到南京间一段长江。\n③ 谢将军：谢尚。\n④ 高咏：己如袁宏高声朗咏、诗情不逊，自比袁宏。斯人：指谢尚，惜才之人。不可闻：再没听说。\n⑤ 挂帆去：扬帆远航。",
+  translate:"",
+  appreciation:"这是李白怀古之作，咏谢尚赏袁宏故事，表达世无知音、无人援引的惆怅。以袁宏自比，恨不遇谢尚，怀才不遇、无尽感叹的落寞，都在牛渚夜月、孤舟枫叶中，意似平淡而寄兴悠远。王士禛《带经堂诗话》谓“色相俱空，正如羚羊挂角，无迹可求，画家所谓逸品”。此为律诗却无一联对偶，而平仄无一字不合律，通篇散行、格类古风，在李白笔下一气呵成、一片神行，清新明快，自然天成。",
+  question:""
+},
+{
+  title:"春望",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"国破山河在，城春草木深。感时花溅泪，恨别鸟惊心。\n烽火连三月，家书抵万金。白头搔更短，浑欲不胜簪。",
+  notes:"① 山河在：国破而山河依旧。草木深：草木丰茂。\n② “感时”句：感怀时事、对花落泪，以春花美衬家国破。“恨别”句：怨别离，闻鸟惊心，似在哀鸣。\n③ 烽火：边疆报警大火，此指战争。连三月：春季整整三月。抵：值当。万金：言家书珍贵。\n④ 白头：白发。搔：指甲轻抓、梳理。更短：白发越梳越稀。浑：简直。不胜簪：发少不能承受簪子、插不上簪，胜为承受。",
+  translate:"",
+  appreciation:"此诗作于至德二载（757）三月、陷长安次年，表现对国家动乱的忧愤。首联写暮春长安残破荒凉，见战争破坏；次联以乐景反衬哀情，对花溅泪、闻鸟惊心，心灵破碎；三联就家书言，烽火连天，家国之思联成一片；末以搔首作结，悲痛难言。全诗感怀深刻、思虑悠远，字字血泪凝成，沉哀深痛，情景交融中见精严章法，是杜甫五律中又一成功代表作。",
+  question:""
+},
+{
+  title:"月夜",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"今夜鄜州月，闺中只独看。遥怜小儿女，未解忆长安。\n香雾云鬟湿，清辉玉臂寒。何时倚虚幌，双照泪痕干？",
+  notes:"① 鄜（fū）州：今陕西富县，756年潼关失守，杜甫家眷暂避于此，杜甫只身赴灵武途中被叛军掳至长安。\n② 未解忆长安：儿女不懂母亲思念身陷长安的父亲。\n③ 云鬟湿：月下立久、头发沾湿。清辉：清冷月光。\n④ 虚幌：透明轻薄帷幔，幌为帷幔。双照：明月同照夫妻二人。",
+  translate:"",
+  appreciation:"此诗作于至德元载（756）八月陷长安时，与鄜州妻儿隔绝，望月思家，写乱离生活。诗人本意表达对妻子深长思念，却用曲笔从妻子思己入手，诗思从彼岸飞来，倍增深切。王嗣奭《杜臆》谓“公本思家，偏想家人思己，已进一层；及念儿女不能思，又进一层。鬟湿臂寒，看月之久，月愈好而苦愈增，语丽情悲。末想聚首对月舒愁，词旨婉切”。构思新颖，明白如话，情意真挚深婉，是感人肺腑的情诗，亦包蕴对治乱兴衰、国家安定的向往，为杜甫五律杰出代表。",
+  question:""
+},
+{
+  title:"春宿左省",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"花隐掖垣暮，啾啾栖鸟过。星临万户动，月傍九霄多。\n不寝听金钥，因风想玉珂。明朝有封事，数问夜如何？",
+  notes:"① 宿：值夜班。左省：门下省，在宣政殿以东，又称左掖。\n② 隐：花影日暮隐约模糊。掖垣：值夜住处，垣为墙。啾啾（jiū）：众鸟齐鸣声。\n③ 星临万户：群星下宫门万户闪烁，临为来。月傍九霄：宫殿高耸紧傍明月、清光特多，九霄喻宫殿巍峨。\n④ 听金钥：闻金锁钥开启，指皇帝开殿见群臣。玉珂：马铃，饰美玉，三品以上九珂、四品七珂、五品五珂，想象群臣骑马上朝、玉珂鱼贯。\n⑤ 封事：议论朝政的重要奏章。数（shuò）：多次。夜如何：问时辰几何。",
+  translate:"",
+  appreciation:"这是肃宗收复长安后杜甫任左拾遗时作，写值夜班通宵不昧。按时间从薄暮写到深夜、拂晓，既有宫中景物，也发抒不安，一个勤恳忠守、以国事为念的官员形象凸现，见杜甫一贯忧国忧民。“星临万户动，月傍九霄多”为传诵名句，简练写出星月照映下千门万户闪动、宫阙高耸近月、分外明亮，一横一纵极有气势，“动”字又传出战争未息、政局动荡之感，十分传神。",
+  question:""
+},
+{
+  title:"至德二载甫自京金光门出，间道归凤翔。乾元初从左拾遗移华州掾，与亲故别，因出此门，有悲往事",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"此道昔归顺，西郊胡正繁。至今犹破胆，应有未招魂。\n近侍归京邑，移官岂至尊？无才日衰老，驻马望千门。",
+  notes:"① 至德二载（757）杜甫历尽艰辛逃凤翔谒肃宗、任左拾遗。金光门：长安城西三道城门中门。间道：偏僻小路。\n② 乾元元年（758）杜甫因上书救房琯触怒肃宗，张镐力救得免，次年左迁华州司功，掾为属吏。\n③ 此道：金光门通凤翔路。归顺：奔凤翔谒肃宗。胡：安禄山军，安为胡人。繁：众多。\n④ 犹破胆：思之惊骇。未招魂：惊恐过度、惊魂不定。\n⑤ 近侍：任左拾遗随侍肃宗、归长安。移官：调官。岂至尊：难道是皇上本意，反诘，至尊指肃宗。\n⑥ 无才：自谦。驻马：马停。千门：九重宫阙。",
+  translate:"",
+  appreciation:"金光门是杜甫出生入死处。至德二载（757）他从乱军虎口逃脱、出金光门投凤翔，被授左拾遗；次年因正直敢言得罪肃宗，贬华州司功，从此开始后半生颠沛，又恰出此门。面对金光门，抚今思昔、百感交集。前四句回忆逃出时惊惶狼狈、胆破魂飞，见其危险与忠贞；后四句写被贬的一腔忠愤，深微婉曲，表现报国无门的怨望，也流露对朝廷眷恋。对比写法，一出再出，感慨无穷，情感深沉真挚。",
+  question:""
+},
+{
+  title:"月夜忆舍弟",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"戍鼓断人行，边秋一雁声。露从今夜白，月是故乡明。\n有弟皆分散，无家问死生。寄书长不达，况乃未休兵。",
+  notes:"① 舍弟：家弟，舍为谦词。759年杜甫弃官客居秦州，史思明西进，诸弟分散河南山东、音信隔绝。\n② 戍鼓断人行：戍楼报警鼓声、战争阻断行路。边秋：秋天边地秦州。一雁声：孤雁哀鸣，雁传书信，引起思亲。\n③ 无家：无从、无处，不知向谁问。\n④ 不达：书送不到。况乃：何况还。",
+  translate:"",
+  appreciation:"这是乾元二年（759）白露节流落秦州、思念分散诸弟的名作。前四句写景，戍鼓、孤雁、露白、月明，凄清无限，已露无尽思念；后四句直抒兵荒马乱中对弟弟的深切惦念，手足情倍觉感人。景中生情、情由景出，情感强烈。由一己之家推及天下苍生，忧国忧民至为感人。“露从今夜白，月是故乡明”从江淹《别赋》“明月白露”化出，词序错综倒装，典型对句，点明节令、暗含思念，十分巧妙，成千古名句。",
+  question:""
+},
+{
+  title:"天末怀李白",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"凉风起天末，君子意如何？鸿雁几时到，江湖秋水多。\n文章憎命达，魑魅喜人过。应共冤魂语，投诗赠汨罗。",
+  notes:"① 天末：天边，指李白流放地夜郎（今贵州遵义一带），758年李白因永王李璘事件获罪流放，杜甫闲居秦州。\n② 君子：李白。意如何：心情怎样。\n③ 鸿雁：信使代称。秋水多：喻前路多险、变幻莫测。\n④ 文章憎命达：文人命蹇，文章越好越灾多。魑（chī）魅：山林妖怪，喻谗害良才的奸佞，喜人有过而加害。\n⑤ 共冤魂语：与屈原交谈。汨（mì）罗：江名，今湖南湘阴，屈原投江处，设想李白途经祭屈、倾述冤屈。",
+  translate:"",
+  appreciation:"此诗与前首同时作于流寓秦州。时李白因永王事件长流夜郎、行至巫山遇赦。杜甫与其十几年不见，深致同情。诗从秋风起兴，写鸿雁秋水，前四句两致问候，殷殷关切、深深忆念饱含字里行间；后四句叹其不幸，以屈原相比，对不白之冤深致同情，亦露己身坎坷、流落天涯之悲。仇兆鳌《杜诗详注》谓“说到流离生死，千里关情，真堪声泪交下，此怀人之最惨怛者”，可见李杜交情之深，成文坛千古佳话。",
+  question:""
+},
+{
+  title:"奉济驿重送严公四韵",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"远送从此别，青山空复情。几时杯重把，昨夜月同行。\n列郡讴歌惜，三朝出入荣。江村独归处，寂寞养残生。",
+  notes:"① 奉：敬词。济驿：驿站，今四川绵阳外30里。重送：此前已赠《奉送严公入朝十韵》。严公：严武，杜甫好友，757年与杜甫同贬，后镇剑南、照顾杜甫，762年应诏进京。四韵：五律八句四韵。\n② 青山空复情：青山因故人远去空生惆怅。\n③ 杯重把：倒装，盼再举酒重逢，把为持举。月同行：月下把酒同行。\n④ 列郡：剑南东西两川州县。讴歌惜：歌颂严武、惜其离去。三朝出入荣：严武历玄宗、肃宗、代宗三朝、几度升迁。\n⑤ 江村：成都浣花溪畔。独归：别后孤独回草堂。",
+  translate:"",
+  appreciation:"杜甫与严武为世交，流寓成都困顿时，严武镇剑南、多所照顾，聘为参谋、奏封检校工部员外郎，世称杜工部。严武应诏入朝，杜甫送至绵州，此诗写依依不舍。黄生评“上半叙送别，已觉声嘶喉哽；下半说别后情事，彼此悬绝，真欲放声大哭，送别诗至此使人不忍再读”。“江村”二句与“远送”相照应，情景相生、篇法圆紧，体现杜甫精严诗风。",
+  question:""
+},
+{
+  title:"别房太尉墓",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"他乡复行役，驻马别孤坟。近泪无干土，低空有断云。\n对棋陪谢傅，把剑觅徐君。唯见林花落，莺啼送客闻。",
+  notes:"① 房太尉：房琯，死后补赠太尉。玄宗奔蜀时拜相，文人用兵非所长、用人不当致唐军大败，肃宗即位后贬汾州，杜甫上疏救琯、触怒肃宗，从此仕途失意。宝应二年（763）房琯应召入朝，途中病卒于四川阆中。\n② 他乡：阆中，广德二年（764）杜甫至阆州暂住。复行役：往返奔走。驻马：下马。孤坟：房琯客死阆州寺庙、举目无亲。\n③ 近泪：诗人流泪处及四周。\n④ 谢傅：东晋谢安，位至宰相、淝水之战扬名，卒赠太傅，以谢安比房琯。谢安闻捷报从容对客围棋，言“小儿辈遂已破贼”。\n⑤ 把剑觅徐君：不忘故交，《史记》载吴季札心许徐君宝剑，徐君已死，仍悬剑于墓上，言“始吾心已许之，岂以死背吾心”。",
+  translate:"",
+  appreciation:"房琯是杜甫政治上的知己，是对其一生有关键影响的人物。陈涛斜兵败房琯被贬，杜甫上书说公道话，得罪肃宗、同贬华州，从此一蹶不振。这首别房琯孤墓之作格外沉痛深切。“近泪无干土”，涕泗滂沱、泪水打湿土地，放声悲恸可以想见；“低空有断云”，低垂云团盘桓不去，仿佛亦为之伤悼，愁惨凄清不言自明。两句以描写增强沉痛气氛，生动写出诗人对死者的一片深情。",
+  question:""
+},
+{
+  title:"旅夜书怀",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"细草微风岸，危樯独夜舟。星垂平野阔，月涌大江流。\n名岂文章著？官应老病休。飘飘何所似，天地一沙鸥。",
+  notes:"① 旅夜：旅途之夜。永泰元年（765）杜甫辞剑南幕府参谋，四月严武病逝，离蜀经重庆沿江东下，诗作于途中。\n② 危：高。樯：船桅。\n③ 星垂：江面开阔、天空穹窿，星辰看似低垂。\n④ 著：显赫。\n⑤ 飘飘：漂泊孤独之状。",
+  translate:"",
+  appreciation:"此诗写流离途中夜间观感。首联写月色下舟中所见，细草微风、危樯夜空，见夜愁不寐的孤寂危难。次联江景开阔：星在远处与地相接，谓之“垂”；月色使水天浑一、水中月色动荡，谓之“涌”。非“垂”不见平原阔，非“涌”不知大江流，是“炼”字，杜诗千锤百炼而自然。三联自慨平生，末联言眼前，荒寂孤独、栖身无所的悲哀深蕴字句。写景雄浑阔大，感情沉郁，词句警拔、对仗工整，是杜诗杰出代表。",
+  question:""
+},
+{
+  title:"登岳阳楼",
+  author:"杜甫",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"昔闻洞庭水，今上岳阳楼。吴楚东南坼，乾坤日夜浮。\n亲朋无一字，老病有孤舟。戎马关山北，凭轩涕泗流。",
+  notes:"① 岳阳楼：开元间张说所建，巴陵（今湖南岳阳）西城门。大历三年（768）春杜甫自夔州出三峡抵岳阳、登楼赋诗。\n② 吴：今江浙一带古吴地。楚：今湖南湖北江西古楚地。坼（chè）：分裂，洞庭为吴楚分界。乾坤：八卦乾为天、坤为地，代天地，日月星辰似日夜浮于洞庭，言湖阔。\n③ 无一字：无书信消息。老病有孤舟：时年57岁，患肺痨风湿、右耳聋、左臂瘫，离川后居无定所、一家栖舟。\n④ 戎马关山北：吐蕃入侵、西北战火不断。凭：靠。轩：窗。涕：泪。泗：鼻涕。",
+  translate:"",
+  appreciation:"大历三年（768）冬杜甫携家流落岳阳，登楼望洞庭作。以“今”“昔”对起，既有百闻不如一见之喜，又有不胜今昔盛衰的感怆。“吴楚东南坼，乾坤日夜浮”大处落墨，写浩渺洞庭壮阔，气魄豪健雄浑，与孟浩然“气蒸云梦泽，波撼岳阳城”相颉颃。末联由一身之苦推及国事、涕泪纵横，超越一己困顿，与次联胸襟气象相称。笔力、胸次、境界俱上，在岳阳楼历代诗赋中洵为杰作。",
+  question:""
+},
+{
+  title:"辋川闲居赠裴秀才迪",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"寒山转苍翠，秋水日潺湲。倚杖柴门外，临风听暮蝉。\n渡头馀落日，墟里上孤烟。复值接舆醉，狂歌五柳前。",
+  notes:"① 辋川：水名，今陕西蓝田终南山下，安史乱后王维购宋之问别墅闲居，常与裴迪唱和。\n② 寒山：终南山。潺湲（yuán）：水流舒缓。柴门：枯枝做的门。\n③ 渡头：渡口。墟里：村落，墟本为大土堆。\n④ 值：遇上。接舆：春秋楚隐士“楚狂人”，借指裴迪，《论语》载其歌“往者不可谏，来者犹可追”。五柳：陶渊明弃官归隐、自号五柳先生，诗人自喻。",
+  translate:"",
+  appreciation:"此诗表现王维辋川别墅悠闲散淡的田园生活。秋日傍晚倚杖家门，将寒山、秋水、柴门、暮蝉、渡头落日、墟里孤烟等乡村景物随意点染，俯仰顾盼，构成鲜活明丽画图，超然物外的闲情自然流露。结尾“接舆”醉后狂歌，宁静中添灵动，动静相映。“渡头馀落日，墟里上孤烟”从陶渊明“暧暧远人村，依依墟里烟”化出，“馀”写夕阳消逝、水波荡漾，“上”写炊烟浮动、衬托宁静，自成一幅乡村渡头落日图。",
+  question:""
+},
+{
+  title:"山居秋暝",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"空山新雨后，天气晚来秋。明月松间照，清泉石上流。\n竹喧归浣女，莲动下渔舟。随意春芳歇，王孙自可留。",
+  notes:"① 暝：日暮、夜幕初降。\n② 浣女：洗衣女。\n③ 随意：任凭。歇：尽、残。王孙：《楚辞·招隐士》“王孙兮归来，山中兮不可以久留”，诗人自比王孙、反用其意，言秋色宜人、自可留恋。",
+  translate:"",
+  appreciation:"这是王维著名山水诗，写秋日傍晚山居。前四句写新雨过后秋山空旷静寂，“明月松间照，清泉石上流”，月光下松林清新见静，清泉石上流淌见动，动静相生，明净超脱意境跳脱而出，广为传诵。五、六句浣女、渔舟活动，幽静中显生机；末句直抒情怀，补足景意。全诗浑然一体，着墨淡雅、不事工巧、天然入妙，空明澄澈的意境代表王维五律特有风格。",
+  question:""
+},
+{
+  title:"归嵩山作",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"清川带长薄，车马去闲闲。流水如有意，暮禽相与还。\n荒城临古渡，落日满秋山。迢递嵩高下，归来且闭关。",
+  notes:"① 嵩山：中岳，今河南登封，由太室、少室二山组成。\n② 带：如带环绕。长薄：长草坪，薄为草木丛生处。去闲闲：悠悠晃晃、闲适。\n③ 相与还：彼此相伴而归。\n④ 迢递：路途遥远。闭关：闭门谢客、静心悟道，关本门闩。",
+  translate:"",
+  appreciation:"此诗写王维归嵩山途中所见。前四句清川长薄、车马闲闲，流水有意、暮禽同归，物我混一，情致闲适。第三联荒城古渡、落日秋山，流露淡淡伤感；末联自宽自慰。心情由闲适而伤感、由伤感而平和，借意象转换表现得细致微妙。方回《瀛奎律髓》评“闲适之趣，淡泊之味，不求工而未尝不工者，此诗是也”，颇为中肯。",
+  question:""
+},
+{
+  title:"终南山",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"太乙近天都，连山接海隅。白云回望合，青霭入看无。\n分野中峰变，阴晴众壑殊。欲投人处宿，隔水问樵夫。",
+  notes:"① 终南山：秦岭一部分，今陕西西安南，又名南山，唐名士隐居地。\n② 太乙：终南山主峰，今陕西武功境内。天都：一说长安，一说天帝仙都，言峰高峻齐天。海隅：海角。\n③ 回望合：回头白云汇聚成海。霭：云雾，远看云霭、入云中却不见。\n④ 分野：星宿与地域对应划分，中峰跨数区分界，见山广大。阴晴众壑殊：众沟壑阴晴各异，兼言山高峻广阔幽深。\n⑤ 人处：山里人居处。",
+  translate:"",
+  appreciation:"写终南山的诗众多，王维此首极著名。取景宏大，开篇大处落墨，以夸张写山高峻广阔、雄伟气势。二、三联笔触细致，写白云青霭、中峰众壑，由点而面铺展，侧面烘染山之高大连绵。末以隔水问樵夫见出山遥远。全诗尺幅千里、云烟满纸，雄伟壮阔，是一幅大气磅礴的泼墨山水图，令人叹为观止。",
+  question:""
+},
+{
+  title:"酬张少府",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"晚年惟好静，万事不关心。自顾无长策，空知返旧林。\n松风吹解带，山月照弹琴。君问穷通理，渔歌入浦深。",
+  notes:"① 酬：酬谢报答。张少府：生平不详，少府即县尉。\n② 惟：只。长策：高明谋略主张。空：徒然。旧林：辋川别墅。\n③ 穷通理：世事穷通升迁之理。浦深：幽深水边，浦为岸边。",
+  translate:"",
+  appreciation:"王维归隐辋川后屏绝尘嚣、唯以礼佛为事，“晚年唯好静，万事不关心”正是写照。全诗以赋体叙说，如对面晤谈、款款动人。“自顾”二句暗含才华抱负无从施展的叹惋，又能自宽；松风解带、山月弹琴，风神散朗、无忧无虑，见恬静闲适情怀。末以不答之答回应穷通之问，悠然神远，妙不可言。",
+  question:""
+},
+{
+  title:"过香积寺",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"不知香积寺，数里入云峰。古木无人径，深山何处钟？\n泉声咽危石，日色冷青松。薄暮空潭曲，安禅制毒龙。",
+  notes:"① 过：拜访。香积寺：今陕西西安南子午谷北。\n② 入云峰：进入云雾缭绕的山峰。\n③ 人径：人工山路。何处钟：钟声不知何处来。\n④ 咽危石：泉流巨石间低沉幽咽，危为高大。\n⑤ 空潭曲：潭四周阒寂、岸曲折迂回。安禅：参禅修炼。制毒龙：抑制心中欲念，毒龙喻凡人欲念。",
+  translate:"",
+  appreciation:"此诗写走访香积寺，重点在“过”。首联深山云雾、寺杳不可寻，见环境幽邃。中二联以密林、钟声、泉声危石、日色青松等幽寂意象，构成清幽意境，衬托香积寺非同一般。末联傍晚潭水清冷澄静，映照安闲心境。全诗侧面落笔、构思新奇不落俗套。“咽”“冷”二字精妙，赵殿成评“下一‘咽’字幽静之状恍然，著一‘冷’字深僻之景若见，所谓诗眼”，评得极是。",
+  question:""
+},
+{
+  title:"送梓州李使君",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"万壑树参天，千山响杜鹃。山中一夜雨，树杪百重泉。\n汉女输橦布，巴人讼芋田。文翁翻教授，不敢倚先贤。",
+  notes:"① 梓州：剑南道梓州，今四川三台。\n② 参天：高耸入云。杜鹃：又名杜宇、子规，传蜀王望帝禅位后化鹃，春啼似“不如归去”。\n③ 树杪（miǎo）：树梢，雨后山间飞泉百道如挂树梢。\n④ 输：缴纳。橦（tóng）布：橦花（木棉）织的布。巴：周代国名，今四川重庆东部。讼芋田：为芋田打官司。\n⑤ 文翁：汉景帝蜀郡太守，兴西蜀文教，借指李使君。翻教授：翻新教化、兴办教育。不敢倚先贤：勿因先贤已有业绩而无所作为。",
+  translate:"",
+  appreciation:"这是送友人赴梓州任的送别诗，紧扣蜀中景物人事，见深情与期望。前四句万壑千山、杜鹃回响，境界阔大具川中特色；“山中一夜雨，树杪百重泉”写雨后瀑布飞泻、立体感强，鲜明如画，是“诗中有画”的代表名句。后四句用蜀中典故写风物民情，勉励以文翁为榜样、恪尽职守、有所作为，委婉情深。两部分情景交融、浑然一体，气韵生动、格调高昂。",
+  question:""
+},
+{
+  title:"汉江临眺",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"楚塞三湘接，荆门九派通。江流天地外，山色有无中。\n郡邑浮前浦，波澜动远空。襄阳好风日，留醉与山翁。",
+  notes:"① 诗题又作《汉江临泛》。汉江即汉水，源陕西宁强，经襄阳在武汉入长江。临：高处往下看。眺：远望。\n② 楚塞：战国汉水一带为楚国北疆。三湘：今湖南湘江，湘水合漓水称漓湘、合蒸水称蒸湘、合潇水称潇湘。荆门：山名，今湖北宜都西北，上开下合若门户。九派：长江在汉江流域众多分支，九非实、言其多，派为支流。\n③ 天地外：远眺汉江如流天外。有无中：山色时隐时现、若有若无。\n④ 郡邑：襄阳城，时为郡治所。浮前浦：城镇如漂浮江岸，浦为水边。澜：巨大波涛。动远空：波涛如在辽远天空奔涌。\n⑤ 山翁：西晋山简，“竹林七贤”山涛幼子，镇守襄阳嗜酒、常携酒大醉而归，此比诗人在襄阳好友。",
+  translate:"",
+  appreciation:"这是王维写汉江景色名篇，约作于开元末到襄阳主持“南选”时。诗人在江中船上俯仰顾盼，见江流浩渺、山原阔远，心胸开阔豪迈。“三湘”“九派”有尺幅千里之势。“江流天地外，山色有无中”，前句极写江流浩荡空阔，后句轻染山色似隐似现、若有若无，把水光映照中朦胧迷离的感觉传神写出，传诵千古，欧阳修、苏轼皆曾引用。第三联“浮”“动”二字生动精警，让人感到船在水中波荡，一切景物都活动起来，见诗人高妙的艺术技巧。",
+  question:""
+},
+{
+  title:"终南别业",
+  author:"王维",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"中岁颇好道，晚家南山陲。兴来每独往，胜事空自知。\n行到水穷处，坐看云起时。偶然值林叟，谈笑无还期。",
+  notes:"① 终南：终南山，秦岭一部分，今陕西西安南。别业：别墅，安史乱后王维购宋之问别墅闲居。\n② 中岁：中年。好道：信奉佛教。家：定居。南山陲：终南山边远僻静处。\n③ 兴：兴致。胜事：令人心旷神怡之事。空：徒、只。\n④ 值：遇上。林叟：山林老人，叟为老人。无还期：归去没有定时。",
+  translate:"",
+  appreciation:"这是王维晚年之作，写辋川别业悠闲生活。“兴来”二句独往独来、自娱自适，神与物游，心境旷旷。第三联“行到水穷处，坐看云起时”最受称道，以简练笔墨写悠然自得行踪，水流云起富画意，又蕴含深刻人生哲理，言简意深、包蕴无穷。俞陛云《诗境浅说》评“行至水穷若已到尽头，而又看云起，见妙境无穷，可悟世事变迁无穷、求学之义理亦无穷，此二句有一片化机之妙”。“偶然值林叟”见待人平和亲切、闲适悠雅。全诗清淡自然、信手拈来，正如纪昀所说“由绚烂之极归于平淡”。",
+  question:""
+},
+{
+  title:"临洞庭上张丞相",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"八月湖水平，涵虚混太清。气蒸云梦泽，波撼岳阳城。\n欲济无舟楫，端居耻圣明。坐观垂钓者，空有羡鱼情。",
+  notes:"① 诗题又作《望洞庭湖赠张丞相》。张丞相：张九龄。\n② 湖水平：秋水丰盈、水涨齐岸，远望浑然一片。涵虚：湖水空明澄静、迷茫无际。太清：天空。混：天水相接、浑然一体。\n③ 气蒸：水气蒸腾、雾霭弥漫。云梦泽：古代湖泊名，今湖南湖北境内，云泽江北、梦泽江南，因淤塞多为陆地，泽为聚水洼地。撼：摇动，波涛翻滚、惊天动地，岳阳城似在晃动，岳阳城今湖南岳阳、洞庭东岸。\n④ 济：横渡。舟楫：船，楫为船桨，暗喻想出仕无人引荐。端居：独处隐居。耻：愧对。圣明：圣明时代，生逢其时不应归隐无所作为。\n⑤ 垂钓者：喻入朝做官之人。徒：空。羡鱼情：《淮南子·说林》“临河而羡鱼，不若归家织网”，言向往做官、请求张九龄引荐。",
+  translate:"",
+  appreciation:"开元间孟浩然游长安，时贤相张九龄执政，孟赠此诗望得援引。这是干谒诗，却写得超脱凡俗，关键在比兴手法。前四句写景、后四句陈情，希望援引说得委婉。“欲济”“舟楫”“垂钓”“羡鱼”等喻象紧扣观湖感兴而来，全诗浑然一体，无割裂凑合之感。“气蒸云梦泽，波撼岳阳城”写风吹浪涌、湖声激荡的声威，“蒸”“撼”二字表现力度震撼、字字千钧，是孟诗“冲淡之中有壮逸之气”的范例，与杜甫“吴楚东南坼，乾坤日夜浮”并提，方回言“后人自不敢复题”，成绝妙之作。",
+  question:""
+},
+{
+  title:"与诸子登岘山",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"人事有代谢，往来成古今。江山留胜迹，我辈复登临。\n水落鱼梁浅，天寒梦泽深。羊公碑尚在，读罢泪沾襟。",
+  notes:"① 诸子：诸位先生，子为尊称。岘（xiàn）山：今湖北襄樊市南。\n② 代谢：更替交替，往已成过去、来将要来临，构成古今。胜迹：名胜古迹，岘山及鱼梁、羊公碑。\n③ 鱼梁：鱼梁洲，襄阳附近汉水中沙洲，《水经注》载沔水中有鱼梁洲、庞德公所居，庞德公东汉隐士、隐岘山鹿门山。梦泽：云梦泽，古代大泽。\n④ 羊公碑：襄阳百姓为羊祜所立，西晋羊祜以尚书左仆射镇守襄阳、常登岘山饮酒咏诗，言“自有宇宙便有此山，由来贤达胜士登此远望如我与卿者多矣，皆湮灭无闻，使人伤悲”，羊祜死后百姓建碑、见者落泪，杜预称“堕泪碑”。",
+  translate:"",
+  appreciation:"这是凭吊古迹的咏怀诗，与朋友登岘山读羊公碑、感古往今来沧海桑田、人事代谢而作。前四句寓人生道理于浅斟低唱，看似平常却一语道破，发人所未发、深刻。五、六句写初冬景色突出怀古，末读羊公碑出涕、感伤深思。语言平易而意蕴深永，见孟诗“语淡而味终不薄”。对仗在一、二句和五、六句，与常格不同，是五律早期形式。此诗是孟浩然代表作，为诗人本人树起纪念碑，后人再登岘山，不仅想到羊祜，也想到孟浩然。",
+  question:""
+},
+{
+  title:"宴梅道士山房",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"林卧愁春尽，搴帷览物华。忽逢青鸟使，邀入赤松家。\n金灶初开火，仙桃正发花。童颜若可驻，何惜醉流霞！",
+  notes:"① 诗题又作《清明日宴梅道士房》。清明：二十四节气，每年4月4至6日，民间有结伴游春、扫墓祭祖习俗。梅道士：生平不详，可能是孟浩然隐居时邻居朋友。\n② 林卧：卧于山林，指隐居。搴（qiān）帷：掀开帷幔、走出房门，搴同褰，撩起掀起。览：看。物华：大自然美景。\n③ 青鸟：神话神鸟、赤首黑目，《山海经》载西王母山“有三青鸟”为使者，《汉武故事》载西王母先让青鸟飞至汉宫报信，后以青鸟代使者。赤松家：赤松子家中，指梅道士山房，赤松子传说神农时雨师、仙人，喻梅道士。\n④ 金灶：道家炼丹火炉。仙桃：将梅道士家桃树比为仙桃。\n⑤ 童颜：儿童般娇嫩容貌。驻：留，道家驻颜术保容颜如儿童。流霞：仙家所饮，传说饮一杯数月不饥，《抱朴子·祛惑》载项曼斯游仙“饥欲食，仙人辄饮我流霞一杯，每饮则数月不饥”，此喻梅道士家美酒。",
+  translate:"",
+  appreciation:"此诗写梅道士邀诗人饮酒，抒发隐逸情趣。前四句写正愁春尽，忽梅道士邀客，“忽逢”“邀入”欣喜之情见言外。后四句写山房迷人景色，鲜明生动，流露向道之意。笔调轻松自然、清新流畅。连用“青鸟”“赤松”“金灶”“仙桃”“流霞”等仙道语词，切合道士身份，使人读后不会误认为僧家。",
+  question:""
+},
+{
+  title:"岁暮归南山",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"北阙休上书，南山归敝庐。不才明主弃，多病故人疏。\n白发催年老，青阳逼岁除。永怀愁不寐，松月夜窗虚。",
+  notes:"① 诗题又作《归故园作》。南山：孟浩然湖北襄阳城南老家。\n② 北阙：古代皇宫北门楼，大臣等候帝王召见或上奏章处。敝：谦词，“敝庐”如“寒舍”。\n③ 不才：没有才干。故人：旧交老友。疏：疏远。\n④ 青阳：春天。岁除：一年又过去，即岁暮。\n⑤ 永怀：满怀，永本水流长、引申“长”。不寐：不能入睡。",
+  translate:"",
+  appreciation:"此诗作于长安应试落第后，抒发怀才不遇的愤懑痛苦，颇有情绪。首联作愤慨语，大有一气之下拂袖而去之意。但第二联将不遇归为自己“不才”“多病”，反而自遣，措语深婉，把对皇帝朝廷的不满隐藏很深。后四句情绪渐平和，光阴荏苒、岁月不居，一天天老大，还是归隐算了，回去与“松月夜窗”相伴，然诗人心有余痛，所以长愁不寐。起伏变化将思想表现得一波三折，心情矛盾复杂。全诗一气流转，看似显豁的语言包含丰富内容，形成悠远深厚的艺术风格，独树一帜。",
+  question:""
+},
+{
+  title:"过故人庄",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"故人具鸡黍，邀我至田家。绿树村边合，青山郭外斜。\n开轩面场圃，把酒话桑麻。待到重阳日，还来就菊花。",
+  notes:"① 过：访、走坊。\n② 具：准备酒饭。黍（shǔ）：黍子，脱壳后为黏黄米。\n③ 郭：墙外加筑的一道外墙。\n④ 轩：窗。面：对着。场：农村打谷晒粮场子。圃：种植蔬菜瓜果园子。把：持、举。话桑麻：谈论桑麻等农事。\n⑤ 重阳日：旧历九月九日重阳节，古人以“九”为阳数，九月九故称重阳，民间有赏菊饮菊花酒习俗，《西京杂记》载“九月九日，佩茱萸，食蓬饵，饮菊花酒，令人长寿”。就：接近、靠近，此指亲近，意为欣赏。",
+  translate:"",
+  appreciation:"这是孟浩然田园诗杰作，也是整个田园诗派代表作。写一次普通农家作客，既无名胜、也无兴奋事件，不过一片场圃、遍地桑麻、青山绿树，然而诗人成功创造了一个和平理想的天地，一个没有传奇色彩的人间桃源，写出忘怀得失于友情与大自然的喜悦。“绿树村边合，青山郭外斜”表现青山、绿树、村落水乳交融，构成乡间天然美丽画图，是全诗灵魂、感情与形象交融的结晶，历来受激赏。全诗平平叙起、娓娓道来，无夸张句、无华丽辞藻，却表现淳朴民风和真挚友情，正是孟浩然田园诗特色。",
+  question:""
+},
+{
+  title:"秦中寄远上人",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"一丘尝欲卧，三径苦无资。北土非吾愿，东林怀我师。\n黄金燃桂尽，壮志逐年衰。日夕凉风至，闻蝉但益悲。",
+  notes:"① 诗题又作《秦中感秋寄远上人》，一说崔国辅所作。秦中：关中地区，指唐京城长安。上人：对僧人称谓。\n② 一丘：山林田园，指归隐山林，丘为土山。常欲卧：时常想闲躺山林、即归隐。三径：隐者居处，《三辅决录》载西汉末王莽专权，兖州刺史蒋诩告病辞官、隐居乡里，院中开三条小路、“荆棘塞门”不出，后以“三径”指隐者居。苦无资：想隐居苦于无钱财，资为钱财。《晋书·陶潜传》载陶渊明复出任镇军建威参军，对亲朋说姑且想当几天县令“以为三径之资，可乎”。\n③ 北土：秦中。非吾愿：滞留长安非本心，而为“三径之资”。东林：东林寺，晋代刺史桓伊为高僧慧远所建佛寺，在庐山东面，借指远上人所居寺庙。\n④ 黄金燃桂尽：比喻长安生活费用高、处境困窘，从政愿望难实现，《战国策·楚策》载“楚国之食贵于玉，薪贵于桂”。\n⑤ 闻蝉：古人以蝉象征高洁，诗人闻蝉声而益悲。益：动词，增加、增添。",
+  translate:"",
+  appreciation:"此诗作于孟浩然在京城长安应试的秋天。封建时代知识分子靠科举谋出路，而这条路不一定走得通，贫寒士子面对艰难处境，常流露出穷愁潦倒心态，此诗即表现这种心情。诗写求仕不成、想要息隐山林，却又无经济条件建置家园，进退维谷、左右两难。诗中秋蝉的悲咽，正是诗人凄切婉转的哀鸣，透出无限悲凉。诗中也表现出对远上人的深切思念，情意真挚。",
+  question:""
+},
+{
+  title:"宿桐庐江寄广陵旧游",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"山暝听猿愁，沧江急夜流。风鸣两岸叶，月照一孤舟。\n建德非吾土，维扬忆旧游。还将两行泪，遥寄海西头。",
+  notes:"① 桐庐江：又称桐溪，源于天目山，经桐庐县入富春江上游桐江，桐溪上游称天目溪、下游今称分水江。广陵：今江苏扬州。旧游：故交老友。\n② 暝：日暮、夜幕初降。沧江：寒江，指桐庐江，沧为寒冷。\n③ 建德：唐时睦州，治所在今浙江建德梅城。维扬：扬州古称维扬州。\n④ 海西头：此指扬州，隋炀帝《泛龙舟歌》“借问扬州在何处？淮南江北海西头”。",
+  translate:"",
+  appreciation:"这是诗人离开长安东游途中，寄给扬州朋友的诗。诗歌描写桐庐江夜间景色：一开始写夜里听到猿哀叫，暗示满怀愁绪；又写湍急江流，象征内心很不平静。接下来风吹叶响、月照孤舟，一片孤寂。前半描写景物，但诗人心中落寞伤感已暗寓其中。在这样孤苦处境中，最容易引发对故人的思念，因此后四句顺势而下，怀念扬州老朋友，一片深情，令人感动。全诗景与情融为一体，深刻表现出作者的凄切情怀。",
+  question:""
+},
+{
+  title:"留别王维",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"寂寂竟何待，朝朝空自归。欲寻芳草去，惜与故人违。\n当路谁相假，知音世所稀。只应守寂寞，还掩故园扉。",
+  notes:"① 寂寂：寂然无声，落第后门庭冷落。何待：等待什么，言自己该回襄阳了。朝朝：天天早晨，指每天。\n② 当路：指朝廷中官居要位者、执掌仕途的人。假：借、借助，此指帮助、援引。\n③ 应：当。寂寞：孤寂冷清、无所作为的生活。还：回家。掩：关、合。扉：门。",
+  translate:"",
+  appreciation:"这首诗是孟浩然离开长安时写给王维的道别诗。两层意思：一是自己在长安求仕已经落空，无奈之下只有回到故乡襄阳隐居，“竟何待”“空自归”“谁相假”，字字饱含悲伤与愤慨不平。另一层是如今要和朋友王维相别，依依不舍，“知音世所稀”，暗含将王维引为知己之意，一往情深。最后两句是对全诗意思的总束，好像自我安慰，仔细咀嚼，其中隐含着对朝廷压抑人才的强烈不满，从此他也真走上隐遁之路，孟浩然后半生隐居生活的思想情况于此可以想见。",
+  question:""
+},
+{
+  title:"早寒有怀",
+  author:"孟浩然",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"木落雁南渡，北风江上寒。我家襄水曲，遥隔楚云端。\n乡泪客中尽，孤帆天际看。迷津欲有问，平海夕漫漫。",
+  notes:"① 诗题又作《早寒江上有怀》《江上思归》。早寒：时为秋季，却天气寒冷。江：长江。怀：心情、情绪。\n② 雁南渡：鸿雁南飞，渡为过水、此指飞越。\n③ 我家襄水曲：我家在襄阳，汉水在襄阳一段古称襄水、襄河，襄阳正处汉水之曲，曲为河流拐弯处。楚云端：襄阳春秋战国时属楚国。\n④ 乡泪：思乡眼泪。天际：目力所见天地交接处，即地平线。\n⑤ 迷津：水涨后渡口消失，形容迷失方向、不知所往。平海：宽阔平静的水面。夕漫漫：江边暮色苍茫无际。",
+  translate:"",
+  appreciation:"此诗是孟浩然漫游长江途中所作，表现对故乡的深深思念。首二句用起兴点出“早寒”，为下文思乡交待时令环境、定下基调。第二联自然想到家乡，路途遥远、可望不可及，流露思乡情怀；第三联“乡泪”“孤帆”，思乡情绪直露，浓烈怀乡心情使思想感情一步步深化。最后一联既表现飘零异乡、羁旅无定的思绪，又通过典故婉曲透出应试落第后前途渺茫、彷徨苦闷的满腔悲愤，意思更加深厚。全诗语句平淡，却言浅意深，中间两联有工对、有半对，一任自然，绝无斧凿痕迹，显得妙境天成。",
+  question:""
+},
+{
+  title:"秋日登吴公台上寺远眺",
+  author:"刘长卿",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"古台摇落后，秋日望乡心。野寺来人少，云峰隔水深。\n夕阳依旧垒，寒磬满空林。惆怅南朝事，长江独至今。",
+  notes:"① 吴公台上寺：原诗题有注“寺即陈将吴明彻战场”，始建于南朝，为刘宋沈庆之攻竟陵王刘诞时筑的弩台，后陈将吴明彻攻北齐敬子猷时修缮加高、可直射城内，故址今江苏扬州市北。\n② 摇落：草木凋零枯落，指秋天，宋玉《九辩》“悲哉，秋之为气也！萧瑟兮草木摇落而变衰”。\n③ 野寺：即吴公台上寺。云峰：高耸入云山峰。隔水深：隔江遥望、山色更显苍翠。\n④ 旧垒：指吴公台，因是古迹故称“旧”，垒为防护军事建筑。磬：寺院用铜铁铸造打击乐器。\n⑤ 惆怅：失意而伤感。",
+  translate:"",
+  appreciation:"此诗作于诗人旅居扬州时，登吴公台寺庙远眺，秋风乍起、草木摇落，顿生浓浓乡思。中间两联描绘眺望所及周围景物，渲染客游落魄、思乡吊古的感情色彩。“寒磬满空林”运用通感，使磬声带上“寒”的温度感，并着一“空”字，凄清无限又空茫无际，是全诗境界点睛之笔。结尾抚今追昔，南朝古迹尚在、人事代谢杳不可见，将满怀“惆怅”化为无尽长江东逝水，思致深沉委婉、耐人寻味。全诗把悲秋、思乡、吊古三者融而为一，妙合无垠，苍凉深邃，前人评“空明萧瑟”“言外有远神”，极为中肯。",
+  question:""
+},
+{
+  title:"送李中丞归汉阳别业",
+  author:"刘长卿",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"流落征南将，曾驱十万师。罢归无旧业，老去恋明时。\n独立三边静，轻生一剑知。茫茫江汉上，日暮欲何之。",
+  notes:"① 李中丞：生平不详。中丞：官名，御史中丞，唐朝仅次于宰相的要职。汉阳：唐鄂州汉阳县，今湖北武汉，长江汉水交汇处。别业：别墅。\n② 流落：漂泊沉沦。驱：驱使、指挥。\n③ 罢归：罢官归来。明时：政治清明时代。\n④ 三边：汉代三大边疆幽、并、凉三州，后泛指边疆。静：和平安定。轻生：转战沙场、视死如归。一剑知：只有手中宝剑知道。\n⑤ 江汉：长江和汉水。欲何之：打算去向哪里，之是去、到。",
+  translate:"",
+  appreciation:"此诗运用对比手法，感叹昔日叱咤风云、忠勇报国的将军，如今罢归江汉、无限寂寞，表现诗人的钦敬和同情。写昔日“曾驱十万师”威风凛凛，“独立三边静，轻生一剑知”忠肝义胆、卓著功勋、英雄气概，何其壮哉；一旦流落，则日暮途穷、晚景凄凉、穷愁潦倒、彷徨无依，两者形成极强烈反差，作者的深深感慨自在不言中，也自然包含对自己坎坷境遇的慨叹。整首诗慷慨悲凉，情感起伏跌宕，极有气势。",
+  question:""
+},
+{
+  title:"饯别王十一南游",
+  author:"刘长卿",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"望君烟水阔，挥手泪沾巾。飞鸟没何处，青山空向人。\n长江一帆远，落日五湖春。谁见汀洲上，相思愁白蘋。",
+  notes:"① 饯别：摆酒食送别。王十一：姓王、排行十一，生平不详。\n② 挥手：挥手告别。泪沾巾：眼泪沾湿手巾。\n③ 飞鸟：比喻漂泊者。没：消失。空：徒然。\n④ 五湖：泛指南方各大湖泊。\n⑤ 汀：水边平地。洲：水中小块陆地。白蘋：一种生于浅水中的蕨类植物。",
+  translate:"",
+  appreciation:"这是送别友人的诗，表达离别心情，手法不落俗套、新颖别致。全诗从首句“望”字展开，通过描写离别时所见景物表现离愁别绪，描写有层次：开始“挥手泪沾巾”依依不舍；接着“青山空向人”，望不见友人身影；然后“落日五湖春”，想象友人别后所到之处；最后回到自己，伫立江边、相思无尽，并照应开头“望”字，结构谨严。语言清新刚健，生动传神。",
+  question:""
+},
+{
+  title:"寻南溪常道人",
+  author:"刘长卿",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"一路经行处，莓苔见屐痕。白云依静渚，芳草闭闲门。\n过雨看松色，随山到水源。溪花与禅意，相对亦忘言。",
+  notes:"① 诗题又作《寻南溪常山道士隐居》。隐居：隐士居处。\n② 经行处：走过的地方。莓苔：长满莓苔的路径。屐（jī）：木鞋，泛指鞋。\n③ 渚（zhǔ）：水中小块陆地。闭：掩蔽、遮没。\n④ 过雨：雨过天晴。随山：顺着山间小路、由着山势。\n⑤ 溪花：溪头野花，指自然。禅意：佛教“静思”境界。忘言：忘记怎样用语言表达，《庄子·外物》“言者所以在意，得意而忘言”。",
+  translate:"",
+  appreciation:"此诗写诗人寻访朋友常道士，却没有相遇，而一路所见景色赏心悦目、流连忘返。中间四句“白云”“静渚”“芳草”“闲门”构成清幽环境，“依”“闭”二字轻轻一点，景物间立即发生联系，情意盎然；雨后松色青翠欲滴，顺着山路寻访水源，“看”“到”两个动词把人物行动表现得清清楚楚，真有画龙点睛之妙，可见作者高超的驱遣字句的艺术。",
+  question:""
+},
+{
+  title:"新年作",
+  author:"刘长卿",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"乡心新岁切，天畔独潸然。老至居人下，春归在客先。\n岭猿同旦暮，江柳共风烟。已似长沙傅，从今又几年？",
+  notes:"① 乡心：思乡之情。新岁切：新年时节最为急切强烈。天畔：天边，诗人当时在潘州（今广东茂名，近南海），畔为边。潸（shān）然：流泪样子。\n② 老至：到了老年。居人下：遭贬后为人属下、受人差遣。\n③ 旦暮：清晨和黄昏。\n④ 长沙傅：贾谊，西汉文学家政论家，汉文帝初召为博士，后受人谗害被贬为长沙王太傅，诗人以贾生自喻。",
+  translate:"",
+  appreciation:"这首诗作于岭南贬所，表现被贬者的悲愤和怀乡心情。第二联是名句，在思乡之情中渗入仕宦身世之感，扩大了诗句容量、增加情感厚度。诗人时年五十，还做县尉小官，故云“老至居人下”；新年中土回春、岭表天气转热，自己归期未卜，所以“春归在客先”，此句受薛道衡“人归落雁后，思发在花前”启发，但更精炼。二句自然工整、亦寓妙思，故沈德潜评“巧句，别于盛唐正在此中”。",
+  question:""
+},
+{
+  title:"送僧归日本",
+  author:"钱起",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"上国随缘住，来途若梦行。浮天沧海远，去世法舟轻。\n水月通禅观，鱼龙听梵声。惟怜一灯影，万里眼中明。",
+  notes:"① 上国：大唐帝国。随缘：佛教术语，身心受外物所感谓之“缘”，随“缘”而动称随缘，后指万事随机缘、不予强求。来途：僧人从日本到大唐路途。\n② 浮天：日本渡海到中国，似浮舟于天空，形容大海苍茫、路途迢递。去世：离开尘世，身居法舟、浮于沧海，轻快心情如超凡脱俗。法舟：佛法庇护之舟，日本僧人所乘舟的美誉。\n③ 水月：借用佛教典故，《智度论》“如幻如焰，如水中月”，“水月”与“禅观”相通，禅观即禅理。鱼龙：鱼龙受佛教化也能通禅观。梵声：佛经，佛教经典由梵文翻译而来，故称梵音。\n④ 怜：爱惜。一灯影：一灯之光照，一灯喻禅理，佛家思想如一盏明灯，可点燃百千灯，“冥者皆明，明终不尽”（《维摩诘经》）。",
+  translate:"",
+  appreciation:"唐代日本与中国文化交流密切，日本僧人在交流中起了不可忽视的重要作用，唐代不少著名诗人都和日本僧人有亲密交往，钱起此诗非常有名、历代传诵。首二句写日本僧人远涉重洋而来，故说“若梦行”。后六句都是送行之意，想象日本僧人归去时，一叶“法舟”轻飏沧海，水月交辉、鱼龙听梵，暗寓日僧对佛法精通，表现钦佩。“谁怜”二句形象鲜明生动，表现对日本僧人的深情眷念，送别之意深厚。因所送是僧人，诗中多用佛家语，语意双关，读来流畅自然，无枯燥晦涩之感。",
+  question:""
+},
+{
+  title:"谷口书斋寄杨补阙",
+  author:"钱起",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"泉壑带茅茨，云霞生薜帷。竹怜新雨后，山爱夕阳时。\n闲鹭栖常早，秋花落更迟。家童扫萝径，昨与故人期。",
+  notes:"① 谷口：地名，今西安南郊，诗人任考功郎中时在谷口建别墅。杨补阙：生平不详，补阙为官名。\n② 泉壑：山谷清泉。带：如带环绕。茨（cí）：芦苇茅草盖的屋顶，指茅屋。薜帷：薜荔织就帷帐，是对“帷”的艺术美饰。\n③ 怜：喜爱。\n④ 鹭：水鸟，嘴尖颈长翼大，常见白鹭苍鹭。栖常早：早早归巢栖息。\n⑤ 萝径：女萝掩映小路，古人以“扫径”表示热情好客、恭敬迎客。期：约会。",
+  translate:"",
+  appreciation:"此诗作意是邀请朋友杨补阙来新建别墅书斋小叙，以诗代柬，构思别致。前三联全写谷口书斋景物：第一联点明书斋在山上高处、环境清幽；第二联写新雨翠竹和夕阳山色，突出秀美；第三联写悠闲白鹭和开放秋花，正是美好季节。细致生动的描绘让人深感书斋美好，促使杨补阙心驰神往。临末才点出相邀之意，委婉而情意恳挚，尤见盛待故人之情。全诗语言清新明丽，寓深情厚意于真率自然之中。",
+  question:""
+},
+{
+  title:"淮上喜会梁州故人",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"江汉曾为客，相逢每醉还。浮云一别后，流水十年间。\n欢笑情如旧，萧疏鬓已斑。何因北归去，淮上有秋山。",
+  notes:"① 淮上：淮水之滨，今江苏淮安一带。梁州：今陕西汉中。会：聚会。\n② “江汉”句：曾在江汉一带做客，梁州在汉水流域。“相逢”句：每次相逢必醉而返，以上回忆梁洲时候。\n③ “浮云”句：分别后如浮云漂泊不定。流水：时间如流水飞逝。\n④ 萧疏：头发纷乱稀疏。鬓：两颊靠近耳朵的头发。斑：花白。\n⑤ 何因：什么缘故。",
+  translate:"",
+  appreciation:"此诗写老朋友阔别多年后重逢时悲喜交集的情景。首联回忆“江汉”时亲密交往，“每醉还”包含多少令人难忘的美好记忆；次联写后来行踪不定、一别十年，又包含多少相思。这两句是工对，却像流水对，自然流畅，见作者高妙技巧。第三联感叹重逢时已衰老，最后互相关切问答，处处流露深厚友谊。全诗紧扣“喜会”二字，虽有离别惆怅和自伤老大的感喟，但字句间洋溢爽朗乐观情绪，给人积极豪迈感觉。诗歌文字洗练，清纯简古，情真语挚。",
+  question:""
+},
+{
+  title:"赋得暮雨送李曹",
+  author:"韦应物",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"楚江微雨里，建业暮钟时。漠漠帆来重，冥冥鸟去迟。\n海门深不见，浦树远含滋。相送情无限，沾襟比散丝。",
+  notes:"① 赋得：古人作诗，凡指定限定诗题，按例在标题前加“赋得”二字，意思是“吟诗”。李曹：又作李胄、李渭，生平不详。\n② 楚江：古代楚地江河，泛指江南各河流。建业：古城名，三国孙权时吴国国都，故址今江苏南京南。\n③ 漠漠：细雨迷濛、水雾弥漫。帆来重：微雨中舟行缓慢。冥冥：细雨黄昏、天色灰暗。\n④ 海门：地名，此指长江入海处。深：此指“远”。浦树：水边岸上树林。含滋：树上积满水气。\n⑤ 沾襟：流泪。散丝：飘洒雨丝。",
+  translate:"",
+  appreciation:"这是暮雨中送别友人的诗。开始二句写“微雨”“暮钟”，点出时间地点环境，用江边钟声烘染惜别氛围。中间两联细致描写江岸景象，“重”“迟”“深”“滋”四字准确而形象，精于炼字，把暮色微雨中朦胧不清、烟雨迷茫的景色描绘得真切传神，而这些景色又无一不暗含送别时黯然神伤的情绪，情景交融、蕴藉深厚。最后直抒临别依依，用“散丝”比沾襟之泪，与首句“微雨”相照应，意味隽永、情意深长。李维桢《唐诗隽》评“从来咏物佳句，夸此为最”，高度评价。",
+  question:""
+},
+{
+  title:"酬程延秋夜即事见赠",
+  author:"韩翃",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"长簟迎风早，空城澹月华。星河秋一雁，砧杵夜千家。\n节候看应晚，心期卧已赊。向来吟秀句，不觉已鸣鸦。",
+  notes:"① 酬：以诗应对、赠答。程延：又作程近，生平不详，《秋夜即事》为程延原诗题。\n② 长簟：宽大竹席。空城：寂静城市。澹：月光澄澈如水、洒满天地。月华：月光。\n③ 秋一雁：秋天孤雁。砧（zhēn）：捣衣石板。杵（chǔ）：捣衣木棒。\n④ 节候：节令时节，晚指时令近岁末。心期：内心互相倾慕，此指因倾慕而思念。卧已赊：睡已晚，赊为赊欠、指迟晚。\n⑤ 向来：方才、刚刚。秀句：好诗句，指程延诗作。鸣鸦：天亮鸦才叫，指天已微明。",
+  translate:"",
+  appreciation:"这是作者给朋友程延的酬答诗，描写秋夜情景、寄寓二人友谊，字句间流露深厚情意。前四句写秋夜景象，空城月华、砧杵千家，有声有色；后四句怀念朋友，相思无尽，以至吟诵赠诗而通夜不寐，情真意切，非常感人。其中“星河秋一雁，砧杵夜千家”，运用嵌字修辞格，将题中“秋夜”二字暗含其中，景象清新明秀，历来受称誉。查慎行《初白庵诗评》说“‘秋’‘夜’二字极寻常，一经炉锤，便成诗眼”，很中肯。",
+  question:""
+},
+{
+  title:"阙题",
+  author:"刘昚虚",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"道由白云尽，春与青溪长。时有落花至，远随流水香。\n闲门向山路，深柳读书堂。幽映每白日，清辉照衣裳。",
+  notes:"① 阙题：原题缺失，此题为后人所加，阙同“缺”。\n② 由：从。白云尽：道路至白云处而尽，言身居高处。春与青溪长：溪有多长、春色延伸多远，言春满青山。\n③ 闲门：清静门庭，少有人打扰。向：朝着、对着。深柳读书堂：读书堂掩映在茂密柳树林中。\n④ 幽映每白日：明媚阳光映射斑驳树影，更觉清幽宜人。",
+  translate:"",
+  appreciation:"这是著名写景诗，写春天美好季节，诗人入山沿溪一路寻幽览胜。前四句写所见，白云悠悠、春光无限、流水落花，一片幽静，如临其境。后四句在景物中写出“读书堂”和“清辉照衣裳”的人，美好春景中更透出无限生机。全诗意境幽美秀丽、超凡脱俗，流露闲逸潇洒情趣。周珽《唐诗选脉会通》评“此诗清空朴古，全不见斧凿痕，趁笔随机，似浅似深，有意无意，从起到结，语语烟霞。大约昚虚之诗，思由天出，巧从自然，故落墨毫不着色相乃尔”，可供赏读参考。",
+  question:""
+},
+{
+  title:"江乡故人偶集客舍",
+  author:"戴叔伦",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"天秋月又满，城阙夜千重。还作江南会，翻疑梦里逢。\n风枝惊暗鹊，露草泣寒虫。羁旅长堪醉，相留畏晓钟。",
+  notes:"① 江乡：水乡小镇。故人：老朋友。偶：偶然、碰巧。\n② 天秋：气候已到秋天。月又满：月又圆。城阙：京城长安，阙为皇宫前两侧瞭望楼台。夜千重：夜色很浓、即夜深。\n③ 作江南会：举行江南故交聚会。翻：反而。\n④ 风枝：随风摇曳树枝。泣寒虫：秋虫鸣叫如悲泣。\n⑤ 羁旅：远行时留滞异乡、寄居在外。晓钟：报晓钟声。",
+  translate:"",
+  appreciation:"作客异乡，自有一种淡淡客愁，而他乡故人偶然相聚，就难免悲喜交并、复增羁旅愁思。前两联写秋夜，客中与老朋友突然相逢，怀疑好像在梦中，惊喜之情见言外。后两联写秋夜鹊惊虫泣，环境不无凄凉，而“羁旅长堪醉，相留畏晓钟”，更见对同乡偶然聚会的珍惜，表现深厚友情，也流露天明告别时的凄伤。细致的心理描写，加上“惊”“泣”“畏”等字的巧妙运用，把喜忧交织的情感描写得非常出色。",
+  question:""
+},
+{
+  title:"送李端",
+  author:"卢纶",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"故关衰草遍，离别正堪悲！路出寒云外，人归暮雪时。\n少孤为客早，多难识君迟。掩泣空相向，风尘何所期？",
+  notes:"① 诗题又作《李端公》。李端：字正己，今河北赵县人，大历五年（770）进士，弃官后隐居南岳衡山。公：对人尊称。\n② 故关：旧时关塞，此指故乡。衰草：秋冬枯萎衰败野草。\n③ 寒云外：道路迢递、延伸至寒云之外、看不到尽头。\n④ 少孤：幼年丧父。为客早：年轻时就远游漂泊。多难：命运多艰。\n⑤ 掩泣：掩面而泣。风尘：战争社会动乱，指安史之乱。何所期：何时才相见，期为相见之日。",
+  translate:"",
+  appreciation:"这是作者送别同为“大历十才子”之一的老朋友李端的诗，表现朋友间深厚友情。中心在首句一个“悲”字：首联“故关衰草”是悲的时地；次联“寒云”“暮雪”是悲的具体环境；三联“少孤”“多难”而又相识很晚，是悲的原因；末联掩泪相期，是悲别后难逢。一个“悲”字贯穿全篇，内心悲痛难以言表。俞陛云《诗境浅说》评“诗为乱离送友，满纸皆激楚之音，前四句言岁寒送别、念征途迢递，值暮雪纷飞，不过以平实之笔写之，后半篇沉郁激昂，为作者之特色”。诗歌低回婉转，情辞恳挚，朴实自然而顿挫有致，读来凄婉动人。",
+  question:""
+},
+{
+  title:"喜见外弟又言别",
+  author:"李益",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"十年离乱后，长大一相逢。问姓惊初见，称名忆旧容。\n别来沧海事，语罢暮天钟。明日巴陵道，秋山又几重？",
+  notes:"① 外弟：表弟，不同姓故称“外”。\n② 一：乃、竟。\n③ 问姓：询问姓氏。惊初见：为似曾相识的“初见者”感到惊讶。称名：互道名字。\n④ 沧海事：沧海桑田，世事变化巨大。暮天钟：天空传来日暮钟声，天色已晚。\n⑤ 巴陵道：通往巴陵郡的道路，巴陵郡治所今湖南岳阳。",
+  translate:"",
+  appreciation:"本诗写诗人与表弟乍逢又别的情景，把乱世人生感慨、久别重逢惊喜和后会难期惆怅都生动表现出来。“问姓初惊见，称名忆旧容”，看似平平道来：乍见时问对方姓氏，好像惊喜新朋友初次见面，等对方说出名字，才猛然想起原来就是表弟，回忆起旧日容貌。这种他乡遇故人的情景，意外惊喜、乱离中无尽感叹，绘声绘色、生动传神，真有惊心动魄之概。尾联不直说明日相别的伤感，而写“秋山又几重”，轻轻一问，无限关切自在其中，情意深远有味。",
+  question:""
+},
+{
+  title:"云阳馆与韩绅宿别",
+  author:"司空曙",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"故人江海别，几度隔山川。乍见翻疑梦，相悲各问年。\n孤灯寒照雨，深竹暗浮烟。更有明朝恨，离杯惜共传。",
+  notes:"① 云阳：唐时地名，今陕西三原境内。馆：客舍宾馆。韩绅：生平不详，又作韩升卿。宿别：同住一夜后分别。\n② 几度：多次。隔山川：被山川阻隔。\n③ 乍见：突然相见。翻：反而。相悲：相对悲泣。各问年：询问各自年龄。\n④ 离杯：告别酒。惜：痛惜伤怀。共传：交互传递。",
+  translate:"",
+  appreciation:"这首诗写老朋友久别骤逢、很快又要分别的情景。与“问姓初惊见，称名忆旧容”一样，第二联“乍见翻疑梦，相悲各问年”也是历来传诵名句，但不同的是，此写熟识的老朋友骤然相会，彼此不会记不起姓名容貌，因此不必“问姓”“忆旧容”，倒是倏然间觉得对方老了一头，不免要叙叙年齿、发一通感慨。作者敏锐把握特定情境下的感受，将刹那间细腻的心理波折精确描绘出来，成为异常动人的艺术表现。范晞文《对床夜语》评“此唐人会故人之诗，久别倏逢之意宛然在目，想而味之，情融神会，殆如直述，前辈唐人行旅聚散之作最能感动人意，信非虚语”。全诗真朴自然，细腻深婉，堪称佳构。",
+  question:""
+},
+{
+  title:"喜外弟卢纶见宿",
+  author:"司空曙",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"静夜四无邻，荒居旧业贫。雨中黄叶树，灯下白头人。\n以我独沉久，愧君相见频。平生自有分，况是霍家亲！",
+  notes:"② 旧业贫：故乡原有土地财产因战乱而凋弊。\n③ 以我独沉久：孤独、沉沦太久。相见频：频繁来看望。\n④ 分（fèn）：情分、亲情。霍家亲：表亲关系，西汉霍去病是卫青姊姊儿子、称呼卫青为“舅舅”，两家为表亲，霍一作“蔡”。",
+  translate:"",
+  appreciation:"此诗写在穷愁潦倒中可贵的亲情和友情。最有名的是第二联，谢榛《四溟诗话》说：“韦苏州曰‘窗里人将老，门前树已秋’，白乐天曰‘树初黄叶日，人欲白头时’，司空曙曰‘雨中黄叶树，灯下白头人’，三诗同一机杼，司空为优，善状目前之景，无限凄凉，见乎言表。”三诗都以枯黄树叶作为人衰老的象征意象。司空曙句所以为优：一是用名词句、舍去描写陈述的语法部分，静态呈示突出“黄叶”“白头”视觉印象，耐人寻味；二是多了雨景和昏灯作背景，大大加强悲凉气氛，读来更感人。",
+  question:""
+},
+{
+  title:"贼平后送人北归",
+  author:"司空曙",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"世乱同南去，时清独北还。他乡生白发，旧国见青山。\n晓月过残垒，繁星宿故关。寒禽与衰草，处处伴愁颜。",
+  notes:"① 贼平后：安史之乱平息后。\n② 同：一起、一道。时清：战乱平息、世道清明。\n③ 残垒：废墟。关：关塞。\n④ 寒禽：寒风中飞鸟。衰草：枯萎衰败野草。愁颜：愁苦面容。",
+  translate:"",
+  appreciation:"此诗写安史之乱平息后送友人北归的感触，世乱年荒、悲愁交迸，反映安史之乱给社会人生带来的严重破坏和深重灾难。作者家乡在今河北，正是乱军盘踞之所，诗歌回忆一起向南逃难的情景，如今友人北归、自己却滞留异乡，亦喜亦悲，情见乎词。“他乡生白发，旧国见青山”深受后人赞叹，不仅写出“雨中黄叶树，灯下白头人”的人世沧桑，也写出“国破山河在”的世事变迁，包蕴深厚。此诗通首皆佳，结句把“寒禽”“衰草”与“愁颜”并举，描写生动，对战乱的憎恶和对离情的伤痛一寓其中，耐人寻味。",
+  question:""
+},
+{
+  title:"蜀先主庙",
+  author:"刘禹锡",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"天地英雄气，千秋尚凛然！势分三足鼎，业复五铢钱。\n得相能开国，生儿不像贤。凄凉蜀故伎，来舞魏宫前。",
+  notes:"① 先主庙：今重庆奉节的刘备庙。刘备字玄德，三国蜀汉建立者，谥昭烈皇帝，世称“先主”。\n② 尚：还。凛然：令人敬畏样子。\n③ 势分：天下形势划分。三足鼎：成三足鼎立之势，古鼎有三足，形容魏蜀吴三国对峙。复：恢复实行。五铢钱：汉武帝时通行钱币，西汉末王莽篡权废五铢，东汉光武帝刘秀再恢复，以上写刘备光复汉室业绩。\n④ 得相：刘备三顾茅庐请诸葛亮出山拜相、辅佐据蜀称帝。不像贤：儿子刘禅昏庸无能、不像诸葛亮贤能，终致亡蜀。\n⑤ 凄凉句：公元264年魏伐蜀，刘禅见大势已去、仓皇出降，迁洛阳封安乐公，一日宴会表演蜀国歌舞，故臣皆落泪，只有刘禅嘻笑自若，司马昭言“人之无情，乃至于此”。故伎：过去蜀国伎女，伎为以歌舞为业女子。",
+  translate:"",
+  appreciation:"此诗是作者任夔州（今奉节）刺史时所作，这里的“蜀先主庙”指白帝城刘备庙。前四句赞扬刘备开创蜀国的功业，起句“天地英雄气，千秋尚凛然”气势雄伟、健拔有力；“势分”二句用典精切、对仗工整、不露痕迹，流露对刘备的深深倾慕。后四句以刘禅与先主相比，慨叹其昏庸无能、致蜀国灭亡、自己成阶下囚，前后强烈对比，唤起人们对盛衰之由的思考，那就是“得相能开国”，这也是这首咏史诗的主旨：国家兴亡关键在用人。联系刘禹锡参加“永贞革新”失败的政治实践，这种咏史吊古实是借古讽今，表现对当时朝廷不能任用贤才、革新失败、国力日衰的沉痛慨叹，此诗成为咏史名篇。",
+  question:""
+},
+{
+  title:"没蕃故人",
+  author:"张籍",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"前年戍月支，城下没全师。蕃汉断消息，死生长别离。\n无人收废帐，归马识残旗。欲祭疑君在，天涯哭此时。",
+  notes:"① 没蕃故人：战死在吐蕃的老友，蕃指青藏高原吐蕃。\n② 戍：驻守。月（ròu）支：本汉代西域国名，此借指吐蕃。没（mò）全师：军队全军覆没，没为亡、死，师指军队。\n③ 废帐：废弃军帐。残旗：残破战旗。\n④ 疑君在：怀疑你还活着。",
+  translate:"",
+  appreciation:"此诗为战败陷落在吐蕃的故人而作，表现对生死难明的悬念和悲哀。首联开门见山，交待战争时间、地点、结果，“没全师”语痛切。次联推进一层，因消息断绝，生离成了死别，一个“长”字更见沉痛。第三联宕开一笔，写想象中战场凄凉，补足第一联意思、深化对故人思念，生动形象、凄惨欲催人泪下。尾联写祭吊时“欲祭疑君在”的犹疑心情，凄苦万状，难怪诗人要“天涯哭此时”。全诗充满对没蕃故人的怀念，也表现对战争的痛恶和对和平的向往。",
+  question:""
+},
+{
+  title:"赋得古原草送别",
+  author:"白居易",
+  dynasty:"唐",
+  type:"",theme:"",isRequired:false,
+  poemText:"离离原上草，一岁一枯荣。野火烧不尽，春风吹又生。\n远芳侵古道，晴翠接荒城。又送王孙去，萋萋满别情。",
+  notes:"① 赋得：古人作诗，凡指定限定诗题，按例在标题前加“赋得”，意思是“吟诗”，相传白居易作此命题诗时年仅16岁。\n② 离离：草木丰茂样子。原：原野。一岁一枯荣：“原上草”一年内从枯萎而繁盛。\n③ 远芳：向远方蔓延的芳草。侵：本义侵犯，此指遮掩、掩蔽。晴翠：芳草在阳光下呈现一片翠绿。接：连接。\n④ 王孙：本指贵族子弟，此指送别的即将远行之人。萋萋：原草茂盛样子，《楚辞·招隐士》“王孙游兮不归，春草生兮萋萋”。",
+  translate:"",
+  appreciation:"这是白居易青年时期作品，也是成名之作。全诗重点在咏“古原草”，最后带出送别之意。首联即破题面“古原草”三字，点明不是一块草地而是大草原，“离离”叠字状草茂密、景象开阔，“一”字连用形成咏叹，先道出一种生生不已的情味。次联紧承“枯荣”，歌咏野草顽强生命力，一句写枯、一句写荣，“烧不尽”与“吹又生”唱叹有味，对仗自然天成，写出烈火中再生的典型，赋予哲理意味，遂为千古名句。从命题作诗角度，全诗将“古原”“草”“送别”打成一片、神完意足，又融入深刻生活感受、包含深刻哲理，故为佳作。",
+  question:""
+},
+];
+
+/* ============================================================
+   二、常量与全局状态
+   ============================================================ */
+var GENRES = ["五古","七古","五律","七律","五绝","七绝"];          // 体裁（原版分卷）
+var THEMES = ["思乡怀人","边塞征战","山水田园","咏史怀古","送别酬赠","感时忧国","咏物言志"]; // 题材
+
+// 全局状态：当前标签、详情索引、筛选条件、检索关键字、背诵模式开关
+var state = {
+  tab:"genre",            // 当前主标签
+  detailIndex:null,       // 当前详情诗的索引；null 表示在列表视图
+  genre:null,             // 体裁筛选
+  theme:null,             // 题材筛选
+  poet:null,              // 诗人筛选
+  keyword:"",             // 全局搜索关键字
+  char:"",                // 单字检索的汉字
+  reciteOrigin:true,      // 背诵模式：是否显示原文
+  reciteTrans:false       // 背诵模式：是否显示译文
+};
+
+/* ============================================================
+   三、工具函数
+   ============================================================ */
+// HTML 特殊字符转义，防止内容破坏页面结构
+function esc(s){
+  return String(s==null?"":s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+// 诗句分行：先按 \n 拆联，再按句末标点 。？！ 拆成逐句；兼容无标点情况
+function splitPoem(text){
+  var out=[];
+  String(text||"").split(/\n+/).forEach(function(seg){
+    seg=seg.trim();
+    if(!seg)return;
+    var parts=seg.match(/[^。？！]*[。？！]/g);
+    if(parts&&parts.length){
+      parts.forEach(function(p){ if(p.trim())out.push(p.trim()); });
+    }else{
+      out.push(seg);
+    }
+  });
+  return out;
+}
+// 单字标红：把目标汉字包上高亮 span（先转义再替换，保证安全）
+function highlightChar(text,ch){
+  return esc(text).split(esc(ch)).join('<span class="hl-char">'+esc(ch)+'</span>');
+}
+// 取字段首行，用于卡片上的预览
+function firstLine(text){
+  var lines=splitPoem(text);
+  return lines.length?lines[0]:"";
+}
+// 必背小标签 HTML
+function requiredBadge(p){
+  return p.isRequired?'<span class="mini-badge required">课标必背</span>':'';
+}
+/* ============================================================
+   四、列表计算：根据当前标签 / 筛选 / 搜索得到索引数组
+   ============================================================ */
+function currentIndices(){
+  var kw=state.keyword.trim();
+  if(kw){ // 全局搜索：诗题、作者、诗句正文
+    return RAW_DATA.map(function(p,i){return i;}).filter(function(i){
+      var p=RAW_DATA[i];
+      return p.title.indexOf(kw)>-1 || p.author.indexOf(kw)>-1 || p.poemText.indexOf(kw)>-1;
+    });
+  }
+  if(state.tab==="genre"&&state.genre)
+    return RAW_DATA.map(function(p,i){return i;}).filter(function(i){return RAW_DATA[i].type===state.genre;});
+  if(state.tab==="theme"&&state.theme)
+    return RAW_DATA.map(function(p,i){return i;}).filter(function(i){return RAW_DATA[i].theme===state.theme;});
+  if(state.tab==="poet"&&state.poet)
+    return RAW_DATA.map(function(p,i){return i;}).filter(function(i){return RAW_DATA[i].author===state.poet;});
+  if(state.tab==="char"&&state.char)
+    return RAW_DATA.map(function(p,i){return i;}).filter(function(i){return RAW_DATA[i].poemText.indexOf(state.char)>-1;});
+  return RAW_DATA.map(function(p,i){return i;});
+}
+// 单张诗卡片 HTML
+function poemCard(i){
+  var p=RAW_DATA[i];
+  return '<a class="poem-card" data-index="'+i+'" href="javascript:void(0)">'
+    + '<div class="pc-title">'+requiredBadge(p)+esc(p.title)+'</div>'
+    + '<div class="pc-meta"><span class="mini-badge">'+esc(p.type)+'</span>'+esc(p.author)+' · '+esc(p.dynasty)+'</div>'
+    + '<div class="pc-line">'+esc(firstLine(p.poemText))+'</div></a>';
+}
+// 筛选 chip 行
+function chipBar(allLabel,list,current,dataKey){
+  var html='<div class="chip-row"><button class="chip'+(current==null?' active':'')+'" data-'+dataKey+'="" type="button">'+allLabel+'</button>';
+  list.forEach(function(v){
+    html+='<button class="chip'+(current===v?' active':'')+'" data-'+dataKey+'="'+esc(v)+'" type="button">'+esc(v)+'</button>';
+  });
+  return html+'</div>';
+}
+// 无数据 / 空态
+function emptyBox(tip){
+  return '<div class="empty"><div class="big">'+(tip||'暂无符合条件的篇目')+'</div>'
+    + '请在本文件代码的 <b>RAW_DATA</b> 数组中按字段说明填充诗文数据。</div>';
+}
+
+/* ============================================================
+   五、列表视图（5 个标签 + 全局搜索）
+   ============================================================ */
+function renderList(){
+  if(!RAW_DATA.length){document.getElementById("content").innerHTML=emptyBox("尚未导入任何诗文");return;}
+  var kw=state.keyword.trim();
+  var html='';
+
+  // 顶部可折叠“数据填写说明”，方便课堂前自查字段
+  html+='<details class="guide"><summary>数据填写说明（点击展开 / 收起）</summary><div class="guide-body">'
+    +'<ul>'
+    +'<li>数据位于代码 <code>RAW_DATA</code> 数组，一条诗对应一个对象，字段顺序固定。</li>'
+    +'<li><code>type</code> 限填：五古 / 七古 / 五律 / 七律 / 五绝 / 七绝。</li>'
+    +'<li><code>theme</code> 限填：思乡怀人、边塞征战、山水田园、咏史怀古、送别酬赠、感时忧国、咏物言志。</li>'
+    +'<li><code>isRequired</code> 填 true（课标必背）或 false。</li>'
+    +'<li><code>poemText</code> 联与联之间用 <code>\\n</code> 换行；单字检索只检索这一字段。</li>'
+    +'<li><code>notes / translate</code> 多条或多联用 <code>\\n</code> 分隔；赏析建议 100–180 字。</li>'
+    +'</ul></div></details>';
+
+  if(kw){ // 全局搜索结果
+    var ids=currentIndices();
+    html+='<h2 class="section-title">搜索“'+esc(kw)+'”的结果（共 '+ids.length+' 首）</h2>';
+    html+= ids.length? '<div class="poem-grid">'+ids.map(poemCard).join("")+'</div>' : emptyBox();
+    document.getElementById("content").innerHTML=html; return;
+  }
+
+  if(state.tab==="genre"){
+    html+='<h2 class="section-title">体裁分类</h2><div class="section-desc">遵从蘅塘退士原版分卷，共六类</div>';
+    html+=chipBar("全部体裁",GENRES,state.genre,"genre");
+    var gids=currentIndices();
+    html+='<div class="poem-grid">'+gids.map(poemCard).join("")+'</div>';
+  }
+
+  if(state.tab==="theme"){
+    html+='<h2 class="section-title">题材分类</h2><div class="section-desc">按诗歌内容与情感主题归类</div>';
+    html+=chipBar("全部题材",THEMES,state.theme,"theme");
+    html+='<div class="poem-grid">'+currentIndices().map(poemCard).join("")+'</div>';
+  }
+
+  if(state.tab==="poet"){
+    html+='<h2 class="section-title">诗人索引</h2><div class="section-desc">按诗人分组展示篇目</div>';
+    var poets=[];
+    RAW_DATA.forEach(function(p){if(poets.indexOf(p.author)===-1)poets.push(p.author);});
+    poets.forEach(function(au){
+      var his=RAW_DATA.map(function(p,i){return i;}).filter(function(i){return RAW_DATA[i].author===au;});
+      html+='<h3 class="side-group-title" style="padding-left:0;font-size:22px;margin:18px 0 10px;">'+esc(au)+'（'+his.length+' 首）</h3>';
+      html+='<div class="poem-grid">'+his.map(poemCard).join("")+'</div>';
+    });
+  }
+
+  if(state.tab==="char"){
+    html+='<h2 class="section-title">单字炼字检索</h2><div class="section-desc">输入一个汉字，检索所有诗句原文中含该字的条目（目标字标红，点击诗句跳转）</div>';
+    html+='<div class="char-search"><input id="charInput" type="text" maxlength="1" value="'+esc(state.char)+'" placeholder="输入一个汉字">'
+      +'<button id="charBtn" type="button">检索</button></div>';
+    if(state.char){
+      var hits=currentIndices();
+      html+='<div class="section-desc" style="margin-top:14px;">共 '+hits.length+' 首诗的诗句含“'+esc(state.char)+'”字</div>';
+      if(!hits.length){html+=emptyBox();}
+      hits.forEach(function(i){
+        var p=RAW_DATA[i];
+        html+='<div class="char-hit"><div class="ch-head">'+esc(p.title)+' · '+esc(p.author)+'</div>';
+        splitPoem(p.poemText).forEach(function(line){
+          if(line.indexOf(state.char)>-1)
+            html+='<div class="ch-line" data-index="'+i+'">'+highlightChar(line,state.char)+'</div>';
+        });
+        html+='</div>';
+      });
+    }
+  }
+
+  if(state.tab==="random"){
+    html+='<h2 class="section-title">随机抽查</h2><div class="section-desc">用于课堂背诵抽查，点击按钮随机打开一首诗</div>';
+    html+='<div style="margin:26px 0;"><button id="randomBtn" class="toggle-btn" style="font-size:22px;padding:14px 34px;background:var(--blue);color:#fff;border-color:var(--blue);" type="button">随机抽取一首</button></div>';
+    html+='<div class="recite-tip">抽到后可进入“背诵模式”，隐藏原文、只看译文进行自测，也可使用上一首 / 下一首连续抽查。</div>';
+  }
+
+  document.getElementById("content").innerHTML=html;
+}
+
+/* ============================================================
+   六、诗歌详情页（严格复刻古诗文网诗文页分区）
+   ============================================================ */
+function renderDetail(i){
+  var p=RAW_DATA[i];
+  state.panel=state.panel||"translate";
+  var html='';
+
+  // ① 标题区：诗题、作者、朝代、体裁标签、课标必背标记
+  html+='<div class="detail-head"><h1 class="detail-title">'+esc(p.title)+'</h1>';
+  html+='<div class="detail-meta">';
+  html+='<span>'+esc(p.author)+' · '+esc(p.dynasty)+'</span>';
+  if(p.type)html+='<span class="tag">'+esc(p.type)+'</span>';
+  if(p.theme)html+='<span class="tag">'+esc(p.theme)+'</span>';
+  if(p.isRequired)html+='<span class="tag required"><span class="star-required">★</span> 课标必背</span>';
+  html+='</div></div>';
+
+  // ② 诗歌原文区：大字分行，适合朗读背诵
+  html+='<div class="poem-origin">'+splitPoem(p.poemText).map(function(l){
+    return '<div class="poem-line">'+esc(l)+'</div>';
+  }).join("")+'</div>';
+
+  // ③ 选项卡：译文 / 注释 / 赏析 / 背诵模式
+  var panels=[["translate","译文"],["notes","注释"],["appreciation","赏析"],["recite","背诵模式"]];
+  html+='<div class="panel-tabs">'+panels.map(function(pa){
+    return '<button class="panel-tab'+(state.panel===pa[0]?' active':'')+'" data-panel="'+pa[0]+'" type="button">'+pa[1]+'</button>';
+  }).join("")+'</div><div class="panel-body">';
+
+  if(state.panel==="translate"){
+    html+=String(p.translate||"").split(/\n+/).filter(Boolean).map(function(t){
+      return '<p>'+esc(t)+'</p>';
+    }).join("")||'<p class="recite-tip">本首暂无译文。</p>';
+  }
+  if(state.panel==="notes"){
+    var noteLines=String(p.notes||"").split(/\n+/).filter(Boolean);
+    html+= noteLines.length? noteLines.map(function(n){
+      return '<p class="note-line">'+esc(n).replace(/【[^】]*】/g,function(m){
+        return '<span class="note-key">'+m+'</span>';
+      })+'</p>';
+    }).join("") : '<p class="recite-tip">本首暂无注释。</p>';
+  }
+  if(state.panel==="appreciation"){
+    html+='<div class="appreciation"><p style="margin:0;">'+esc(p.appreciation||"本首暂无赏析。")+'</p></div>';
+  }
+  if(state.panel==="recite"){
+    html+='<div class="recite-controls">'
+      +'<button class="toggle-btn'+(state.reciteOrigin?'':' off')+'" data-what="origin" type="button">原文：'+(state.reciteOrigin?'显示中':'已隐藏')+'</button>'
+      +'<button class="toggle-btn'+(state.reciteTrans?'':' off')+'" data-what="trans" type="button">译文：'+(state.reciteTrans?'显示中':'已隐藏')+'</button></div>';
+    html+='<div class="recite-block'+(state.reciteOrigin?'':' hidden-block')+'"><h4>诗歌原文</h4>'
+      +splitPoem(p.poemText).map(function(l){return '<div class="poem-line" style="text-align:center;">'+esc(l)+'</div>';}).join("")+'</div>';
+    html+='<div class="recite-block'+(state.reciteTrans?'':' hidden-block')+'"><h4>白话译文</h4>'
+      +String(p.translate||"").split(/\n+/).filter(Boolean).map(function(t){return '<p>'+esc(t)+'</p>';}).join("")+'</div>';
+    html+='<p class="recite-tip">自测方法：先隐藏译文、只看原文尝试背诵；再隐藏原文、只看译文尝试回背，检验是否真正记牢。</p>';
+  }
+  html+='</div>';
+
+  // ⑤ 底部课堂思考探究题
+  html+='<div class="think-box"><h4>课堂思考探究</h4><p>'+esc(p.question||"本首暂无思考题。")+'</p></div>';
+
+  // ⑥ 上一首 / 下一首（按全集顺序）
+  html+='<div class="pager">';
+  if(i>0) html+='<a data-go="'+(i-1)+'" href="javascript:void(0)"><span class="p-label">上一首</span>'+esc(RAW_DATA[i-1].title)+'</a>';
+  else html+='<a class="p-disabled" href="javascript:void(0)"><span class="p-label">上一首</span>—</a>';
+  if(i<RAW_DATA.length-1) html+='<a class="p-next" data-go="'+(i+1)+'" href="javascript:void(0)"><span class="p-label">下一首</span>'+esc(RAW_DATA[i+1].title)+'</a>';
+  else html+='<a class="p-next p-disabled" href="javascript:void(0)"><span class="p-label">下一首</span>—</a>';
+  html+='</div>';
+
+  document.getElementById("content").innerHTML=html;
+}
+
+/* ============================================================
+   七、侧边目录渲染（随当前列表更新，可高亮当前详情）
+   ============================================================ */
+function renderSidebar(){
+  var ids=currentIndices();
+  var titleMap={genre:"体裁目录",theme:"题材目录",poet:"诗人目录",char:"炼字结果",random:"全部篇目"};
+  document.getElementById("sideTitle").textContent=state.keyword?("搜索："+state.keyword):titleMap[state.tab];
+  var list=document.getElementById("sideList");
+  if(!RAW_DATA.length){list.innerHTML='<li><a class="recite-tip" style="font-size:17px;">暂无数据</a></li>';return;}
+  list.innerHTML=ids.map(function(i){
+    var p=RAW_DATA[i];
+    return '<li><a data-index="'+i+'" class="'+(state.detailIndex===i?'active':'')+'" href="javascript:void(0)">'
+      +esc(p.title)+'<span class="au">'+esc(p.author)+'</span></a></li>';
+  }).join("");
+}
+
+/* ============================================================
+   八、总渲染入口
+   ============================================================ */
+function render(){
+  document.querySelectorAll(".tab-btn").forEach(function(b){
+    b.classList.toggle("active",b.dataset.tab===state.tab);
+  });
+  renderSidebar();
+  if(state.detailIndex!=null)renderDetail(state.detailIndex);
+  else renderList();
+}
+
+/* ============================================================
+   九、事件绑定
+   ============================================================ */
+// 主标签切换
+document.querySelectorAll(".tab-btn").forEach(function(b){
+  b.addEventListener("click",function(){
+    state.tab=b.dataset.tab;
+    state.detailIndex=null;
+    state.keyword="";
+    state.genre=state.theme=state.poet=null;
+    state.char="";
+    document.getElementById("globalInput").value="";
+    if(state.tab==="random"){/* 进入随机标签显示抽查按钮，由用户点击触发 */}
+    render();
+  });
+});
+// 全局搜索
+function doGlobalSearch(){
+  state.keyword=document.getElementById("globalInput").value.trim();
+  state.detailIndex=null;
+  if(state.keyword)state.tab=state.tab; // 结果视图沿用当前容器
+  render();
+}
+document.getElementById("globalBtn").addEventListener("click",doGlobalSearch);
+document.getElementById("globalInput").addEventListener("keydown",function(e){if(e.key==="Enter")doGlobalSearch();});
+
+// 主区域事件委托：卡片 / 诗句 / 选项卡 / 背诵开关 / 翻页 / 筛选 / 随机
+document.getElementById("content").addEventListener("click",function(e){
+  var el=e.target.closest("[data-index],[data-panel],[data-what],[data-go],[data-genre],[data-theme],#randomBtn");
+  if(!el)return;
+  if(el.id==="randomBtn"){
+    state.detailIndex=Math.floor(Math.random()*RAW_DATA.length);
+    state.panel="translate";
+    closeMobileSide();render();return;
+  }
+  if(el.dataset.genre!==undefined){state.genre=el.dataset.genre||null;render();return;}
+  if(el.dataset.theme!==undefined){state.theme=el.dataset.theme||null;render();return;}
+  if(el.dataset.panel){state.panel=el.dataset.panel;renderDetail(state.detailIndex);return;}
+  if(el.dataset.what){
+    if(el.dataset.what==="origin")state.reciteOrigin=!state.reciteOrigin;
+    if(el.dataset.what==="trans")state.reciteTrans=!state.reciteTrans;
+    renderDetail(state.detailIndex);return;
+  }
+  if(el.dataset.go!==undefined&&el.dataset.go!==""){
+    state.detailIndex=parseInt(el.dataset.go,10);state.panel="translate";render();return;
+  }
+  if(el.dataset.index!==undefined){
+    state.detailIndex=parseInt(el.dataset.index,10);state.panel="translate";
+    closeMobileSide();render();return;
+  }
+});
+// 单字检索：输入框与按钮（输入框为动态渲染，用监听 + 即时判断）
+document.getElementById("content").addEventListener("input",function(e){
+  if(e.target.id==="charInput"){state.char=e.target.value.trim();}
+});
+document.getElementById("content").addEventListener("click",function(e){
+  if(e.target.id==="charBtn"){
+    var inp=document.getElementById("charInput");
+    state.char=inp?inp.value.trim():"";
+    state.detailIndex=null;render();
+  }
+});
+document.getElementById("content").addEventListener("keydown",function(e){
+  if(e.target.id==="charInput"&&e.key==="Enter"){
+    state.char=e.target.value.trim();state.detailIndex=null;render();
+  }
+});
+
+// 侧边目录点击（事件委托）
+document.getElementById("sideList").addEventListener("click",function(e){
+  var a=e.target.closest("[data-index]");
+  if(!a)return;
+  state.detailIndex=parseInt(a.dataset.index,10);state.panel="translate";
+  closeMobileSide();render();
+});
+
+/* ---- 侧边目录收起 / 展开（含移动端抽屉） ---- */
+var sidebar=document.getElementById("sidebar");
+function refreshBodyCollapse(){document.body.classList.toggle("side-collapsed",sidebar.classList.contains("collapsed"));}
+document.getElementById("sideCollapse").addEventListener("click",function(){
+  if(window.matchMedia("(max-width:767px)").matches){closeMobileSide();}
+  else{sidebar.classList.toggle("collapsed");refreshBodyCollapse();}
+});
+document.getElementById("mobileSideOpen").addEventListener("click",function(){
+  if(sidebar.classList.contains("collapsed")&&!window.matchMedia("(max-width:767px)").matches){
+    sidebar.classList.remove("collapsed");refreshBodyCollapse(); // 桌面：展开
+  }else{
+    sidebar.classList.add("mobile-open");document.getElementById("overlay").classList.add("show");
+  }
+});
+function closeMobileSide(){
+  sidebar.classList.remove("mobile-open");
+  document.getElementById("overlay").classList.remove("show");
+}
+document.getElementById("overlay").addEventListener("click",closeMobileSide);
+
+/* ============================================================
+   十、初始化
+   ============================================================ */
+render();
+
+</script>
+</body>
+</html>

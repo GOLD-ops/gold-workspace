@@ -1,10 +1,17 @@
 const express = require('express');
+const ExcelJS = require('exceljs');
+const multer = require('multer');
 const db = require('../../db');
 const {
   nowIso,
+  todayStr,
+  RESULT_META,
+  applicationPublic,
+  statusFromMilestoneName,
   companyPublic,
   companyDetail,
 } = require('./helpers');
+const { syncPublishedToAllSpaces } = require('../../seed-data');
 
 const router = express.Router();
 
@@ -77,6 +84,317 @@ router.get('/export', (req, res) => {
     applications,
     milestones,
     notes,
+  });
+});
+
+// 导出 Excel：一条投递一行，没有任何投递的公司也会占一行
+router.get('/export/xlsx', async (req, res) => {
+  const companies = db
+    .prepare('SELECT * FROM companies WHERE space_id = ? ORDER BY updated_at DESC, id DESC')
+    .all(req.spaceId);
+  const apps = db
+    .prepare('SELECT * FROM applications WHERE space_id = ? ORDER BY id')
+    .all(req.spaceId)
+    .map((a) => applicationPublic(a));
+  const byCompany = new Map();
+  for (const a of apps) {
+    if (!byCompany.has(a.company_id)) byCompany.set(a.company_id, []);
+    byCompany.get(a.company_id).push(a);
+  }
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('投递记录');
+  ws.columns = [
+    { header: '序号', key: 'no', width: 7 },
+    { header: '公司', key: 'company', width: 22 },
+    { header: '内推码', key: 'referral_code', width: 18 },
+    { header: '岗位', key: 'position', width: 24 },
+    { header: '城市', key: 'city', width: 12 },
+    { header: '部门', key: 'department', width: 16 },
+    { header: '薪资', key: 'salary', width: 14 },
+    { header: '优先级', key: 'priority', width: 9 },
+    { header: '当前阶段', key: 'status', width: 12 },
+    { header: '进展节点', key: 'milestones', width: 46 },
+    { header: '投递备注', key: 'notes', width: 32 },
+    { header: '职位描述', key: 'requirements', width: 40 },
+    { header: '创建时间', key: 'created_at', width: 18 },
+    { header: '更新时间', key: 'updated_at', width: 18 },
+  ];
+
+  let no = 0;
+  for (const c of companies) {
+    const list = byCompany.get(c.id) || [];
+    if (!list.length) {
+      ws.addRow({
+        no: ++no,
+        company: c.name,
+        referral_code: c.referral_code || '',
+        status: '未投递',
+        notes: c.notes || '',
+        created_at: fmtTime(c.created_at),
+        updated_at: fmtTime(c.updated_at),
+      });
+      continue;
+    }
+    for (const a of list) {
+      ws.addRow({
+        no: ++no,
+        company: c.name,
+        referral_code: c.referral_code || '',
+        position: a.position || '',
+        city: a.city || '',
+        department: a.department || '',
+        salary: a.salary || '',
+        priority: a.priority || '',
+        status: a.status || '',
+        milestones: milestoneText(a.milestones),
+        notes: a.notes || '',
+        requirements: a.requirements || '',
+        created_at: fmtTime(a.created_at),
+        updated_at: fmtTime(a.updated_at),
+      });
+    }
+  }
+
+  ws.getRow(1).font = { bold: true };
+  ws.getRow(1).alignment = { vertical: 'middle', wrapText: true };
+  ws.eachRow((row) => {
+    row.alignment = { wrapText: true, vertical: 'top' };
+  });
+  ws.getRow(1).alignment = { vertical: 'middle', wrapText: true };
+
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename*=UTF-8''${encodeURIComponent(`秋招追踪器-${todayStr()}.xlsx`)}`
+  );
+  try {
+    await wb.xlsx.write(res);
+    res.end();
+  } catch (err) {
+    console.error('[recruitment] 导出 Excel 失败', err.message);
+    if (!res.headersSent) res.status(500).json({ error: '导出失败，请稍后重试' });
+    else res.end();
+  }
+});
+
+function fmtTime(v) {
+  if (!v) return '';
+  const s = String(v);
+  return s.includes('T') ? s.slice(0, 16).replace('T', ' ') : s.slice(0, 10);
+}
+
+function milestoneText(milestones = []) {
+  return milestones
+    .map((m) => {
+      const label =
+        m.result && m.result !== 'none' ? (RESULT_META[m.result] && RESULT_META[m.result].label) || '' : '';
+      const date = String(m.date || '').replace('T', ' ');
+      return [m.name, date, label].filter(Boolean).join(' ');
+    })
+    .join('；');
+}
+
+// ===== Excel 导入 =====
+const uploadXlsx = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+const XLSX_HEADER_ALIASES = {
+  公司: 'company',
+  公司名称: 'company',
+  企业: 'company',
+  company: 'company',
+  内推码: 'referral_code',
+  推荐码: 'referral_code',
+  referral_code: 'referral_code',
+  投递链接: 'link',
+  官网: 'link',
+  公司链接: 'link',
+  岗位: 'position',
+  职位: 'position',
+  岗位名称: 'position',
+  position: 'position',
+  城市: 'city',
+  地点: 'city',
+  city: 'city',
+  部门: 'department',
+  department: 'department',
+  薪资: 'salary',
+  salary: 'salary',
+  优先级: 'priority',
+  当前阶段: 'status',
+  阶段: 'status',
+  状态: 'status',
+  进展节点: 'milestones',
+  节点: 'milestones',
+  投递备注: 'notes',
+  备注: 'notes',
+  职位描述: 'requirements',
+  岗位要求: 'requirements',
+  职位要求: 'requirements',
+  创建时间: 'created_at',
+};
+
+const XLSX_STATUSES = ['未投递', '已投递', '笔试', '面试', 'Offer', '已淘汰'];
+const RESULT_BY_LABEL = { 待进行: 'waiting', 待结果: 'done', 通过: 'pass', 未通过: 'fail' };
+
+function xlsxCellText(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${value.getFullYear()}-${p(value.getMonth() + 1)}-${p(value.getDate())} ${p(
+      value.getHours()
+    )}:${p(value.getMinutes())}`;
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value.richText)) return value.richText.map((t) => t.text || '').join('');
+    if (value.text !== undefined) return String(value.text);
+    if (value.result !== undefined) return String(value.result);
+    return '';
+  }
+  return String(value);
+}
+
+// 解析「进展节点」列，例如：投递 2026-09-10 19:49；一面 2026-09-12 14:00 待进行
+function parseMilestoneText(text) {
+  const labels = ['未通过', '待结果', '待进行', '通过'];
+  return String(text || '')
+    .split(/[；;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((seg) => {
+      let rest = seg;
+      let result = '';
+      for (const label of labels) {
+        if (rest.endsWith(label)) {
+          result = RESULT_BY_LABEL[label];
+          rest = rest.slice(0, -label.length).trim();
+          break;
+        }
+      }
+      let date = '';
+      const dm = rest.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+      if (dm) {
+        const p = (n) => String(n).padStart(2, '0');
+        date = `${dm[1]}-${p(dm[2])}-${p(dm[3])}${dm[4] ? `T${p(dm[4])}:${dm[5]}` : ''}`;
+        rest = (rest.slice(0, dm.index) + rest.slice(dm.index + dm[0].length)).trim();
+      }
+      const name = rest.replace(/[（(]\s*[)）]/g, '').trim() || '新节点';
+      return { name, result: result || 'none', date };
+    });
+}
+
+// Excel → v2 结构（公司 / 投递 / 节点），再复用 /import 的写库逻辑
+router.post('/import/xlsx', uploadXlsx.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: '请选择要导入的 Excel 文件' });
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(req.file.buffer);
+  } catch (e) {
+    return res.status(400).json({ error: 'Excel 解析失败，请确认文件是 .xlsx 格式' });
+  }
+  const ws = wb.worksheets[0];
+  if (!ws) return res.status(400).json({ error: 'Excel 中没有可读取的工作表' });
+
+  const colMap = {};
+  ws.getRow(1).eachCell((cell, colNumber) => {
+    const key = XLSX_HEADER_ALIASES[xlsxCellText(cell.value).trim()];
+    if (key && !colMap[key]) colMap[key] = colNumber;
+  });
+  if (!colMap.company) {
+    return res.status(400).json({ error: 'Excel 缺少「公司」列，请参考导出的表格格式' });
+  }
+
+  const companies = [];
+  const applications = [];
+  const milestones = [];
+  const byName = new Map();
+  let companySeq = 0;
+  let appSeq = 0;
+  let msSeq = 0;
+  let skipped = 0;
+
+  const lastRow = Math.min(ws.rowCount, 2001);
+  for (let r = 2; r <= lastRow; r++) {
+    const row = ws.getRow(r);
+    const get = (key) => (colMap[key] ? xlsxCellText(row.getCell(colMap[key]).value).trim() : '');
+    const name = get('company');
+    if (!name) {
+      skipped++;
+      continue;
+    }
+    let company = byName.get(name);
+    if (!company) {
+      company = {
+        id: ++companySeq,
+        name,
+        link: get('link'),
+        referral_code: get('referral_code'),
+        notes: '',
+      };
+      byName.set(name, company);
+      companies.push(company);
+    } else {
+      if (!company.link) company.link = get('link');
+      if (!company.referral_code) company.referral_code = get('referral_code');
+    }
+
+    const position = get('position');
+    if (!position) {
+      // 没有岗位的行按公司行处理，备注记到公司上
+      if (!company.notes) company.notes = get('notes');
+      continue;
+    }
+
+    const nodes = parseMilestoneText(get('milestones'));
+    const rawStatus = get('status');
+    let status = XLSX_STATUSES.includes(rawStatus) ? rawStatus : '';
+    if (!status) {
+      const lastName = nodes.length ? nodes[nodes.length - 1].name : '';
+      status = statusFromMilestoneName(lastName) || statusFromMilestoneName(position) || '已投递';
+    }
+    const app = {
+      id: ++appSeq,
+      company_id: company.id,
+      position,
+      department: get('department'),
+      city: get('city'),
+      salary: get('salary'),
+      notes: get('notes'),
+      requirements: get('requirements'),
+      status,
+    };
+    applications.push(app);
+    for (const node of nodes) {
+      milestones.push({ id: ++msSeq, application_id: app.id, ...node });
+    }
+  }
+
+  if (!companies.length) {
+    return res.status(400).json({ error: '没有读取到有效数据，请检查「公司」列是否填写' });
+  }
+  res.json({
+    ok: true,
+    summary: {
+      companies: companies.length,
+      applications: applications.length,
+      milestones: milestones.length,
+      skipped,
+    },
+    data: {
+      app: 'autumn-recruitment-tracker',
+      version: 2,
+      exported_at: nowIso(),
+      companies,
+      applications,
+      milestones,
+      notes: [],
+    },
   });
 });
 
@@ -310,7 +628,32 @@ router.put('/:id', (req, res) => {
     row.id,
     req.spaceId
   );
+  if (row.published) {
+    syncPublishedToAllSpaces();
+  }
   res.json(companyDetail(db.prepare('SELECT * FROM companies WHERE id = ?').get(row.id)));
+});
+
+// 管理员发布/取消发布公司：发布后同步到所有用户空间
+router.patch('/:id/publish', (req, res) => {
+  if (!req.user || !req.user.is_admin) {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  const row = db
+    .prepare('SELECT * FROM companies WHERE id = ? AND space_id = ?')
+    .get(req.params.id, req.spaceId);
+  if (!row) return res.status(404).json({ error: '记录不存在' });
+  const published = Number(req.body && req.body.published) ? 1 : 0;
+  db.prepare('UPDATE companies SET published = ?, updated_at = ? WHERE id = ?').run(
+    published,
+    nowIso(),
+    row.id
+  );
+  if (published) {
+    syncPublishedToAllSpaces();
+  }
+  const fresh = db.prepare('SELECT * FROM companies WHERE id = ?').get(row.id);
+  res.json(companyPublic(fresh));
 });
 
 router.delete('/:id', (req, res) => {

@@ -183,7 +183,7 @@
     <PaperModal v-if="editing" :paper="editing" @close="editing = null" @saved="reload" @notify="notify" />
 
     <!-- 导出格式选择 -->
-    <div v-if="showExport" class="lt-modal-overlay" @click.self="showExport = false">
+    <div v-if="showExport" class="lt-modal-overlay">
       <div class="lt-modal lt-export-modal">
         <div class="lt-modal-header">
           <h3>导出分析结果</h3>
@@ -214,6 +214,10 @@ import PaperModal from './PaperModal.vue'
 import LiteratureFields from './LiteratureFields.vue'
 
 const emit = defineEmits(['notify'])
+// 子组件（字段配置 / 文献详情）的提示需要继续向上一层抛出
+function notify(message, type = '') {
+  emit('notify', message, type)
+}
 const papers = ref([])
 const q = ref('')
 const selectedIds = ref([])

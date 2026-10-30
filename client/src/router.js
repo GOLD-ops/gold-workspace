@@ -15,6 +15,13 @@ const routes = [
     name: 'literature',
     component: () => import('./tools/literature/LiteratureTracker.vue'),
   },
+  {
+    path: '/tools/roomie',
+    name: 'roomie',
+    component: () => import('./tools/roomie/RoomieApp.vue'),
+  },
+  { path: '/tools/poem', name: 'tang-poetry', component: () => import('./tools/tang-poetry/TangPoetry.vue') },
+  { path: '/tools/tang-poetry', redirect: '/tools/poem' },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
