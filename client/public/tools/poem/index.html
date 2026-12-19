@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>十堰二中语文·整本书阅读学习工具</title>
+<style>
+/* ============================================================
+   唐诗三百首 · 清雅版
+   字体：诗体楷书 / 标题宋体 / 辅助无衬线
+   ============================================================ */
+:root{
+  --paper:#f7f4ed;
+  --paper-2:#fbf8f1;
+  --card:#fffefb;
+  --ink:#26221d;
+  --ink-2:#3a352e;
+  --text:#333;
+  --muted:#8f877b;
+  --faint:#b3aa9c;
+  --line:#e6dfd2;
+  --line-2:#efe9dd;
+  --red:#9e3d32;
+  --red-2:#b24b3d;
+  --red-soft:#f3e6e1;
+  --mark:#ffe9a8;
+  --kai:"Kaiti SC",STKaiti,"KaiTi","楷体",serif;
+  --song:"Songti SC","STSong","SimSun","宋体",serif;
+  --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans SC",sans-serif;
+  --shadow:0 2px 14px rgba(70,55,35,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{overflow-x:hidden}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--song);
+  font-size:16px;
+  line-height:1.8;
+  -webkit-text-size-adjust:100%;
+}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--red);text-decoration:none}
+a:hover{text-decoration:none;color:var(--red-2)}
+mark{background:var(--mark);color:inherit;padding:0 1px}
+.skip-link{position:absolute;left:-999px;top:0;background:#fff;padding:.5rem 1rem;z-index:99}
+.skip-link:focus{left:1rem;top:1rem}
+
+/* ---------- header ---------- */
+.site-header{
+  background:rgba(251,248,241,.94);
+  border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:30;
+  backdrop-filter:blur(8px);
+}
+.header-inner{
+  max-width:1000px;margin:0 auto;padding:1rem 1.25rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+.brand{display:flex;align-items:center;gap:.7rem;color:var(--ink)}
+.brand:hover{color:var(--ink)}
+.seal{
+  width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;
+  background:var(--red);color:#fff;border-radius:4px;
+  font-family:var(--song);font-size:1.2rem;font-weight:700;
+}
+.brand-text{display:flex;flex-direction:column;line-height:1.2}
+.brand-text strong{font-family:var(--song);font-size:1.2rem;letter-spacing:.16em}
+.brand-text small{font-family:var(--sans);font-size:.7rem;color:var(--muted);letter-spacing:.18em;margin-top:.18rem}
+.header-stat{font-family:var(--sans);font-size:.75rem;color:var(--faint);letter-spacing:.05em}
+.header-nav{display:flex;align-items:center;gap:1rem;margin-left:auto;margin-right:1.1rem}
+.header-nav a{
+  font-family:var(--sans);font-size:.76rem;color:var(--muted);
+  letter-spacing:.08em;border-bottom:1px solid transparent;padding-bottom:.1rem;
+}
+.header-nav a:hover{color:var(--red);border-bottom-color:var(--red)}
+
+/* ---------- layout ---------- */
+.app{max-width:1000px;margin:0 auto;padding:2rem 1.25rem 4.5rem;outline:none}
+.page-head{margin:0 0 1.6rem;text-align:center}
+.page-head h1{
+  margin:0;font-family:var(--song);font-size:2rem;font-weight:700;
+  letter-spacing:.18em;color:var(--ink);
+}
+.page-head p{
+  margin:.5rem 0 0;font-family:var(--sans);font-size:.78rem;
+  color:var(--muted);letter-spacing:.18em;
+}
+
+/* ---------- search ---------- */
+.search-panel{margin:0 auto 1.4rem;max-width:760px}
+.search-row{display:flex;gap:.5rem}
+.search-box{position:relative;flex:1;min-width:0}
+.search-box input{
+  width:100%;padding:.72rem .9rem .72rem 2.2rem;
+  border:1px solid var(--line);border-radius:3px;background:#fff;
+  font-family:var(--sans);font-size:.9rem;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.search-box input:focus{border-color:var(--red);box-shadow:0 0 0 2px rgba(158,61,50,.08)}
+.search-box .icon{
+  position:absolute;left:.8rem;top:50%;transform:translateY(-50%);
+  color:var(--faint);font-size:1rem;pointer-events:none;
+}
+.search-btn{
+  border:0;background:var(--red);color:#fff;border-radius:3px;
+  padding:.72rem 1.4rem;font-family:var(--sans);font-size:.86rem;
+  letter-spacing:.1em;cursor:pointer;transition:background .2s;
+}
+.search-btn:hover{background:var(--red-2)}
+.search-sub{
+  display:flex;align-items:center;justify-content:space-between;gap:.8rem;
+  margin-top:.55rem;flex-wrap:wrap;
+}
+.scope-links{display:flex;align-items:center;gap:.15rem;font-family:var(--sans);font-size:.78rem;color:var(--muted)}
+.scope-links button{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;
+  padding:.12rem .25rem;font-family:var(--sans);font-size:.78rem;
+}
+.scope-links button.active{color:var(--red);font-weight:600}
+.scope-sep{color:var(--line)}
+.scope-label{color:var(--muted);letter-spacing:.08em}
+.mode-switch{display:flex;gap:.45rem;margin:.7rem 0 .15rem;flex-wrap:wrap}
+.mode-btn{
+  border:1px solid var(--line);background:#fff;color:var(--muted);
+  padding:.36rem .95rem;border-radius:2px;cursor:pointer;
+  font-family:var(--sans);font-size:.78rem;letter-spacing:.08em;
+  transition:all .2s;
+}
+.mode-btn:hover{color:var(--red);border-color:var(--red)}
+.mode-btn.active{background:var(--red);border-color:var(--red);color:#fff}
+.mode-sep{width:1px;height:1.35rem;background:var(--line);margin:0 .25rem;align-self:center}
+.tool-btn{color:#8a5a2b;border-color:#d8cbb5}
+.tool-btn:hover{color:var(--red)}
+.hot-links{display:flex;gap:.15rem;flex-wrap:wrap;font-family:var(--sans);font-size:.76rem;color:var(--faint)}
+.hot-links button{border:0;background:transparent;color:var(--faint);cursor:pointer;font-size:.76rem;padding:.1rem .2rem}
+.hot-links button:hover{color:var(--red)}
+
+/* ---------- filters ---------- */
+.filters{
+  max-width:860px;margin:0 auto 1.3rem;
+  padding:1rem 0 .9rem;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
+}
+.filter-row{display:flex;align-items:baseline;gap:.35rem;flex-wrap:wrap;line-height:2}
+.filter-row+.filter-row{margin-top:.35rem}
+.filter-key{
+  flex:0 0 auto;font-family:var(--sans);font-size:.78rem;color:var(--faint);
+  letter-spacing:.12em;margin-right:.3rem;
+}
+.filter-link{
+  border:0;background:transparent;cursor:pointer;
+  font-family:var(--sans);font-size:.82rem;color:var(--ink-2);
+  padding:.05rem .18rem .12rem;border-bottom:1px solid transparent;
+}
+.filter-link:hover{color:var(--red)}
+.filter-link.active{color:var(--red);border-bottom-color:var(--red)}
+.filter-sep{color:var(--line);font-size:.72rem}
+.filter-count{font-family:var(--sans);font-size:.68rem;color:var(--faint);margin-left:.1rem}
+.fav-count{font-family:var(--sans);font-size:11px;color:var(--red);margin-left:.35rem}
+.fav-tool{color:#8a5a2b;font-size:.76rem;border-bottom:1px dotted #c79a6b}
+.fav-note{font-family:var(--sans);font-size:10.5px;line-height:1.65;color:var(--faint);margin-top:.25rem}
+
+/* ---------- result bar ---------- */
+.result-bar{
+  max-width:860px;margin:0 auto .9rem;
+  display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
+  font-family:var(--sans);font-size:.78rem;color:var(--muted);
+}
+.result-bar strong{color:var(--red);font-weight:600}
+.clear-link{border:0;background:transparent;color:var(--faint);cursor:pointer;font-family:var(--sans);font-size:.76rem;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- poem cards ---------- */
+.poem-list{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:1.1rem}
+.poem-card{
+  background:var(--card);
+  border-radius:4px;
+  box-shadow:var(--shadow);
+  padding:1.7rem 2rem 1.4rem;
+  transition:box-shadow .2s,transform .2s;
+}
+.poem-card:hover{box-shadow:0 5px 22px rgba(70,55,35,.09);transform:translateY(-1px)}
+.card-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.card-title{
+  margin:0;font-family:var(--song);font-size:1.5rem;font-weight:700;
+  line-height:1.45;letter-spacing:.06em;
+}
+.card-title a{color:var(--ink)}
+.card-title a:hover{color:var(--red)}
+.fav-btn{
+  border:0;background:transparent;cursor:pointer;color:#cfc4b2;
+  font-size:1.15rem;line-height:1;padding:.1rem .2rem;flex:0 0 auto;
+}
+.fav-btn.on{color:var(--red)}
+.card-meta{
+  margin-top:.25rem;font-family:var(--sans);font-size:.8rem;color:var(--muted);
+  display:flex;gap:.5rem;flex-wrap:wrap;align-items:baseline;
+}
+.card-meta .author{color:var(--ink-2)}
+.card-meta .dynasty{color:var(--faint)}
+.card-meta .hit{color:var(--red);font-size:.74rem;margin-left:.2rem}
+.card-poem{
+  margin:.85rem 0 .8rem;font-family:var(--kai);
+  font-size:1.25rem;line-height:2.1;letter-spacing:1px;color:var(--ink);
+  white-space:pre-wrap;
+}
+.card-poem .line{display:block}
+.card-poem .more{color:var(--faint);font-family:var(--sans);font-size:.75rem}
+.card-foot{
+  display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;
+  font-family:var(--sans);font-size:12px;color:var(--faint);
+}
+/* ---------- famous lines wall ---------- */
+.line-wall{
+  max-width:860px;margin:0 auto;columns:2;column-gap:1rem;
+}
+.line-card{
+  display:block;break-inside:avoid;margin:0 0 1rem;
+  background:var(--card);border-radius:4px;box-shadow:var(--shadow);
+  padding:1.35rem 1.55rem 1.15rem;text-decoration:none;
+  transition:box-shadow .2s,transform .2s;
+}
+.line-card:hover{box-shadow:0 5px 22px rgba(70,55,35,.09);transform:translateY(-1px)}
+.line-text{
+  font-family:var(--kai);font-size:1.38rem;line-height:2.05;
+  letter-spacing:1px;color:var(--ink);white-space:pre-wrap;
+}
+.line-text mark{background:#f6e3b8;color:var(--ink);padding:0 .05em}
+.line-source{
+  margin-top:.65rem;font-family:var(--sans);font-size:12px;
+  line-height:1.7;color:var(--faint);letter-spacing:.02em;
+}
+.card-foot .tag{color:var(--faint);font-size:12px}
+.card-foot .dot{color:var(--line)}
+.hit-snippet{
+  margin:0 0 .8rem;font-family:var(--sans);font-size:.8rem;color:var(--muted);
+  background:#faf6ed;padding:.45rem .65rem;border-radius:2px;
+}
+.search-tip{
+  max-width:860px;margin:-.2rem auto 1rem;
+  font-family:var(--sans);font-size:12px;line-height:1.7;color:var(--faint);
+  padding:.45rem .7rem;background:#f8f3e8;border-radius:3px;
+}
+.search-line{
+  margin:.8rem 0 .45rem;
+  font-family:var(--kai);font-size:1.3rem;line-height:2.05;letter-spacing:1px;
+  color:var(--ink);
+}
+.search-note{
+  display:inline-block;margin:.1rem 0 .4rem;
+  font-family:var(--sans);font-size:12px;line-height:1.7;color:#8a5a3b;
+  background:#faf3e7;padding:.25rem .55rem;border-radius:3px;
+}
+.search-note::before{content:"注 · ";color:var(--faint)}
+.status-pill{font-family:var(--sans);font-size:.72rem;color:var(--faint)}
+
+/* ---------- empty / more ---------- */
+.empty-state{
+  max-width:860px;margin:2rem auto;padding:3rem 1rem;text-align:center;
+  background:var(--card);box-shadow:var(--shadow);border-radius:4px;
+  color:var(--muted);font-family:var(--sans);font-size:.86rem;
+}
+.empty-state strong{display:block;font-family:var(--song);font-size:1.15rem;color:var(--ink);margin-bottom:.4rem}
+.load-more-wrap{display:flex;justify-content:center;margin:2rem 0 0}
+.load-more{
+  border:1px solid var(--line);background:transparent;border-radius:2px;
+  padding:.5rem 1.5rem;font-family:var(--sans);font-size:.8rem;color:var(--muted);cursor:pointer;
+}
+.load-more:hover{border-color:var(--red);color:var(--red)}
+
+/* ---------- detail ---------- */
+.detail-top{
+  max-width:760px;margin:0 auto .7rem;display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;font-family:var(--sans);font-size:.78rem;color:var(--faint);
+}
+.back-link{color:var(--faint)}
+.back-link:hover{color:var(--red)}
+.detail-status{display:flex;align-items:center;gap:.5rem;font-family:var(--sans);font-size:.76rem;color:var(--faint)}
+.export-btn{
+  border:1px solid var(--line);background:#fff;color:#8a5a2b;border-radius:2px;
+  font-family:var(--sans);font-size:.72rem;line-height:1;padding:.35rem .55rem;cursor:pointer;
+}
+.export-btn:hover{color:var(--red);border-color:var(--red)}
+.export-modal{
+  position:fixed;inset:0;z-index:200;background:rgba(34,28,20,.42);
+  display:grid;place-items:center;padding:1rem;
+}
+.export-card{
+  width:min(420px,100%);background:#fffefb;border:1px solid #e4dac6;border-radius:5px;
+  box-shadow:0 18px 50px rgba(40,30,18,.28);padding:1.35rem 1.5rem 1.2rem;
+}
+.export-title{font-family:var(--song);font-size:1.2rem;font-weight:700;letter-spacing:.1em;color:var(--ink)}
+.export-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-top:.25rem}
+.export-options{display:grid;grid-template-columns:1fr 1fr;gap:.55rem .8rem;margin:1rem 0 .9rem}
+.export-options label{
+  display:flex;align-items:center;gap:.4rem;font-family:var(--sans);font-size:13px;color:#4a4338;cursor:pointer;
+}
+.export-options input{accent-color:var(--red)}
+.export-tip{font-family:var(--sans);font-size:11px;line-height:1.7;color:var(--faint);background:#faf6ed;padding:.5rem .6rem;border-radius:3px}
+.export-actions{display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap;margin-top:1rem}
+.detail-status select{
+  border:0;background:transparent;font-family:var(--sans);font-size:.76rem;color:var(--muted);
+  padding:.1rem .2rem;cursor:pointer;
+}
+.poem-hero{
+  max-width:760px;margin:0 auto;background:var(--card);box-shadow:var(--shadow);
+  border-radius:4px;padding:2.6rem 3rem 2.2rem;
+}
+.poem-title{
+  margin:0;text-align:center;font-family:var(--song);font-size:2rem;font-weight:700;
+  letter-spacing:.12em;line-height:1.5;color:var(--ink);
+}
+.poem-meta{
+  margin-top:.55rem;text-align:center;font-family:var(--sans);font-size:.8rem;color:var(--muted);
+  display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;
+}
+.author-link{
+  border:0;background:transparent;padding:0;cursor:pointer;
+  font-family:var(--sans);font-size:.8rem;color:var(--red);
+  border-bottom:1px dashed rgba(158,61,50,.45);
+}
+.poem-tags{
+  margin-top:.55rem;text-align:center;font-family:var(--sans);font-size:12px;color:var(--faint);
+  display:flex;justify-content:center;gap:.7rem;flex-wrap:wrap;
+}
+.poem-tags span{color:var(--faint)}
+
+/* 圆形操作 */
+.circle-actions{
+  display:flex;justify-content:flex-end;gap:.45rem;margin:1rem 0 1.2rem;
+}
+.circle-btn{
+  width:30px;height:30px;border-radius:50%;
+  border:1px solid #d8d0c2;background:#fff;color:#9b9285;
+  font-family:var(--song);font-size:.76rem;line-height:1;
+  display:grid;place-items:center;cursor:pointer;
+  transition:all .2s ease;
+}
+.circle-btn:hover{border-color:var(--red);color:var(--red)}
+.circle-btn.active{background:var(--red);border-color:var(--red);color:#fff}
+.circle-btn:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+/* 诗体 */
+.poem-text{
+  font-family:var(--kai);
+  font-size:24px;
+  line-height:2.2;
+  letter-spacing:1px;
+  color:var(--ink);
+  white-space:pre-wrap;
+  word-break:break-word;
+  margin:0 auto;
+  text-align:center;
+  max-width:640px;
+}
+.line-note{
+  display:block;margin:.1rem 0 0;
+  font-family:var(--sans);font-size:12px;line-height:1.6;
+  color:var(--faint);letter-spacing:0;text-align:center;
+}
+.poem-preface{
+  max-width:640px;margin:.4rem auto 1.35rem;padding:.9rem 1.15rem;
+  background:#faf6ed;border-left:3px solid #d8c8ae;border-radius:2px;
+  font-family:var(--song);font-size:15px;line-height:1.95;color:#5f5344;
+  text-align:justify;
+}
+.preface-label{
+  display:block;font-family:var(--sans);font-size:10px;color:var(--red);
+  letter-spacing:.24em;margin-bottom:.35rem;
+}
+.poem-preface p{margin:0;text-indent:2em}
+.preface-trans{
+  margin-top:.55rem;padding-top:.55rem;border-top:1px dashed #e2d5c0;
+  font-family:var(--sans);font-size:12.5px;line-height:1.8;color:#8a7a64;text-indent:0;
+}
+.poem-text .sentence{display:block}
+.poem-text.recite .sentence{display:none}
+.poem-text.recite .sentence.revealed{display:inline}
+
+/* 全字字典 */
+.char{
+  cursor:help;
+  -webkit-touch-callout:none;
+}
+.char:hover{color:var(--red)}
+.dict-hint{
+  margin:.9rem auto 0;text-align:center;
+  font-family:var(--sans);font-size:11px;color:var(--faint);letter-spacing:.08em;
+}
+.dict-pop{
+  position:fixed;z-index:120;background:#fffefb;
+  border:1px solid #e4dac6;border-radius:8px;
+  box-shadow:0 12px 36px rgba(60,45,28,.2);
+  padding:16px 18px 10px;
+  font-family:var(--sans);
+}
+.dict-head{
+  display:flex;align-items:flex-start;gap:.8rem;
+  border-bottom:1px solid var(--line-2);padding-bottom:.65rem;margin-bottom:.65rem;
+  position:relative;
+}
+.dict-char{font-family:var(--song);font-size:2rem;font-weight:700;line-height:1;color:var(--ink);min-width:2rem}
+.dict-headinfo{display:flex;flex-direction:column;gap:.18rem;padding-top:.1rem}
+.dict-pinyin{font-family:var(--sans);font-size:.92rem;color:var(--red);letter-spacing:.05em}
+.dict-meta{font-family:var(--sans);font-size:11px;color:var(--faint)}
+.dict-x{
+  position:absolute;right:-6px;top:-6px;width:24px;height:24px;border:0;background:transparent;
+  color:var(--faint);font-size:1.05rem;line-height:1;cursor:pointer;border-radius:50%;
+}
+.dict-x:hover{background:#f3ecdf;color:var(--ink)}
+.dict-def{
+  font-family:var(--sans);font-size:13px;line-height:1.75;color:#3f3a33;
+  max-height:260px;overflow:auto;
+}
+.dict-def p{margin:0 0 .55em}
+.dict-def p:last-child{margin-bottom:0}
+.dict-close{margin-top:.55rem;font-family:var(--sans);font-size:10px;color:var(--faint);text-align:right}
+
+/* 逐句译文（直接嵌在诗句下方） */
+.bilingual{max-width:660px;margin:0 auto;text-align:center}
+.bi-label{
+  font-family:var(--sans);font-size:11px;color:var(--faint);
+  letter-spacing:.24em;margin:0 0 .5rem;
+}
+.bi-unit{padding:.55rem 0 .65rem;border-bottom:1px dashed #e6ddcd}
+.bi-unit:last-child{border-bottom:0}
+.bi-src{
+  font-family:var(--kai);font-size:23px;line-height:2.05;letter-spacing:1px;color:var(--ink);
+  white-space:pre-wrap;
+}
+.bi-dst{
+  font-family:var(--sans);font-size:15px;line-height:1.8;color:#8a5a3b;
+  margin-top:.16rem;white-space:pre-wrap;
+}
+.bi-empty{
+  font-family:var(--sans);font-size:.85rem;color:var(--faint);
+  text-align:center;margin-top:.8rem;
+}
+.bi-extra{
+  margin-top:.9rem;padding-top:.7rem;border-top:1px dashed #e6ddcd;
+  font-family:var(--sans);font-size:14px;line-height:1.8;color:#8a5a3b;
+  text-align:left;white-space:pre-wrap;
+}
+.bi-extra span{
+  display:inline-block;font-size:11px;color:var(--faint);
+  letter-spacing:.18em;margin-right:.6rem;
+}
+
+/* 注释 */
+.note-entry{
+  font-family:var(--sans);font-size:15px;line-height:1.85;color:#333;
+  padding:.28rem .45rem;margin:0 -.45rem;border-radius:3px;
+  transition:background .2s;
+}
+.note-entry+.note-entry{margin-top:.18rem}
+.note-entry.focus{background:#f3e8d5}
+.note-key{color:#8a5a2b;font-weight:600}
+.note-word{
+  color:#8a5a2b;
+  border-bottom:1px dotted #c79a6b;
+  cursor:pointer;
+}
+.note-word:hover{background:#f6ead7}
+
+/* 默写填空 */
+.cloze-input{
+  width:1.08em;height:1.55em;
+  border:0;border-bottom:1px solid #b9a98f;
+  background:transparent;
+  font-family:var(--kai);font-size:inherit;line-height:inherit;
+  color:var(--red);text-align:center;
+  padding:0;margin:0 .04em;vertical-align:baseline;
+  border-radius:0;outline:none;
+}
+.cloze-input:focus{border-bottom-color:var(--red);background:#fbf3e8}
+.cloze-input.correct{border-bottom-color:#5c7d52;color:#4d6b4a;background:#eef5ea}
+.cloze-input.wrong{border-bottom-color:#b24b3d;color:#b24b3d;background:#fbeceb}
+.cloze-bar{
+  display:flex;justify-content:center;align-items:center;gap:.5rem;flex-wrap:wrap;
+  margin:1rem auto 0;font-family:var(--sans);font-size:.78rem;color:var(--muted);
+}
+.cloze-bar[hidden]{display:none}
+.cloze-hint{
+  margin:.7rem auto 0;text-align:center;
+  font-family:var(--sans);font-size:11px;color:var(--faint);
+}
+
+.recite-bar{
+  margin:1.2rem 0 0;display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;
+  font-family:var(--sans);font-size:.8rem;color:var(--muted);
+}
+.recite-bar[hidden]{display:none}
+.text-btn{
+  border:0;background:transparent;cursor:pointer;color:var(--red);
+  font-family:var(--sans);font-size:.8rem;padding:.2rem .3rem;
+}
+.text-btn.ghost{color:var(--faint)}
+.recite-hint{text-align:center;font-family:var(--sans);font-size:.76rem;color:var(--faint);margin-top:.8rem}
+
+/* 手风琴辅助卡片 */
+.accordions{max-width:760px;margin:1rem auto 0}
+.acc-panel{
+  display:grid;grid-template-rows:0fr;opacity:0;
+  transition:grid-template-rows .35s ease,opacity .25s ease,margin .35s ease;
+  margin-top:0;
+}
+.acc-panel.open{grid-template-rows:1fr;opacity:1;margin-top:1rem}
+.acc-inner{overflow:hidden}
+.acc-card{
+  background:#f6f2e9;
+  border-radius:4px;
+  padding:20px 22px;
+}
+.acc-card .acc-label{
+  font-family:var(--sans);font-size:.72rem;color:var(--faint);
+  letter-spacing:.16em;margin-bottom:.6rem;
+}
+.aux-text{
+  font-family:var(--sans);font-size:15px;line-height:1.92;color:#3d3831;
+  white-space:pre-wrap;word-break:break-word;
+}
+.aux-text p{margin:0 0 .85em}
+.aux-text p:last-child{margin-bottom:0}
+.appreciation-text{
+  font-family:var(--song);
+  font-size:16.5px;
+  line-height:2.05;
+  letter-spacing:.02em;
+  color:#3c362e;
+  text-align:justify;
+}
+.appreciation-text p{text-indent:2em;margin:0 0 .9em}
+.appreciation-text p:first-child{text-indent:0}
+.appreciation-text .aux-sub-title{font-family:var(--sans)}
+.aux-sub{margin-top:1.1rem;padding-top:.9rem;border-top:1px solid #e8e0d2}
+.aux-sub-title{font-family:var(--sans);font-size:.74rem;color:var(--faint);letter-spacing:.12em;margin-bottom:.4rem}
+.empty{font-family:var(--sans);font-size:.84rem;color:var(--faint);margin:0}
+
+/* 诗人 */
+.poet-panel{
+  max-width:760px;margin:1rem auto 0;background:var(--card);box-shadow:var(--shadow);
+  border-radius:4px;padding:1.4rem 2rem;
+}
+.poet-panel[hidden]{display:none}
+.poet-name{font-family:var(--song);font-size:1.1rem;font-weight:700;margin-bottom:.5rem}
+.poet-simple{
+  font-family:var(--song);font-size:16px;line-height:2.02;color:#3c362e;
+  text-align:justify;text-indent:2em;white-space:pre-wrap;
+}
+.poet-details{margin-top:.8rem}
+.poet-details details{border-top:1px solid var(--line-2);padding:.6rem 0}
+.poet-details summary{
+  cursor:pointer;font-family:var(--sans);font-size:.82rem;color:var(--muted);
+  letter-spacing:.04em;
+}
+.poet-details .aux-text{
+  margin-top:.55rem;font-family:var(--song);font-size:15.5px;
+  line-height:2;color:#3c362e;text-align:justify;
+}
+.poet-details .aux-text p{text-indent:2em}
+.poet-details .aux-text p:first-child{text-indent:2em}
+.poet-tabs{
+  display:flex;gap:.25rem;border-bottom:1px solid var(--line);
+  margin:.9rem 0 1rem;
+}
+.poet-tab{
+  border:0;background:transparent;cursor:pointer;color:var(--muted);
+  font-family:var(--sans);font-size:.82rem;letter-spacing:.08em;
+  padding:.45rem .8rem .55rem;border-bottom:2px solid transparent;
+}
+.poet-tab:hover{color:var(--red)}
+.poet-tab.active{color:var(--red);border-bottom-color:var(--red);font-weight:600}
+.poet-tab-panel[hidden]{display:none}
+.poet-empty{font-family:var(--sans);font-size:.84rem;color:var(--faint);padding:.6rem 0}
+
+/* 代表作品 */
+.works-rail{
+  display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;
+  padding:.55rem .7rem;margin:.75rem 0 .9rem;
+  background:#faf6ed;border-radius:3px;
+  font-family:var(--sans);font-size:12px;line-height:1.8;
+}
+.works-label{color:var(--faint);letter-spacing:.12em;flex:0 0 auto}
+.works-list{display:flex;flex-wrap:wrap;gap:.15rem .65rem}
+.works-note{flex:0 0 100%;font-size:10px;color:var(--faint);letter-spacing:.04em;margin-top:.1rem}
+.work-chip{color:var(--muted);text-decoration:none;border-bottom:1px dotted transparent}
+.work-chip:hover{color:var(--red);border-bottom-color:var(--red)}
+.work-chip.in300{color:var(--red);border-bottom-color:#d8a79d}
+.work-chip.ext{color:#8a8276}
+.work-chip.ext:hover{color:var(--ink);border-bottom-color:var(--line)}
+.timeline-works{margin-top:.25rem;display:flex;flex-wrap:wrap;gap:.12rem .6rem;font-family:var(--sans);font-size:12px}
+.travel-works{margin-top:.35rem;display:flex;flex-wrap:wrap;gap:.12rem .6rem;font-family:var(--sans);font-size:12px}
+
+/* 诗人介绍独立页 */
+.poet-hub{
+  max-width:1000px;margin:0 auto;
+  display:grid;grid-template-columns:190px minmax(0,1fr);gap:1.1rem;align-items:start;
+}
+.hub-side{
+  background:var(--card);box-shadow:var(--shadow);border-radius:4px;
+  padding:1rem .7rem;position:sticky;top:78px;
+}
+.hub-side-title{
+  font-family:var(--sans);font-size:11px;color:var(--faint);
+  letter-spacing:.18em;padding:0 .55rem .55rem;
+}
+.hub-poet{
+  display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;
+  width:100%;border:0;background:transparent;text-align:left;cursor:pointer;
+  padding:.48rem .55rem;border-left:2px solid transparent;
+}
+.hub-poet:hover{background:#faf6ed}
+.hub-poet.active{background:#f6eee0;border-left-color:var(--red)}
+.hub-poet-name{font-family:var(--song);font-size:.95rem;color:var(--ink);letter-spacing:.08em}
+.hub-poet.active .hub-poet-name{color:var(--red);font-weight:700}
+.hub-poet-meta{font-family:var(--sans);font-size:10px;color:var(--faint)}
+.hub-main{
+  background:var(--card);box-shadow:var(--shadow);border-radius:4px;
+  padding:1.5rem 1.8rem 1.7rem;min-width:0;
+}
+.hub-main-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.hub-main-head h2{margin:0;font-family:var(--song);font-size:1.7rem;letter-spacing:.1em;color:var(--ink)}
+.hub-main-sub{font-family:var(--sans);font-size:11px;color:var(--faint);letter-spacing:.1em;margin-top:.25rem}
+.hub-panel[hidden]{display:none}
+
+/* 名著介绍 */
+.guide-hero{
+  max-width:920px;margin:0 auto 1rem;background:var(--card);box-shadow:var(--shadow);
+  border-radius:4px;padding:2rem 2.2rem;display:grid;grid-template-columns:1.25fr .75fr;gap:2rem;
+}
+.guide-kicker{font-family:var(--sans);font-size:11px;color:var(--red);letter-spacing:.18em}
+.guide-hero h2{
+  margin:.45rem 0 .7rem;font-family:var(--song);font-size:2.2rem;
+  letter-spacing:.16em;color:var(--ink);
+}
+.guide-hero-text p{
+  margin:0;font-family:var(--song);font-size:16px;line-height:2;color:#3c362e;
+  text-align:justify;
+}
+.guide-meta{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;align-content:start}
+.guide-meta-item{
+  background:#faf6ed;border-radius:3px;padding:.55rem .65rem;
+  display:flex;flex-direction:column;gap:.18rem;
+}
+.guide-meta-item span{font-family:var(--sans);font-size:10px;color:var(--faint);letter-spacing:.12em}
+.guide-meta-item strong{font-family:var(--sans);font-size:12px;line-height:1.65;color:#4a4338;font-weight:500}
+.guide-toc{
+  max-width:920px;margin:0 auto 1rem;display:flex;gap:.3rem;flex-wrap:wrap;
+  padding:.55rem .2rem;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
+}
+.guide-toc button{
+  border:0;background:transparent;cursor:pointer;color:var(--muted);
+  font-family:var(--sans);font-size:12px;letter-spacing:.05em;padding:.25rem .5rem;
+}
+.guide-toc button:hover{color:var(--red)}
+.guide-article{max-width:920px;margin:0 auto}
+.guide-section{padding:1.4rem 0 1.6rem;border-bottom:1px solid var(--line-2)}
+.guide-section h3{
+  margin:0 0 1rem;font-family:var(--song);font-size:1.35rem;letter-spacing:.12em;color:var(--ink);
+  padding-left:.7rem;border-left:3px solid var(--red);line-height:1.3;
+}
+.guide-section p{
+  margin:0 0 .95em;font-family:var(--song);font-size:16px;line-height:2.05;
+  color:#3c362e;text-align:justify;text-indent:2em;
+}
+.guide-section > p:first-of-type{text-indent:0}
+.guide-tags{display:flex;flex-wrap:wrap;gap:.4rem;margin:.9rem 0}
+.guide-tags span{
+  font-family:var(--sans);font-size:12px;color:#6b5e4e;background:#f4ede0;
+  border-radius:2px;padding:.18rem .55rem;
+}
+.guide-steps{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem}
+.guide-step{background:#faf6ed;border-radius:3px;padding:1rem 1.1rem;position:relative}
+.guide-step h4{margin:0 0 .4rem;font-family:var(--song);font-size:1rem;letter-spacing:.05em;color:var(--ink)}
+.guide-step p{margin:0;font-size:14px;line-height:1.85;text-indent:0;color:#4a4338}
+.guide-num{
+  display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  background:var(--red);color:#fff;font-family:var(--sans);font-size:11px;margin-bottom:.35rem;
+}
+.guide-table-wrap{overflow-x:auto;margin-top:1rem}
+.guide-table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:13px;color:#4a4338}
+.guide-table th{
+  text-align:left;font-weight:500;color:var(--faint);font-size:11px;letter-spacing:.08em;
+  padding:.55rem .6rem;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.guide-table td{padding:.55rem .6rem;border-bottom:1px solid #eee6d8;line-height:1.7;vertical-align:top}
+.guide-table tr:last-child td{border-bottom:0}
+.guide-tools{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem}
+.guide-tool{background:#faf6ed;border-radius:3px;padding:1rem 1.1rem}
+.guide-tool h4{margin:0 0 .4rem;font-family:var(--song);font-size:1rem;letter-spacing:.05em}
+.guide-tool p{margin:0;font-size:14px;line-height:1.85;text-indent:0}
+.guide-links{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-top:1rem}
+.guide-links a{
+  display:flex;flex-direction:column;gap:.2rem;background:#faf6ed;border-radius:3px;
+  padding:.7rem .8rem;text-decoration:none;
+}
+.guide-links a:hover{background:#f4ead9}
+.guide-links strong{font-family:var(--song);font-size:.95rem;color:var(--red);font-weight:700}
+.guide-links span{font-family:var(--sans);font-size:11px;color:var(--faint);line-height:1.6}
+.guide-faq-list{margin-top:.5rem}
+.guide-faq{border-top:1px solid #eee6d8;padding:.7rem 0}
+.guide-faq summary{
+  cursor:pointer;font-family:var(--sans);font-size:14px;color:#4a4338;
+  line-height:1.7;
+}
+.guide-faq p{margin:.55rem 0 0;font-size:14px;line-height:1.9;text-indent:0;color:#5a5145}
+.guide-back{max-width:920px;margin:1.4rem auto 0}
+
+/* 年谱 */
+.timeline{list-style:none;margin:.2rem 0 0;padding:0 0 0 1.35rem;position:relative}
+.timeline::before{content:'';position:absolute;left:.34rem;top:.45rem;bottom:.45rem;width:1px;background:#ded2be}
+.timeline-item{position:relative;padding:0 0 1.05rem}
+.timeline-item::before{
+  content:'';position:absolute;left:-1.31rem;top:.4rem;width:7px;height:7px;border-radius:50%;
+  background:var(--red);box-shadow:0 0 0 3px #f6f2e9;
+}
+.timeline-year{font-family:var(--sans);font-size:12px;color:var(--red);letter-spacing:.06em}
+.timeline-event{font-family:var(--sans);font-size:14px;line-height:1.75;color:#333;margin-top:.12rem}
+.timeline-meta{font-family:var(--sans);font-size:12px;color:var(--faint);margin-top:.1rem}
+.timeline-poem{
+  display:inline-block;margin-top:.2rem;font-family:var(--sans);font-size:12px;color:#8a5a2b;
+  border-bottom:1px dotted #c79a6b;
+}
+
+/* 行迹图 */
+.travel-map{
+  width:100%;height:440px;background:#fbf8f1;
+  border:1px solid #e8e0d2;border-radius:3px;
+}
+.travel-info{
+  margin-top:.7rem;font-family:var(--sans);font-size:12px;line-height:1.8;color:var(--muted);
+  min-height:1.8em;
+}
+.travel-info strong{color:var(--ink);font-weight:600}
+.travel-info a{color:#8a5a2b;border-bottom:1px dotted #c79a6b;margin-left:.35rem}
+.travel-poi-list{display:flex;flex-wrap:wrap;gap:.25rem .7rem;margin-top:.25rem}
+.travel-empty{font-family:var(--sans);font-size:.84rem;color:var(--faint);padding:1rem 0}
+
+.detail-footer{
+  max-width:760px;margin:2rem auto 0;display:flex;justify-content:space-between;
+  font-family:var(--sans);font-size:.76rem;color:var(--faint);
+}
+.source-note{
+  max-width:760px;margin:1rem auto 0;font-family:var(--sans);font-size:.7rem;color:var(--faint);
+  text-align:center;
+}
+
+/* ---------- footer ---------- */
+.site-footer{
+  border-top:1px solid var(--line);margin-top:3rem;padding:1.6rem 1.2rem 2.2rem;
+  text-align:center;font-family:var(--sans);font-size:.72rem;color:var(--faint);line-height:1.9;
+}
+.site-footer p{margin:.2rem 0}
+
+/* ---------- responsive ---------- */
+@media (max-width:760px){
+  body{font-size:15px}
+  .app{padding:1.2rem .9rem 3rem}
+  .header-inner{padding:.7rem .9rem}
+  .header-stat{display:none}
+  .brand-text strong{font-size:1.05rem}
+  .page-head h1{font-size:1.6rem}
+  .search-row{flex-direction:column}
+  .search-btn{width:100%;padding:.62rem}
+  .filters{padding:.8rem 0}
+  .filter-row{line-height:1.95}
+  .filter-link{font-size:.8rem}
+  .poem-card{padding:1.3rem 1.2rem 1.1rem}
+  .line-wall{columns:1}
+  .line-text{font-size:1.25rem}
+  .card-title{font-size:1.3rem}
+  .card-poem{font-size:1.08rem;line-height:2}
+  .poem-hero{padding:1.8rem 1.3rem 1.5rem}
+  .poem-title{font-size:1.6rem}
+  .poem-text{font-size:22px;line-height:2.1;letter-spacing:.6px}
+  .poem-preface{font-size:14px;line-height:1.9;padding:.8rem 1rem}
+  .poet-panel{padding:1.2rem 1.15rem}
+  .travel-map{height:350px}
+  .header-nav{margin-right:.2rem}
+  .header-nav a{font-size:.7rem}
+  .poet-hub{grid-template-columns:1fr}
+  .hub-side{position:static;display:flex;gap:.25rem;overflow-x:auto;padding:.55rem}
+  .hub-side-title{display:none}
+  .hub-poet{min-width:82px;padding:.4rem .45rem;border-left:0;border-bottom:2px solid transparent}
+  .hub-poet.active{border-left-color:transparent;border-bottom-color:var(--red)}
+  .hub-main{padding:1.2rem 1.1rem 1.4rem}
+  .hub-main-head h2{font-size:1.45rem}
+  .guide-hero{grid-template-columns:1fr;padding:1.3rem 1.2rem;gap:1rem}
+  .guide-hero h2{font-size:1.7rem}
+  .guide-meta{grid-template-columns:1fr 1fr}
+  .guide-steps,.guide-tools,.guide-links{grid-template-columns:1fr}
+  .guide-section p{font-size:15.5px;line-height:2}
+  .acc-card{padding:16px}
+  .aux-text{font-size:15px}
+  .appreciation-text{font-size:15.5px;line-height:2}
+  .detail-top{flex-direction:column;align-items:flex-start;gap:.4rem}
+  .detail-status{align-self:flex-end}
+  .export-options{grid-template-columns:1fr}
+  .export-actions{justify-content:stretch}
+  .export-actions .text-btn{flex:1}
+  .circle-actions{gap:.8rem}
+}
+@media (prefers-reduced-motion: reduce){
+  *{scroll-behavior:auto!important;transition:none!important}
+}
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#app">跳到主要内容</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#/list" aria-label="十堰二中语文整本书阅读学习工具首页">
+      <span class="seal" aria-hidden="true">唐</span>
+      <span class="brand-text">
+        <strong>十堰二中语文</strong>
+        <small>整本书阅读学习工具</small>
+      </span>
+    </a>
+    <nav class="header-nav" aria-label="诗人介绍与名著介绍">
+      <a href="#/poets?name=李白&amp;tab=timeline">诗人介绍</a>
+      <a href="#/guide">名著介绍</a>
+    </nav>
+    <div class="header-stat" id="headerStat">320 首 · 76 位诗人</div>
+  </div>
+</header>
+
+<main id="app" class="app" tabindex="-1"></main>
+
+<footer class="site-footer">
+  <p>数据来源：chinese-gushiwen 数据集、古文岛《唐诗三百首》选目、蘅塘退士《唐诗三百首注评》扫描本（OCR 校对）；生僻字字典：chinese-xinhua。</p>
+  <p>十堰二中语文整本书阅读学习工具 · 纯静态离线页面 · 收藏与背诵保存在本机浏览器；换电脑或换浏览器请用收藏栏“导出 / 导入”。</p>
+</footer>
+
+
+
+<script defer src="/tools/poem/assets/2-ccdf4f34953e.js"></script>
+
+<script defer src="/tools/poem/assets/4-c45f9c742a99.js"></script>
+<script defer src="/tools/poem/assets/app-db26e592bcf6.js"></script>
+</body>
+</html>

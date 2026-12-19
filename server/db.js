@@ -281,8 +281,8 @@ if (hasTable('companies') && !tableCols('companies').includes('name')) {
   }
 }
 
-// applications：全新表，直接创建
-db.exec(BUSINESS_SCHEMA.applications);
+// 新库也需要创建公司和投递表，否则首次注册无法初始化居民空间。
+for (const sql of Object.values(BUSINESS_SCHEMA)) db.exec(sql);
 
 // 兼容旧库：applications 补充岗位要求列
 try {
@@ -381,4 +381,11 @@ try {
   console.error('[db] 索引创建失败:', e.message);
 }
 
+// Existing residents can set their avatar and a public name from the town.
+if (!tableCols('users').includes('town_avatar')) {
+  db.exec("ALTER TABLE users ADD COLUMN town_avatar TEXT NOT NULL DEFAULT 'girl'");
+}
+if (!tableCols('users').includes('town_name')) {
+  db.exec("ALTER TABLE users ADD COLUMN town_name TEXT NOT NULL DEFAULT ''");
+}
 module.exports = db;

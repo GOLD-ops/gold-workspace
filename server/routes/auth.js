@@ -114,7 +114,7 @@ router.post('/register', (req, res) => {
   if (!valid) return res.status(400).json({ error: '验证码错误或已过期' });
 
   const name = genUsername(mail);
-  const r = auth.register(name, pwd, invite_code, mail);
+  const r = auth.register(name, pwd, invite_code, mail, req.body.avatar, req.body.townName);
   if (r.error) return res.status(400).json({ error: r.error });
   consumeCode(valid.id);
 

@@ -9,11 +9,24 @@ function hashPassword(password, salt) {
   return crypto.scryptSync(String(password), salt, 64).toString('hex');
 }
 
+function resident(u) {
+  return {
+    avatar: u.is_admin ? 'host' : u.town_avatar === 'boy' ? 'boy' : 'girl',
+    townName: u.town_name || (u.is_admin ? 'GOLD' : '居民' + String(u.id).padStart(4, '0')),
+  };
+}
+
+function validResident(avatar, name) {
+  return ['boy', 'girl'].includes(avatar) && typeof name === 'string' &&
+    /^[a-zA-Z0-9_\u4e00-\u9fff]{0,12}$/.test(name);
+}
+
 function publicUser(u) {
   if (!u) return null;
   return {
     id: u.id,
     username: u.username,
+    ...resident(u),
     is_admin: !!u.is_admin,
     email: u.email || '',
     silence_days: u.silence_days || '14',
@@ -30,14 +43,14 @@ function userByEmail(email) {
   return db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(e);
 }
 
-function createUser(username, password, isAdmin = false, email = '') {
+function createUser(username, password, isAdmin = false, email = '', avatar = 'girl', townName = '') {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = hashPassword(password, salt);
   const r = db
     .prepare(
-      'INSERT INTO users (username, password_hash, salt, is_admin, email, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      'INSERT INTO users (username, password_hash, salt, is_admin, email, created_at, town_avatar, town_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )
-    .run(username, hash, salt, isAdmin ? 1 : 0, String(email || '').trim(), new Date().toISOString());
+    .run(username, hash, salt, isAdmin ? 1 : 0, String(email || '').trim(), new Date().toISOString(), avatar, townName);
   return r.lastInsertRowid;
 }
 
@@ -70,7 +83,8 @@ function userByToken(token) {
 }
 
 // 注册：始终创建普通用户（管理员由服务器端 .env 预设）
-function register(username, password, inviteCode, email = '') {
+function register(username, password, inviteCode, email = '', avatar = 'girl', townName = '') {
+  if (!validResident(avatar, townName)) return { error: '请选择普通居民形象，昵称限 12 个汉字、字母、数字或下划线' };
   const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
 
   if (count > 0) {
@@ -93,7 +107,7 @@ function register(username, password, inviteCode, email = '') {
     return { error: '该邮箱已被注册，请直接登录或更换邮箱' };
   }
 
-  const userId = createUser(username, password, false, e);
+  const userId = createUser(username, password, false, e, avatar, townName);
   return { userId, isAdmin: false };
 }
 
@@ -118,7 +132,9 @@ function ensureAdmin() {
   }
   const adminEmail = process.env.ADMIN_EMAIL || process.env.MAIL_TO || '';
   const id = createUser(username, password, true, adminEmail);
-  db.prepare('UPDATE companies SET user_id = ? WHERE user_id IS NULL').run(id);
+  if (db.prepare('PRAGMA table_info(companies)').all().some(col => col.name === 'user_id')) {
+    db.prepare('UPDATE companies SET user_id = ? WHERE user_id IS NULL').run(id);
+  }
   const space = spaces.ensureUserSpace(id);
   seedSpace(space.id);
   ensureSeedPublished();
@@ -176,6 +192,8 @@ function requireSpace(req, res, next) {
 module.exports = {
   hashPassword,
   publicUser,
+  resident,
+  validResident,
   userById,
   userByEmail,
   createUser,

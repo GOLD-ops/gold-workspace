@@ -20,6 +20,8 @@ const routes = [
     name: 'roomie',
     component: () => import('./tools/roomie/RoomieApp.vue'),
   },
+  { path: '/tools/poem', name: 'tang-poetry', component: () => import('./tools/tang-poetry/TangPoetry.vue') },
+  { path: '/tools/tang-poetry', redirect: '/tools/poem' },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 

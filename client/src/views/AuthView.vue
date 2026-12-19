@@ -1,9 +1,9 @@
 <template>
   <div class="auth-wrap">
-    <div class="auth-card">
+    <div class="auth-card parchment" :class="{register:mode==='register'}">
       <div class="auth-brand">
-        <img src="/logo.svg" alt="GOLD" class="auth-logo" />
-        <h1>GOLD Workspace</h1>
+        <img src="/cottage.svg" alt="" class="auth-logo" />
+        <h1>{{ mode === 'register' ? '新居民登记' : mode === 'reset' ? '找回小屋钥匙' : '欢迎回到' + townName }}</h1><small v-if="mode === 'login'">忙完了，就回小镇歇一会儿吧。</small>
       </div>
 
       <form class="auth-form" @submit.prevent="submit">
@@ -68,7 +68,7 @@
 
         <!-- 注册 -->
         <template v-else-if="mode === 'register'">
-          <p class="auth-register-hint">请使用邮箱注册，验证码将发送到你的邮箱。</p>
+          <ResidentPicker v-model:avatar="avatar" v-model:nickname="nickname"/>
           <div class="auth-row-field">
             <label>邮箱</label>
             <div class="auth-input-wrap">
@@ -179,13 +179,23 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { randomNickname } from './nickname'
+import ResidentPicker from './ResidentPicker.vue'
+import { townName } from '../tools'
+import { ref, computed, onMounted, onUnmounted, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, setToken, setStoredUser, getGuestToken } from '../api'
 import PasswordField from '../ui/PasswordField.vue'
 
 const router = useRouter()
+const avatar=ref('girl'),nickname=ref(randomNickname())
 const mode = ref('login')
+const previousTitle = document.title
+watchEffect(() => {
+  const title = mode.value === 'register' ? '新居民登记' : mode.value === 'reset' ? '找回密码' : '登录'
+  document.title = title + ' · ' + townName
+})
+onUnmounted(() => { document.title = previousTitle })
 const loginMethod = ref('password')
 const email = ref('')
 const code = ref('')
@@ -307,6 +317,8 @@ async function submit() {
           code: code.value.trim(),
           password: password.value,
           invite_code: inviteCode.value.trim(),
+          avatar: avatar.value,
+          townName: nickname.value,
           guest_token,
         },
       })
@@ -529,4 +541,31 @@ function goHome() {
   padding: 2px 0;
 }
 .auth-switch button:hover { text-decoration: underline; }
+
+.auth-wrap { min-height:100svh; background:linear-gradient(#19355515,#24224850),url(/goldvale.png) center/cover; padding:95px 14px 38px }
+.dark .auth-wrap { background-image:linear-gradient(#13133b40,#10173288),url(/moonlight.png) }
+.auth-card { --tk-text:#422e38; --tk-blue:#94442b; --tk-muted:#735747; --tk-faint:#746054; background:#fff9e8; border:3px solid #382639; box-shadow:0 6px #382639, inset 0 0 0 5px #f6ddaa,0 18px 50px #20213955; border-radius:24px; padding:26px clamp(16px,5vw,34px) }
+.auth-brand h1 { font-size:24px; margin:0 }
+.auth-logo { width:64px; height:64px }
+.auth-subtabs,.auth-register-hint,.auth-send,.auth-send:hover:not(:disabled) { background:#f7e6c5; border-color:#ddbe94; color:#65412c }
+.auth-subtabs button.active { background:#fffdf5; box-shadow:0 2px #c99965 }
+.auth-card :deep(input.tk-input) { border:1px solid #d1b28d; background:#fffef9; color:#392834 }
+.auth-card :deep(input.tk-input:focus) { border-color:#af6721; box-shadow:0 0 0 3px #ffd57588 }
+.auth-submit,.auth-submit:hover { color:#3d2837; background:#ffd15b; border:2px solid; box-shadow:0 4px #382639,inset 0 -4px #efa939 }
+.auth-submit:hover { background:#ffde86 }
+
+.auth-card { max-width:430px; min-height:516px; display:flex; flex-direction:column; justify-content:center; padding:22px clamp(18px,5vw,32px) }
+.auth-brand { margin-bottom:14px }
+.auth-subtabs { margin:0 0 6px }
+.auth-form { gap:14px }
+.auth-submit { margin-top:3px }
+.register .auth-brand { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:16px }
+.register .auth-logo { width:36px; height:36px; margin:0 }
+.register .auth-form { gap:12px }
+.register .auth-subtabs,.register .auth-switch,.register .auth-submit { margin:0 }
+.register .auth-submit { height:42px }
+.register .auth-row-field :deep(.tk-input),.register .auth-send { height:40px; font-size:14px }
+.register .auth-row-field :deep(input.tk-input) { padding-left:12px }
+.register .auth-send { padding:0 10px }
+@media(max-height:780px){ .auth-wrap { padding:76px 12px 16px } }
 </style>
