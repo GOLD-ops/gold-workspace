@@ -1160,7 +1160,6 @@
 .rm-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rm-settings-head > div { min-width: 0; }
 .rm-settings-head h4 { font-size: 15px; margin: 0 0 4px; }
-.rm-settings-block .rm-setting-row { padding-left: 0; padding-right: 0; }
 .rm-setting-list { overflow: hidden; }
 .rm-setting-list.is-locked { pointer-events: none; opacity: 0.6; }
 .rm-setting-row {
@@ -1174,7 +1173,7 @@
 .rm-setting-row:last-child { border-bottom: 0; }
 .rm-setting-row.clickable { cursor: pointer; }
 .rm-setting-row.clickable:hover { background: #fafbfd; }
-.rm-setting-copy { flex: 1; min-width: 120px; }
+.rm-setting-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rm-setting-copy strong,
 .rm-setting-copy small { display: block; }
 .rm-setting-copy small { margin-top: 2px; color: var(--tk-faint); font-weight: 400; }
@@ -1381,7 +1380,7 @@
   .rm-history-row > :nth-child(n + 3) { display: none; }
   .rm-member-card { flex-wrap: wrap; }
   .rm-member-actions { width: 100%; padding-left: 38px; }
-  .rm-setting-row { align-items: flex-start; flex-wrap: wrap; padding: 12px 14px; }
+  .rm-setting-row { gap: 10px; padding: 12px 14px; }
   .rm-setting-value { margin-left: auto; }
   .rm-email-input { width: 100%; }
   .rm-field-row,

@@ -20,19 +20,32 @@ body:has(.interior) {
 .interior .main > :is(.tk,.lt,.rm) {
   --rm-line:var(--rule);
   --rm-panel:#f8e6bd;
+  --pad-x:clamp(15px,2.3vw,30px);
+  --pad-y:var(--pad-x);
+  --desk-paper:repeating-linear-gradient(0deg,#bc804d08 0 1px,transparent 1px 5px),var(--parchment);
   width:min(var(--desk-width),94%); max-width:none; margin:0 auto;
-  padding:clamp(15px,2.3vw,30px); min-width:0;
+  padding:var(--pad-y) var(--pad-x); min-width:0;
   font-family:inherit; color:var(--tk-text);
-  background:repeating-linear-gradient(0deg,#bc804d08 0 1px,transparent 1px 5px),var(--parchment);
+  background:var(--desk-paper);
   border:3px solid var(--plum); border-radius:10px;
   box-shadow:inset 0 0 0 3px #e39f56,inset 0 0 0 5px #ffeebe,inset 0 0 0 6px #b47542,0 5px #ad6b38,0 8px var(--plum),0 18px 38px #23133740;
   animation:unfold .25s ease-out;
 }
 @keyframes unfold { from { opacity:.65; translate:0 5px } }
-.interior .main :is(.tk-header,.rm-tabs) { margin-bottom:22px }
+/* 把上沿和分栏一起锁在门牌下，正文沿用浏览器原生滚动。 */
+.interior .main .tool-strip {
+  position:sticky; top:var(--entry-height); z-index:40;
+  margin:calc(-3px - var(--pad-y)) calc(-3px - var(--pad-x)) 16px;
+  padding:var(--pad-y) var(--pad-x) 6px;
+  background:var(--desk-paper); border:3px solid var(--plum); border-bottom:0; border-radius:10px 10px 0 0;
+  box-shadow:inset 3px 3px #e39f56,inset -3px 3px #e39f56,inset 5px 5px #ffeebe,
+    inset -5px 5px #ffeebe,inset 6px 6px #b47542,inset -6px 6px #b47542;
+}
+.interior .lt .tool-strip { margin-bottom:6px }
+.interior .main :is(button,input,textarea,select,a,[tabindex]) { scroll-margin-top:calc(var(--entry-height) + 108px) }
 .interior .main :is(.tk-tabs,.rm-tabs) {
   display:flex; flex-wrap:nowrap; align-items:stretch; justify-content:center;
-  border:0; padding:0 0 17px; gap:clamp(8px,1.35vw,18px); border-bottom:2px dashed var(--shade);
+  border:0; margin:0; padding:0 0 17px; gap:clamp(8px,1.35vw,18px); border-bottom:2px dashed var(--shade);
 }
 .interior .main :is(.tk-tabs,.rm-tabs) button {
   display:flex; align-items:center; justify-content:center; min-width:0; min-height:44px;
@@ -192,9 +205,9 @@ body:has(.interior) .cf-dialog .danger { background:#ffad8f }
   .interior .main :is(.st-mail-row,.st-mail-btns,.st-actions,.nt-new-foot,.tl-actions,.am-ai-actions,.cm-ai-actions) { flex-wrap:wrap }
 }
 @media(max-width:640px){
-  .interior .main > :is(.tk,.lt,.rm) { width:96%; padding:16px 12px; border-radius:7px }
-  .interior .main :is(.tk-tabs,.rm-tabs) { gap:5px; margin-bottom:14px; padding-bottom:14px; overflow:visible }
-  .interior .main .tk-header { margin-bottom:0 }
+  .interior .main > :is(.tk,.lt,.rm) { width:96%; --pad-y:16px; --pad-x:12px; border-radius:7px }
+  .interior .main .tool-strip { border-radius:7px 7px 0 0; margin-bottom:8px }
+  .interior .main :is(.tk-tabs,.rm-tabs) { gap:5px; padding-bottom:14px; overflow:visible }
   .interior .main :is(.tk-tabs,.rm-tabs) button { flex-direction:column; gap:2px; font-size:12px; padding:4px 0 7px; max-width:none; white-space:nowrap }
   .interior .main .room-welcome { flex-wrap:wrap; text-align:center }
   .interior .main .room-welcome span { flex:1; min-width:125px; text-align:left }
@@ -214,4 +227,8 @@ body:has(.interior) .cf-dialog .danger { background:#ffad8f }
 }
 @media(max-width:855px){
   .interior .main :is(.rm-inventory-row,.rm-chore-row,.rm-expense-row) { min-width:0 }
+}
+@media(max-height:560px){
+  .interior .main .tool-strip { padding-top:12px }
+  .interior .main :is(.tk-tabs,.rm-tabs) { padding-bottom:9px }
 }

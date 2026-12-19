@@ -1,6 +1,7 @@
 <template>
   <div class="rm">
-    <nav v-if="!noRoom" class="rm-tabs" aria-label="合租生活管家功能导航">
+    <div v-if="!noRoom" class="tool-strip">
+      <nav class="rm-tabs" aria-label="合租生活管家功能导航">
         <button
           v-for="tab in tabs"
           :key="tab.key"
@@ -14,7 +15,8 @@
           {{ tab.label }}
           <span v-if="Number(alerts[tab.key]) > 0" class="rm-notice-dot" aria-hidden="true"></span>
         </button>
-    </nav>
+      </nav>
+    </div>
 
     <aside v-if="needLogin" class="room-welcome">
       <img src="/cottage.svg" alt="">
@@ -142,7 +144,7 @@
 
 <script setup>
 import TownGlyph from '../../ui/TownGlyph.vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, getToken } from '../../api'
 import './roomie.css'
 import RulesPanel from './RulesPanel.vue'
@@ -160,6 +162,7 @@ const tabs = [
 ]
 
 const view = ref('rules')
+watch(view, () => window.scrollTo({ top: 0, behavior: 'instant' }))
 const me = ref(null)
 const needLogin = ref(false)
 const noRoom = ref(false)

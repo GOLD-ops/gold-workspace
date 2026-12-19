@@ -8,9 +8,12 @@ body.interior {
   background:transparent; font-family:var(--sans); padding-bottom:44px;
 }
 .interior.embedded::before,.embedded .town-entry { display:none }
+.interior.embedded { --entry-height:0px }
+.interior .app :is(a,button,input,[id]) { scroll-margin-top:calc(var(--entry-height) + 94px) }
+.interior .hub-side { top:calc(var(--entry-height) + 94px) }
 .interior :is(.site-header,.app,.site-footer) { width:min(94%,var(--desk-width)); max-width:none; margin:0 auto }
 .interior .site-header {
-  position:relative; background:#f7d491; border:3px solid var(--plum);
+  position:sticky; top:var(--entry-height); background:#f7d491; border:3px solid var(--plum);
   border-radius:10px 10px 0 0; border-bottom:2px solid var(--binding);
   box-shadow:inset 0 0 0 3px #ffe9b0;
 }

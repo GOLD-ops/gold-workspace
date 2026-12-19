@@ -1,6 +1,6 @@
 <template>
   <div class="tk">
-    <div class="tk-header">
+    <div class="tk-header tool-strip">
       <div class="tk-tabs">
         <button
           v-for="t in tabs"
@@ -63,7 +63,7 @@
 
 <script setup>
 import TownGlyph from '../../ui/TownGlyph.vue'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { api } from '../../api'
 import './tracker.css'
 import TrackerList from './TrackerList.vue'
@@ -83,6 +83,7 @@ const tabs = [
 ]
 
 const view = ref('list')
+watch(view, () => window.scrollTo({ top: 0, behavior: 'instant' }))
 const companies = ref([])
 const companyModal = ref({ open: false, company: null })
 const appModal = ref({ open: false, application: null, companyId: null })

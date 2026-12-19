@@ -1,15 +1,17 @@
 <template>
   <div class="lt">
     <!-- AI 配置状态条 -->
-    <div class="lt-card lt-ai-bar">
-      <div class="lt-ai-bar-info">
-        <span class="lt-ai-dot" :class="{ ready: aiReady }"></span>
-        <span v-if="aiReady">AI 已配置：{{ aiProvider }} · {{ aiModel }}</span>
-        <span v-else>尚未配置 AI 服务，点「去配置」填入你的 API Key 即可分析</span>
+    <div class="tool-strip">
+      <div class="lt-card lt-ai-bar">
+        <div class="lt-ai-bar-info">
+          <span class="lt-ai-dot" :class="{ ready: aiReady }"></span>
+          <span v-if="aiReady">AI 已配置：{{ aiProvider }} · {{ aiModel }}</span>
+          <span v-else>尚未配置 AI 服务，点「去配置」填入你的 API Key 即可分析</span>
+        </div>
+        <button class="lt-btn lt-btn-sm" @click="showAi = true">
+          {{ aiReady ? '修改配置' : '去配置' }}
+        </button>
       </div>
-      <button class="lt-btn lt-btn-sm" @click="showAi = true">
-        {{ aiReady ? '修改配置' : '去配置' }}
-      </button>
     </div>
 
     <!-- AI 配置弹窗 -->
@@ -95,7 +97,6 @@ function notify(msg, type = '') {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  margin-bottom: 12px;
 }
 .lt-ai-bar-info {
   display: flex;

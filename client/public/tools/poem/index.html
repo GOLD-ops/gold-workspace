@@ -32,7 +32,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 body{
   margin:0;
   background:var(--paper);
@@ -826,7 +826,6 @@ mark{background:var(--mark);color:inherit;padding:0 1px}
     let lastNight = isNight()
     function setNight(night) {
       document.body.classList.toggle('dark', night)
-      lightSwitch.textContent = night ? '☀' : '☾'
       lightSwitch.setAttribute('aria-label', night ? '切换白天' : '切换夜晚')
     }
     setNight(lastNight)
@@ -857,7 +856,6 @@ mark{background:var(--mark);color:inherit;padding:0 1px}
 
 <footer class="site-footer">
   <p>数据来源：chinese-gushiwen 数据集、古文岛《唐诗三百首》选目、蘅塘退士《唐诗三百首注评》扫描本（OCR 校对）；生僻字字典：chinese-xinhua。</p>
-  <p>十堰二中语文整本书阅读学习工具 · 纯静态离线页面 · 收藏与背诵保存在本机浏览器；换电脑或换浏览器请用收藏栏“导出 / 导入”。</p>
 </footer>
 
 

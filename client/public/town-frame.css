@@ -30,15 +30,17 @@
   --rule:#dcb989;
   --leaf-wash:#d4e8d8;
 }
-.interior::before {
+.interior::before, .interior .town-entry::before {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background-color:var(--sky);
   background-image:var(--wash),var(--town-art);
   background-size:cover;
   background-position:center;
 }
+/* 保持顶部的背景与整幅窗景对齐，遮住滚到导航下方的内容。 */
+.interior .town-entry::before { clip-path:inset(0 0 calc(100% - var(--entry-height))) }
 .interior .town-entry {
-  position:relative; z-index:10; display:grid; align-items:center;
+  position:sticky; top:0; z-index:60; flex:none; display:grid; align-items:center;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   height:var(--entry-height); width:min(var(--desk-width),94%);
   margin:0 auto; padding:0 2px 4px;
@@ -54,7 +56,15 @@
 }
 .interior .town-return { justify-self:start; padding-inline:12px 15px }
 .interior .town-return img { width:24px; height:24px; image-rendering:pixelated }
-.interior .town-light { width:40px; padding:0; font-size:22px }
+.interior .town-light { width:40px; padding:0 }
+/* 地图、登录页和独立书院共用同一对昼夜图标。 */
+.town-light::before {
+  content:""; display:block; width:22px; height:22px; flex:none;
+  background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2.8A9.3 9.3 0 1 0 21.2 14.6A8.4 8.4 0 0 1 10 2.8Z' fill='%23ffda74' stroke='%233c2b41' stroke-width='1.9' stroke-linejoin='round'/%3E%3Cpath d='M17 2.5L18 5.5L21 6.5L18 7.5L17 10.5L16 7.5L13 6.5L16 5.5Z' fill='%233c2b41'/%3E%3C/svg%3E");
+}
+.dark .town-light::before {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%233c2b41' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23ffca52'/%3E%3Cpath d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'/%3E%3C/svg%3E");
+}
 .interior .town-login { background:var(--ochre); box-shadow:inset 0 -3px #efa939,0 3px var(--plum) }
 .interior :is(.town-return,.town-light,.town-login):hover { translate:0 -2px; background:#ffe49b }
 .interior .town-sign {
@@ -89,6 +99,10 @@
   .interior .town-return img { width:21px; height:21px }
 }
 @media(max-width:370px){ .interior .town-sign img { display:none } }
+@media(max-height:560px){
+  .interior { --entry-height:60px }
+  .interior .town-sign { font-size:21px }
+}
 @media(prefers-reduced-motion:reduce){
   .interior *,.interior *::before,.interior *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
 }

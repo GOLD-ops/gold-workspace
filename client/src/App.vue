@@ -10,12 +10,7 @@
         <strong>{{ building.name }}</strong>
       </div>
       <div class="town-actions">
-        <button class="town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-            <path v-if="!night" d="M20 15A9 9 0 0 1 9 3a9 9 0 0 0 11 12Z"/>
-            <path v-else d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/>
-          </svg>
-        </button>
+        <button class="town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight"></button>
         <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
         <RouterLink v-else class="town-login" :to="{ path:'/login', query:{ redirect:route.fullPath } }">登录</RouterLink>
       </div>
@@ -30,14 +25,8 @@
             <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
             <RouterLink v-else-if="route.name !== 'login'" to="/login" class="nav-link login">登录</RouterLink>
             <RouterLink v-else to="/" class="nav-link login">回小镇</RouterLink>
-            <a href="https://github.com/GOLD-ops" target="_blank" class="nav-link github"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.07-.67.07-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.69 2.58 1.2 3.21.92.1-.71.38-1.2.7-1.48-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.4 10.4 0 0 1 5.52 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.51.23 2.63.11 2.91.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.35.75 1.02.75 2.06v3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
             <TownMusic/>
-            <button class="mode" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight">
-              <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round">
-                <path v-if="!night" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>
-                <g v-else><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></g>
-              </svg>
-            </button>
+            <button class="mode town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight"></button>
           </div>
       </div>
     </nav>
@@ -191,9 +180,6 @@ watch(() => route.path, refreshUser)
  .workshop .mode { width:34px; padding:0 }
  .workshop .nav-user { display:block; max-width:55px; overflow:hidden; line-height:30px; white-space:nowrap }
 }
-@media(max-width:400px){ .workshop .nav-right:has(.nav-user) .github { display:none } }
-.workshop .github { display:flex; align-items:center; gap:7px }
-@media(max-width:650px){ .workshop .github { display:none } }
 </style>
 
 <style>
