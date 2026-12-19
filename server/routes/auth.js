@@ -10,8 +10,8 @@ const router = express.Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE_TTL_MS = 10 * 60 * 1000; // 验证码有效期 10 分钟
-const CODE_COOLDOWN_MS = 60 * 1000; // 重发间隔 60 秒
-const PURPOSE_TEXT = { register: '注册账号', login: '验证码登录', reset: '重置密码' };
+const CODE_COOLDOWN_MS = 30 * 1000;
+const PURPOSE_TEXT = { register: '注册验证码', login: '登录验证码', reset: '重置密码验证码' };
 
 // 注册页公开配置：是否开启邀请码（不返回邀请码本身，避免泄露）
 router.get('/invite-config', (req, res) => {
@@ -74,8 +74,10 @@ router.post('/send-code', async (req, res) => {
       'SELECT created_at FROM email_codes WHERE email = ? AND purpose = ? ORDER BY id DESC LIMIT 1'
     )
     .get(email, purpose);
-  if (last && Date.now() - new Date(last.created_at).getTime() < CODE_COOLDOWN_MS) {
-    return res.status(429).json({ error: '发送太频繁，请 60 秒后再试' });
+  const remaining = last ? Math.ceil((Date.parse(last.created_at) + CODE_COOLDOWN_MS - Date.now()) / 1000) : 0;
+  if (remaining > 0) {
+    res.set('Retry-After', String(remaining));
+    return res.status(429).json({ error: `请在 ${remaining} 秒后重新发送` });
   }
 
   const code = genCode();
@@ -85,15 +87,7 @@ router.post('/send-code', async (req, res) => {
   ).run(email, purpose, code, new Date(Date.now() + CODE_TTL_MS).toISOString(), new Date().toISOString());
 
   try {
-    const r = await mailer.sendMail(
-      email,
-      `【GOLD Workspace】${PURPOSE_TEXT[purpose]}`,
-      mailer.mailTemplate(`${PURPOSE_TEXT[purpose]}`, [
-        ['邮箱', email],
-        ['验证码', code],
-        ['有效期', '10 分钟'],
-      ])
-    );
+    const r = await mailer.sendCodeMail(email, PURPOSE_TEXT[purpose], code, CODE_TTL_MS / 60000);
     if (!r.ok) throw Object.assign(new Error('Mail unavailable'), { code: 'ENOTCONFIGURED' });
   } catch (e) {
     db.prepare('DELETE FROM email_codes WHERE id = ?').run(lastInsertRowid);
@@ -104,8 +98,10 @@ router.post('/send-code', async (req, res) => {
     return res.status(503).json({ error });
   }
 
+  db.prepare('UPDATE email_codes SET used = 1 WHERE email = ? AND purpose = ? AND id < ?')
+    .run(email, purpose, lastInsertRowid);
   db.prepare('UPDATE email_codes SET used = 0 WHERE id = ?').run(lastInsertRowid);
-  res.json({ ok: true, message: `验证码已发送至 ${email}` });
+  res.json({ ok: true, message: '验证码已寄出，请查收邮箱。', retryAfter: CODE_COOLDOWN_MS / 1000 });
 });
 
 router.post('/register', (req, res) => {

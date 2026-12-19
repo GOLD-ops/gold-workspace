@@ -2,8 +2,9 @@
   <div class="auth-wrap">
     <div class="auth-card parchment" :class="{register:mode==='register'}">
       <div class="auth-brand">
-        <img src="/cottage.svg" alt="" class="auth-logo" />
-        <h1>{{ mode === 'register' ? '新居民登记' : mode === 'reset' ? '找回小屋钥匙' : '欢迎回到' + townName }}</h1><small v-if="mode === 'login'">忙完了，就回小镇歇一会儿吧。</small>
+        <img :src="needsCode ? '/town-letter.png' : '/cottage.svg'" alt="" class="auth-logo" />
+        <h1>{{ mode === 'register' ? '新居民登记' : mode === 'reset' ? '找回小屋钥匙' : '欢迎回到' + townName }}</h1>
+        <small v-if="mode === 'login'" role="status">{{ success || (needsCode ? '收下小镇的来信，填入六位验证码。' : '忙完了，就回小镇歇一会儿吧。') }}</small>
       </div>
 
       <form class="auth-form" @submit.prevent="submit">
@@ -26,126 +27,49 @@
             </button>
           </div>
 
-          <template v-if="loginMethod === 'password'">
-            <div class="auth-row-field">
-              <label>邮箱</label>
-              <div class="auth-input-wrap">
-                <input v-model="email" class="tk-input" placeholder="you@example.com" autocomplete="email" />
-              </div>
-            </div>
-            <div class="auth-row-field">
-              <label>密码</label>
-              <div class="auth-input-wrap">
-                <PasswordField
-                  v-model="password"
-                  placeholder="请输入密码"
-                  autocomplete="current-password"
-                />
-              </div>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="auth-row-field">
-              <label>邮箱</label>
-              <div class="auth-input-wrap">
-                <input v-model="email" class="tk-input" placeholder="you@example.com" autocomplete="email" />
-              </div>
-            </div>
-            <div class="auth-row-field">
-              <label>验证码</label>
-              <div class="auth-input-wrap">
-                <div class="auth-code-row">
-                  <input v-model="code" class="tk-input" placeholder="6 位验证码" autocomplete="one-time-code" />
-                  <button type="button" class="auth-send" :disabled="countdown > 0 || sendingCode" @click="sendCode">
-                    {{ countdown > 0 ? `${countdown}s` : sendingCode ? '发送中…' : '发送验证码' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </template>
         </template>
+        <ResidentPicker v-if="mode === 'register'" v-model:avatar="avatar" v-model:nickname="nickname"/>
+        <p v-if="mode === 'reset'" class="auth-register-hint" role="status">{{ success || '通过注册邮箱验证后设置新密码。' }}</p>
 
-        <!-- 注册 -->
-        <template v-else-if="mode === 'register'">
-          <ResidentPicker v-model:avatar="avatar" v-model:nickname="nickname"/>
-          <div class="auth-row-field">
-            <label>邮箱</label>
-            <div class="auth-input-wrap">
-              <input v-model="email" class="tk-input" placeholder="you@example.com" autocomplete="email" />
-            </div>
+        <div class="auth-row-field">
+          <label for="auth-email">邮箱</label>
+          <div class="auth-input-wrap">
+            <input id="auth-email" v-model="email" class="tk-input" placeholder="you@example.com" autocomplete="email" />
           </div>
-          <div class="auth-row-field">
-            <label>验证码</label>
-            <div class="auth-input-wrap">
-              <div class="auth-code-row">
-                <input v-model="code" class="tk-input" placeholder="6 位验证码" autocomplete="one-time-code" />
-                <button type="button" class="auth-send" :disabled="countdown > 0 || sendingCode" @click="sendCode">
-                  {{ countdown > 0 ? `${countdown}s` : sendingCode ? '发送中…' : '发送验证码' }}
-                </button>
-              </div>
-            </div>
+        </div>
+        <div v-if="needsCode" class="auth-row-field">
+          <label for="auth-code">验证码</label>
+          <div class="auth-input-wrap auth-code-row">
+            <input id="auth-code" v-model="code" class="tk-input" inputmode="numeric" maxlength="6"
+              placeholder="6 位验证码" autocomplete="one-time-code" />
+            <button type="button" class="auth-send" :disabled="countdown > 0 || sendingCode" @click="sendCode">
+              <img v-if="!countdown" src="/town-letter.png" alt=""/>
+              {{ countdown > 0 ? (mode === 'register' && success ? `已寄出 ${countdown}s` : `${countdown}s 后重发`) : sendingCode ? '寄送中…' : '发送验证码' }}
+            </button>
           </div>
-          <div class="auth-row-field">
-            <label>密码</label>
-            <div class="auth-input-wrap">
-              <PasswordField
-                v-model="password"
-                placeholder="至少 4 位"
-                autocomplete="new-password"
-              />
-            </div>
+        </div>
+        <div v-if="mode !== 'login' || loginMethod === 'password'" class="auth-row-field">
+          <label>{{ mode === 'reset' ? '新密码' : '密码' }}</label>
+          <div class="auth-input-wrap">
+            <PasswordField v-model="password"
+              :placeholder="mode === 'login' ? '请输入密码' : '至少 4 位'"
+              :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" />
           </div>
-          <div v-if="inviteRequired !== '0'" class="auth-row-field">
-            <label>邀请码</label>
-            <div class="auth-input-wrap">
-              <input
-                v-model="inviteCode"
-                class="tk-input"
-                :placeholder="inviteRequired === '1' ? '请输入邀请码' : '选填，如已开启邀请注册'"
-                autocomplete="off"
-              />
-            </div>
+        </div>
+        <div v-if="mode === 'register' && inviteRequired !== '0'" class="auth-row-field">
+          <label>邀请码</label>
+          <div class="auth-input-wrap">
+            <input
+              v-model="inviteCode"
+              class="tk-input"
+              :placeholder="inviteRequired === '1' ? '请输入邀请码' : '选填，如已开启邀请注册'"
+              autocomplete="off"
+            />
           </div>
-        </template>
-
-        <!-- 找回密码 -->
-        <template v-else>
-          <p class="auth-register-hint">通过注册邮箱验证后设置新密码。</p>
-          <div class="auth-row-field">
-            <label>邮箱</label>
-            <div class="auth-input-wrap">
-              <input v-model="email" class="tk-input" placeholder="you@example.com" autocomplete="email" />
-            </div>
-          </div>
-          <div class="auth-row-field">
-            <label>验证码</label>
-            <div class="auth-input-wrap">
-              <div class="auth-code-row">
-                <input v-model="code" class="tk-input" placeholder="6 位验证码" autocomplete="one-time-code" />
-                <button type="button" class="auth-send" :disabled="countdown > 0 || sendingCode" @click="sendCode">
-                  {{ countdown > 0 ? `${countdown}s` : sendingCode ? '发送中…' : '发送验证码' }}
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="auth-row-field">
-            <label>新密码</label>
-            <div class="auth-input-wrap">
-              <PasswordField
-                v-model="password"
-                placeholder="至少 4 位"
-                autocomplete="new-password"
-              />
-            </div>
-          </div>
-        </template>
+        </div>
 
         <Transition name="auth-fade">
-          <p v-if="success" class="auth-success">{{ success }}</p>
-        </Transition>
-        <Transition name="auth-fade">
-          <p v-if="error" class="auth-error">{{ error }}</p>
+          <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
         </Transition>
         <button type="submit" class="tk-btn tk-btn-primary auth-submit" :disabled="loading">
           {{ loading ? '请稍候…' : submitLabel }}
@@ -182,7 +106,7 @@
 import { randomNickname } from './nickname'
 import ResidentPicker from './ResidentPicker.vue'
 import { townName } from '../tools'
-import { ref, computed, onMounted, onUnmounted, watchEffect } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, setToken, setStoredUser, getGuestToken } from '../api'
 import PasswordField from '../ui/PasswordField.vue'
@@ -195,6 +119,7 @@ watchEffect(() => {
   document.title = title + ' · ' + townName
 })
 const loginMethod = ref('password')
+const needsCode = computed(() => mode.value !== 'login' || loginMethod.value === 'code')
 const email = ref('')
 const code = ref('')
 const password = ref('')
@@ -203,10 +128,13 @@ const error = ref('')
 const success = ref('')
 const loading = ref(false)
 const sendingCode = ref(false)
+const deadlines = new Map()
+const codeKey = computed(() => mode.value + ':' + email.value.trim().toLowerCase())
 const countdown = ref(0)
 const inviteRequired = ref(null)
 let countdownTimer = null
 let messageTimer = null
+let disposed = false
 
 onMounted(async () => {
   try {
@@ -249,30 +177,52 @@ const submitLabel = computed(() => {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function startCountdown() {
-  countdown.value = 60
+function updateCountdown() {
   clearInterval(countdownTimer)
-  countdownTimer = setInterval(() => {
-    countdown.value -= 1
-    if (countdown.value <= 0) clearInterval(countdownTimer)
-  }, 1000)
+  const until = deadlines.get(codeKey.value) || 0
+  function tick() {
+    countdown.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (!countdown.value) clearInterval(countdownTimer)
+  }
+  tick()
+  if (countdown.value) countdownTimer = setInterval(tick, 1000)
 }
+watch(codeKey, () => {
+  code.value = ''
+  updateCountdown()
+})
+onUnmounted(() => {
+  disposed = true
+  clearInterval(countdownTimer)
+  clearTimeout(messageTimer)
+})
 
 async function sendCode() {
+  if (sendingCode.value || countdown.value) return
   const mail = email.value.trim()
   if (!EMAIL_RE.test(mail)) {
     flash('error', '请先填写正确的邮箱地址')
     return
   }
-  const purpose = mode.value === 'register' ? 'register' : mode.value === 'reset' ? 'reset' : 'login'
+  const purpose = mode.value
+  const key = codeKey.value
+  const sentAt = Date.now()
   sendingCode.value = true
   clearMessages()
   try {
     const r = await api('/api/auth/send-code', { method: 'POST', body: { email: mail, purpose } })
-    flash('success', r.message || '验证码已发送')
-    startCountdown()
+    deadlines.set(key, sentAt + (r.retryAfter || 30) * 1000)
+    if (!disposed && key === codeKey.value) {
+      code.value = ''
+      flash('success', r.message || '验证码已发送')
+      updateCountdown()
+    }
   } catch (e) {
-    flash('error', e.message)
+    if (e.retryAfter) deadlines.set(key, Date.now() + e.retryAfter * 1000)
+    if (!disposed && key === codeKey.value) {
+      flash('error', e.message)
+      updateCountdown()
+    }
   } finally {
     sendingCode.value = false
   }
@@ -410,6 +360,7 @@ function goHome() {
 }
 .auth-subtabs button.active { background: #fff; color: var(--tk-blue); box-shadow: var(--tk-shadow-sm); }
 .auth-register-hint {
+  margin:0;
   font-size: 12px;
   color: var(--tk-muted);
   background: #f0f6ff;
@@ -448,23 +399,25 @@ function goHome() {
 }
 .auth-input-wrap .tk-input::placeholder { color: #aab3c0; }
 .auth-code-row { display: flex; gap: 8px; }
-.auth-code-row .tk-input { flex: 1; min-width: 0; }
+.auth-code-row .tk-input { flex:1; min-width:0; text-align:center; font:700 19px/1.2 Consolas,monospace; letter-spacing:.16em; padding:0 4px }
+.auth-code-row .tk-input::placeholder { font:400 13px "Microsoft YaHei",sans-serif; letter-spacing:0; color:#94755c }
 .auth-send {
-  flex: none;
-  height: 46px;
-  padding: 0 16px;
-  border: 1px solid var(--tk-blue);
-  background: var(--tk-blue-soft);
-  color: var(--tk-blue);
-  border-radius: 12px;
+  flex:none; display:flex; align-items:center; justify-content:center; gap:5px;
+  width:116px; height:43px; padding:0 4px;
+  border:2px solid #492b39;
+  background:#a6e1ce;
+  color:#2b3938;
+  box-shadow:inset 0 -4px #70bfab,0 3px #492b39;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.18s ease;
 }
-.auth-send:hover:not(:disabled) { background: #dfe9fb; }
-.auth-send:disabled { opacity: 0.6; cursor: not-allowed; }
+.auth-send img { width:26px; image-rendering:pixelated }
+.auth-send:hover:not(:disabled) { background:#bdf1dd; transform:translateY(-1px) }
+.auth-send:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px #492b39 }
+.auth-send:disabled { background:#f6e6c6; color:#77573d; border-color:#a57350; box-shadow:0 3px #a57350; cursor:wait; font-variant-numeric:tabular-nums }
 .auth-link {
   border: none;
   background: transparent;
@@ -475,6 +428,7 @@ function goHome() {
 }
 .auth-link:hover { text-decoration: underline; }
 .auth-error {
+  margin:0;
   background: #fef2f2;
   color: #dc2626;
   border: 1px solid #fecaca;
@@ -490,14 +444,6 @@ function goHome() {
 .auth-fade-leave-to {
   opacity: 0;
   transform: translateY(-3px);
-}
-.auth-success {
-  background: #e8f5ee;
-  color: #0e9f6e;
-  border: 1px solid #bfe6d2;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
 }
 .auth-submit {
   width: 100%;
@@ -544,8 +490,8 @@ function goHome() {
 .dark .auth-wrap { background-image:linear-gradient(#13133b40,#10173288),var(--town-art) }
 .auth-card { --tk-text:#422e38; --tk-blue:#94442b; --tk-muted:#735747; --tk-faint:#746054; background:#fff9e8; border:3px solid #382639; box-shadow:0 6px #382639, inset 0 0 0 5px #f6ddaa,0 18px 50px #20213955; border-radius:24px; padding:26px clamp(16px,5vw,34px) }
 .auth-brand h1 { font-size:24px; margin:0 }
-.auth-logo { width:64px; height:64px }
-.auth-subtabs,.auth-register-hint,.auth-send,.auth-send:hover:not(:disabled) { background:#f7e6c5; border-color:#ddbe94; color:#65412c }
+.auth-logo { width:84px; height:64px; object-fit:contain }
+.auth-subtabs,.auth-register-hint { background:#f7e6c5; border-color:#ddbe94; color:#65412c }
 .auth-subtabs button.active { background:#fffdf5; box-shadow:0 2px #c99965 }
 .auth-card :deep(input.tk-input) { border:1px solid #d1b28d; background:#fffef9; color:#392834 }
 .auth-card :deep(input.tk-input:focus) { border-color:#af6721; box-shadow:0 0 0 3px #ffd57588 }
@@ -558,12 +504,16 @@ function goHome() {
 .auth-form { gap:14px }
 .auth-submit { margin-top:3px }
 .register .auth-brand { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:16px }
-.register .auth-logo { width:36px; height:36px; margin:0 }
+.register .auth-logo { width:54px; height:36px; margin:0 }
 .register .auth-form { gap:12px }
 .register .auth-subtabs,.register .auth-switch,.register .auth-submit { margin:0 }
 .register .auth-submit { height:42px }
-.register .auth-row-field :deep(.tk-input),.register .auth-send { height:40px; font-size:14px }
-.register .auth-row-field :deep(input.tk-input) { padding-left:12px }
-.register .auth-send { padding:0 10px }
+.register .auth-row-field :deep(.tk-input) { height:40px }
+.register .auth-send { height:37px }
+@media(max-width:390px){
+  .auth-send { width:96px; font-size:12px; gap:2px }
+  .auth-send img { width:22px }
+  .auth-code-row .tk-input { font-size:16px; letter-spacing:.08em }
+}
 @media(max-height:780px){ .auth-wrap { padding:76px 12px 16px } }
 </style>

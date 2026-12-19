@@ -23,6 +23,20 @@ let schedulerTimer = null;
 let authRetryAt = 0;
 const AUTH_BACKOFF_MS = 30 * 60 * 1000;
 const authPaused = () => Date.now() < authRetryAt;
+const reminderRetryAt = new Map();
+
+function reminderFailed(userId, kind, err) {
+  console.error('[mailer]', kind, err.code, err.responseCode || '');
+  if (err.code === 'EMESSAGE' || err.code === 'EENVELOPE') {
+    // 单个收件人的提醒被拒，不影响验证码和其他收件人。
+    reminderRetryAt.set(userId, Date.now() + 30 * 60 * 1000);
+  }
+}
+function remindersPaused(userId) {
+  if (authPaused() || reminderRetryAt.get(userId) > Date.now()) return true;
+  reminderRetryAt.delete(userId);
+  return false;
+}
 
 // 可选加载 .env（避免额外依赖）：环境变量优先，网页不再暴露 SMTP 配置
 try {
@@ -89,7 +103,7 @@ async function createTransport() {
   return nodemailer.createTransport(opts);
 }
 
-async function sendMail(to, subject, html) {
+async function sendMail(to, subject, html, { sender = 'GOLD Workspace', text, attachments } = {}) {
   if (authPaused()) throw Object.assign(new Error('邮件服务暂时不可用'), { code: 'EAUTHPAUSED' });
   const s = getSettings();
   const transport = await createTransport();
@@ -98,10 +112,12 @@ async function sendMail(to, subject, html) {
   }
   try {
     await transport.sendMail({
-      from: `"GOLD Workspace" <${s.smtp_user}>`,
+      from: { name: sender, address: s.smtp_user },
       to,
       subject,
       html,
+      text,
+      attachments,
     });
   } catch (error) {
     // 所有提醒和验证码共用同一个发件账号，认证失败时一起退避。
@@ -114,9 +130,37 @@ async function sendMail(to, subject, html) {
   return { ok: true };
 }
 
+const letterFile = path.join(__dirname, '..', 'client', 'public', 'town-letter.png');
+const letter = fs.existsSync(letterFile) ? fs.readFileSync(letterFile) : null;
+function sendCodeMail(to, title, code, minutes, sample = false) {
+  const note = sample ? '这是样式预览，示例数字无法登录。' : `验证码在 ${minutes} 分钟内有效，请勿转发。`;
+  const subject = `【楠栖镇】${title}${sample ? '（测试）' : ''}`;
+  const html = `
+    <div lang="zh-CN" style="padding:28px 12px 34px;background:#e6f4ef;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#452b39">
+      <div style="max-width:440px;margin:auto;text-align:center;background:#fff8e5;border:3px solid #492b39;border-radius:6px;box-shadow:0 5px #492b39">
+        <div style="border:4px solid #edb570;padding:0 16px 22px">
+          <div style="height:7px;background:repeating-linear-gradient(115deg,#c55b48 0 12px,#fff8e5 12px 21px,#43968c 21px 33px,#fff8e5 33px 42px);margin:9px 0 22px"></div>
+          ${letter ? '<img src="cid:letter@nanqi" alt="" width="84" height="56" style="display:block;margin:0 auto;border:0">' : ''}
+          <div style="color:#9a492c;font-size:14px;letter-spacing:3px;font-weight:bold;margin:10px 0 4px">✦ 楠栖镇 ✦</div>
+          <h1 style="font-size:23px;line-height:1.5;margin:0 0 16px;letter-spacing:2px">${title}</h1>
+          <div style="max-width:310px;margin:0 auto 18px;border:2px solid #562f34;border-radius:5px;background:#ffda75;box-shadow:0 3px #734131;padding:5px">
+            <div dir="ltr" style="padding:12px 0 12px 6px;border:1px dashed #b57132;color:#452b39;letter-spacing:6px;font:bold 34px/1.2 Consolas,monospace;white-space:nowrap">${code}</div>
+          </div>
+          <p style="font-size:14px;line-height:1.7;margin:0 0 18px">${note}</p>
+          <p style="padding-top:15px;border-top:1px dashed #d5ad7c;color:#806051;font-size:12px;line-height:1.7;margin:0">如果你没有申请验证码，可以忽略这封信。</p>
+        </div>
+      </div>
+    </div>`;
+  return sendMail(to, subject, html, {
+    sender: '楠栖镇',
+    text: `${subject} ${code}\n${note}\n如果你没有申请验证码，可以忽略这封信。`,
+    attachments: letter ? [{ filename: 'letter.png', content: letter, cid: 'letter@nanqi' }] : undefined,
+  });
+}
+
 // 邮件外壳：统一的页头与内边距，所有模板复用
 // logo 直接内嵌为 base64，避免 QQ 邮箱默认拦截外链图片导致不显示
-let LOGO_URL = 'http://47.98.114.221/logo-preview.png';
+let LOGO_URL = 'http://goldsm.site/logo-preview.png';
 try {
   const logoPath = path.join(__dirname, '..', 'client', 'public', 'logo-preview.png');
   if (fs.existsSync(logoPath)) {
@@ -155,7 +199,7 @@ function mailTemplate(title, lines) {
   );
 }
 
-const SITE_URL = 'http://47.98.114.221/tools/recruitment';
+const SITE_URL = 'http://goldsm.site/tools/recruitment';
 
 function fmtDateTime(iso) {
   if (!iso) return '';
@@ -377,7 +421,7 @@ async function checkRoomieForUser(u) {
     db.prepare('UPDATE roomie_roommates SET email_last_sent = ? WHERE id = ?').run(today, member.id);
     return { sent: 1 };
   } catch (error) {
-    console.error('[mailer] 合租提醒发送失败:', error.code);
+    reminderFailed(u.id, '合租提醒发送失败', error);
     return { sent: 0 };
   }
 }
@@ -450,12 +494,12 @@ async function checkForUser(u) {
       db.prepare("UPDATE reminders SET sent = 1, last_error = '' WHERE id = ?").run(r.id);
       sent++;
     } catch (err) {
-      console.error('[mailer] 阶段提醒发送失败:', err.code);
+      reminderFailed(u.id, '阶段提醒发送失败', err);
       db.prepare('UPDATE reminders SET last_error = ? WHERE id = ?').run(
         '邮件发送失败，将稍后重试',
         r.id
       );
-      if (authPaused()) return { sent };
+      if (remindersPaused(u.id)) return { sent };
     }
   }
 
@@ -522,7 +566,7 @@ async function checkForUser(u) {
         ).run(c.id, u.id, to, now, now);
         sent++;
       } catch (err) {
-        console.error('[mailer] 沉默提醒发送失败:', err.code);
+        reminderFailed(u.id, '沉默提醒发送失败', err);
       }
       // 积压时每位用户每轮最多处理一条沉默提醒，避免恢复后集中发信。
       break;
@@ -535,10 +579,11 @@ async function checkForUser(u) {
 async function checkReminders(userId) {
   if (authPaused()) return { sent: 0, skipped: true, reason: '邮件服务暂时不可用' };
   if (userId) {
+    if (remindersPaused(userId)) return { sent: 0, skipped: true, reason: '提醒邮件稍后重试' };
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     if (!u) return { sent: 0 };
     const job = await checkForUser(u);
-    if (authPaused()) return job;
+    if (remindersPaused(u.id)) return job;
     const roomie = await checkRoomieForUser(u);
     return { sent: job.sent + roomie.sent };
   }
@@ -546,8 +591,9 @@ async function checkReminders(userId) {
   let sent = 0;
   for (const u of users) {
     if (authPaused()) break;
+    if (remindersPaused(u.id)) continue;
     sent += (await checkForUser(u)).sent;
-    if (authPaused()) break;
+    if (remindersPaused(u.id)) continue;
     sent += (await checkRoomieForUser(u)).sent;
   }
   return { sent };
@@ -570,6 +616,7 @@ function startMailScheduler() {
 module.exports = {
   getSettings,
   sendMail,
+  sendCodeMail,
   checkReminders,
   startMailScheduler,
   mailTemplate,

@@ -64,7 +64,9 @@ export async function api(path, options = {}) {
   const data = ct.includes('application/json') ? await res.json() : await res.text();
   if (!res.ok) {
     const msg = data && data.error ? data.error : `请求失败（${res.status}）`;
-    throw new Error(msg);
+    const error = new Error(msg);
+    if (res.status === 429) error.retryAfter = Number(res.headers.get('Retry-After'));
+    throw error;
   }
   return data;
 }
