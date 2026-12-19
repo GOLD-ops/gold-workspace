@@ -1,5 +1,5 @@
 <template>
-  <div class="app" :class="{ workshop: !isTool, dark: !isTool && night }">
+  <div class="app" :class="{ workshop: !isTool, dark: !isTool && night }" :style="townStyle">
     <!-- 导航栏 -->
     <nav v-if="route.path.replace(/\/$/, '') !== '/tools/poem'" class="navbar">
       <div class="nav-content">
@@ -60,6 +60,7 @@
 import ResidentMenu from './views/ResidentMenu.vue'
 import TownMusic from './views/TownMusic.vue'
 import './styles/town.css'
+import { landscape } from './views/landscape'
 import { townName } from './tools'
 import { ref, computed, onMounted, watch, provide, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -92,6 +93,16 @@ const toolMeta = computed(
     }
 )
 const isTool = computed(() => !!toolMeta.value.name)
+watch(() => route.path, () => {
+  // 登录页的注册、找回密码共用一个路由，由页面按当前表单更新标题。
+  if (route.name === 'login') return
+  document.title = isTool.value ? toolMeta.value.name + ' · ' + townName : townName
+}, { immediate: true })
+const townStyle = computed(() => {
+  if (isTool.value) return
+  const { preview, path } = landscape(night.value)
+  return { '--town-art': `url("${path}.webp"), url("${preview}")` }
+})
 
 function refreshUser() {
   user.value = getStoredUser()

@@ -20,6 +20,9 @@ const db = require('./db');
 
 const DEFAULT_SILENCE_DAYS = 14;
 let schedulerTimer = null;
+let authRetryAt = 0;
+const AUTH_BACKOFF_MS = 30 * 60 * 1000;
+const authPaused = () => Date.now() < authRetryAt;
 
 // 可选加载 .env（避免额外依赖）：环境变量优先，网页不再暴露 SMTP 配置
 try {
@@ -87,17 +90,27 @@ async function createTransport() {
 }
 
 async function sendMail(to, subject, html) {
+  if (authPaused()) throw Object.assign(new Error('邮件服务暂时不可用'), { code: 'EAUTHPAUSED' });
   const s = getSettings();
   const transport = await createTransport();
   if (!to || !transport) {
     return { ok: false, skipped: true, reason: '未配置邮箱或 SMTP' };
   }
-  await transport.sendMail({
-    from: `"GOLD Workspace" <${s.smtp_user}>`,
-    to,
-    subject,
-    html,
-  });
+  try {
+    await transport.sendMail({
+      from: `"GOLD Workspace" <${s.smtp_user}>`,
+      to,
+      subject,
+      html,
+    });
+  } catch (error) {
+    // 所有提醒和验证码共用同一个发件账号，认证失败时一起退避。
+    if (error.code === 'EAUTH' || error.responseCode === 535) {
+      authRetryAt = Date.now() + AUTH_BACKOFF_MS;
+      console.error('[mailer] SMTP 认证失败，暂停发件 30 分钟', error.responseCode);
+    }
+    throw error;
+  }
   return { ok: true };
 }
 
@@ -364,7 +377,7 @@ async function checkRoomieForUser(u) {
     db.prepare('UPDATE roomie_roommates SET email_last_sent = ? WHERE id = ?').run(today, member.id);
     return { sent: 1 };
   } catch (error) {
-    console.error('[mailer] 合租提醒发送失败:', error.message);
+    console.error('[mailer] 合租提醒发送失败:', error.code);
     return { sent: 0 };
   }
 }
@@ -437,11 +450,12 @@ async function checkForUser(u) {
       db.prepare("UPDATE reminders SET sent = 1, last_error = '' WHERE id = ?").run(r.id);
       sent++;
     } catch (err) {
-      console.error('[mailer] 阶段提醒发送失败:', err.message);
+      console.error('[mailer] 阶段提醒发送失败:', err.code);
       db.prepare('UPDATE reminders SET last_error = ? WHERE id = ?').run(
-        String(err.message || '发送失败').slice(0, 300),
+        '邮件发送失败，将稍后重试',
         r.id
       );
+      if (authPaused()) return { sent };
     }
   }
 
@@ -508,8 +522,10 @@ async function checkForUser(u) {
         ).run(c.id, u.id, to, now, now);
         sent++;
       } catch (err) {
-        console.error('[mailer] 沉默提醒发送失败:', err.message);
+        console.error('[mailer] 沉默提醒发送失败:', err.code);
       }
+      // 积压时每位用户每轮最多处理一条沉默提醒，避免恢复后集中发信。
+      break;
     }
   }
 
@@ -517,17 +533,21 @@ async function checkForUser(u) {
 }
 
 async function checkReminders(userId) {
+  if (authPaused()) return { sent: 0, skipped: true, reason: '邮件服务暂时不可用' };
   if (userId) {
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     if (!u) return { sent: 0 };
     const job = await checkForUser(u);
+    if (authPaused()) return job;
     const roomie = await checkRoomieForUser(u);
     return { sent: job.sent + roomie.sent };
   }
   const users = db.prepare('SELECT * FROM users').all();
   let sent = 0;
   for (const u of users) {
+    if (authPaused()) break;
     sent += (await checkForUser(u)).sent;
+    if (authPaused()) break;
     sent += (await checkRoomieForUser(u)).sent;
   }
   return { sent };
@@ -535,10 +555,16 @@ async function checkReminders(userId) {
 
 function startMailScheduler() {
   if (schedulerTimer) return;
-  schedulerTimer = setInterval(() => {
-    checkReminders().catch((err) => console.error('[mailer] 调度失败:', err.message));
-  }, 60000);
-  setTimeout(() => checkReminders().catch(() => {}), 5000);
+  async function run() {
+    try {
+      await checkReminders();
+    } catch (err) {
+      console.error('[mailer] 调度失败:', err.code);
+    } finally {
+      schedulerTimer = setTimeout(run, 60000);
+    }
+  }
+  schedulerTimer = setTimeout(run, 5000);
 }
 
 module.exports = {

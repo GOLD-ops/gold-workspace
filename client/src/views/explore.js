@@ -66,7 +66,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar){
   const art=scenery(scene,()=>dirty=true)
   const {girl,pose,disposeActor}=traveler(scene,()=>dirty=true)
   let avatar=initialAvatar||"girl"
-  const history=[]
+  const motion=new WeakMap()
   let current=key(49,78),target=ground(current)
   girl.position.copy(target)
   const tile=k=>ground(costs.has(k)?k:key(49,78))
@@ -191,7 +191,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar){
       const dest=ground(route[0]),d=dest.distanceTo(pos)
       const angle=Math.atan2(dest.x-pos.x,dest.z-pos.z)
       girl.userData.heading=angle
-      if(d<=steps){pos.copy(dest);current=route.shift();history.push(current);if(history.length>36)history.shift();steps-=d}
+      if(d<=steps){pos.copy(dest);current=route.shift();steps-=d}
       else{pos.lerp(dest,steps/d);steps=0}
     }
     if(!route.length&&ring.visible){
@@ -203,24 +203,39 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar){
     pose(reduced?700:now,route.length>0,avatar)
     const width=canvas.clientWidth,height=canvas.clientHeight
     const occupied=[]
-    for(const {user,el,line} of peers()){
-      if(!el||!line||!user.cells.length)continue
-      const points=user.cells.map(k=>{
-        const v=tile(k).project(cam)
-        return [(v.x+1)*width/2,(1-v.y)*height/2]
-      })
-      const end=points.at(-1)
-      const high=tile(user.cells.at(-1))
+    for(const {user,el} of peers()){
+      if(!el||!user.cells.length)continue
+      // Interpolate in world space so the residents stay anchored when panning.
+      const cell=user.cells.at(-1)
+      let m=motion.get(el)
+      if(!m||m.cell!==cell){
+        const to=tile(cell)
+        const from=m?.position||to
+        m={cell,from,to,position:from.clone(),start:now,duration:reduced?0:Math.min(1100,from.distanceTo(to)*1000/11)}
+        motion.set(el,m)
+      }
+      const t=m.duration?Math.min(1,(now-m.start)/m.duration):1
+      m.position.lerpVectors(m.from,m.to,t)
+      const walking=t<1
+      if(walking)dirty=true
+      const dx=m.to.x-m.from.x, dz=m.to.z-m.from.z
+      const side=Math.abs(dx)>.4*Math.abs(dz)
+      const frameIndex=!walking?0:side?1+Math.floor(now/168)%2:dz<0?3:0
+      const sprite=el.querySelector('i')
+      sprite.style.backgroundPositionX=(frameIndex*100/3)+'%'
+      sprite.style.transform='scaleX('+(walking&&side&&dx<0?-1:1)+') translateY('+(walking?-Math.abs(Math.sin(now*.0187))*4:0)+'%)'
+      const v=m.position.clone().project(cam)
+      const end=[(v.x+1)*width/2,(1-v.y)*height/2]
+      const high=m.position.clone()
       high.y=user.avatar==='host'?3.32:2.1
       const size=Math.max(25,end[1]-(1-high.project(cam).y)*height/2)
-      const same=user.cells.at(-1)===current
+      const same=m.position.distanceTo(pos)<.7
       let shift=same?size*.82:0
       while(occupied.some(([xx,yy])=>Math.abs(xx-end[0]-shift)<54&&Math.abs(yy-end[1])<25))shift+=60
       occupied.push([end[0]+shift,end[1]])
       el.style.left=end[0]+shift+'px'
       el.style.top=end[1]+'px'
       el.style.setProperty('--size',size+'px')
-      line.setAttribute('points',points.map(p=>p.join(',')).join(' '))
     }
     for(const [el,at] of markers()){
       if(!el)continue
@@ -242,7 +257,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar){
   return {walk,home:reset,
     refresh(){dirty=true},
     setAvatar(id){if(avatar!==id){avatar=id;dirty=true}},
-    track(){return history.length?history.splice(0).slice(-36):[current]},
+    track(){return [current]},
     dispose(){
     cancelAnimationFrame(frame)
     observer.disconnect()

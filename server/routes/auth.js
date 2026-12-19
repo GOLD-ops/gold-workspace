@@ -20,7 +20,7 @@ router.get('/invite-config', (req, res) => {
 });
 
 function genCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 // 注册不再要求昵称：由邮箱前缀自动生成唯一用户名（仅作内部标识）
@@ -59,7 +59,7 @@ router.post('/send-code', async (req, res) => {
   const email = String((req.body || {}).email || '').trim().toLowerCase();
   const purpose = String((req.body || {}).purpose || '');
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: '请输入正确的邮箱地址' });
-  if (!PURPOSE_TEXT[purpose]) return res.status(400).json({ error: '验证码用途不正确' });
+  if (!Object.hasOwn(PURPOSE_TEXT, purpose)) return res.status(400).json({ error: '验证码用途不正确' });
 
   if (purpose === 'register') {
     if (auth.userByEmail(email)) {
@@ -79,8 +79,9 @@ router.post('/send-code', async (req, res) => {
   }
 
   const code = genCode();
-  db.prepare(
-    'INSERT INTO email_codes (email, purpose, code, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)'
+  // 先占用重发间隔，邮件服务确认接收后才允许验证。
+  const { lastInsertRowid } = db.prepare(
+    'INSERT INTO email_codes (email, purpose, code, expires_at, used, created_at) VALUES (?, ?, ?, ?, 1, ?)'
   ).run(email, purpose, code, new Date(Date.now() + CODE_TTL_MS).toISOString(), new Date().toISOString());
 
   try {
@@ -93,13 +94,17 @@ router.post('/send-code', async (req, res) => {
         ['有效期', '10 分钟'],
       ])
     );
-    if (!r.ok) {
-      return res.status(400).json({ error: '邮件发送失败：' + (r.reason || '邮箱服务未配置') });
-    }
+    if (!r.ok) throw Object.assign(new Error('Mail unavailable'), { code: 'ENOTCONFIGURED' });
   } catch (e) {
-    return res.status(400).json({ error: '邮件发送失败：' + (e.message || '未知错误') });
+    db.prepare('DELETE FROM email_codes WHERE id = ?').run(lastInsertRowid);
+    console.error('[auth] 验证码发送失败', e.code || 'UNKNOWN', e.responseCode || '');
+    const error = purpose === 'login'
+      ? '验证码暂时发不出去，请改用密码登录或稍后再试。'
+      : '验证码暂时发不出去，请稍后再试。';
+    return res.status(503).json({ error });
   }
 
+  db.prepare('UPDATE email_codes SET used = 0 WHERE id = ?').run(lastInsertRowid);
   res.json({ ok: true, message: `验证码已发送至 ${email}` });
 });
 

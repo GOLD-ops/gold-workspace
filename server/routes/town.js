@@ -3,7 +3,7 @@ const db = require('../db')
 const auth = require('../auth')
 const router = express.Router()
 
-// One active position per account. Trails are transient map cells, never GPS.
+// Keep only the current map cell for each online account.
 const active = new Map()
 const count = db.prepare('SELECT COUNT(*) AS n FROM users')
 function prune(now) {
@@ -43,16 +43,11 @@ router.post('/presence', (req, res) => {
   }
   const now = Date.now()
   prune(now)
-  const last = active.get(req.userId)
-  const trail = last?.tab === tab ? last.trail.filter(p => now - p.at < 10000) : []
-  for (const k of cells) {
-    if (trail.at(-1)?.k !== k) trail.push({ k, at: now })
-  }
-  active.set(req.userId, { ...auth.resident(req.user), trail: trail.slice(-36), tab, at: now })
+  active.set(req.userId, { ...auth.resident(req.user), cell: cells.at(-1), tab, at: now })
   const others = []
   for (const [id, record] of active) {
     if (id === req.userId) continue
-    others.push({ id, name: record.townName, avatar: record.avatar, cells: record.trail.map(p => p.k) })
+    others.push({ id, name: record.townName, avatar: record.avatar, cells: [record.cell] })
   }
   res.json({ total: count.get().n, online: active.size, self: auth.resident(req.user), others })
 })

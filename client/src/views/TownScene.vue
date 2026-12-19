@@ -4,14 +4,10 @@
     <button class="population" @click="open('residents')" aria-label="居民名册">
       <span>居民 {{ total ?? '—' }}</span><small v-if="online!==null">在线 {{ online }}</small>
     </button>
-    <svg class="trails" aria-hidden="true">
-      <polyline v-for="(user,i) in neighbors" :key="user.id" :ref="el=>trails[i]=el"
-        :stroke="user.avatar==='boy'?'#83edff':'#fff5a6'" />
-    </svg>
     <div v-for="(user,i) in neighbors" :key="user.id" :ref="el=>people[i]=el"
       class="neighbor" :class="user.avatar">
       <span>{{ user.name }}</span>
-      <i :style="{backgroundImage:'url('+(user.avatar==='host'?'/nanqi-traveler.png':'/resident-'+user.avatar+'.svg')+')'}"></i>
+      <i :style="{backgroundImage:'url('+(user.avatar==='host'?'/nanqi-traveler.webp':'/resident-'+user.avatar+'.svg')+')'}"></i>
     </div>
     <header class="sky">
       <h1>{{ townName }}</h1>
@@ -52,7 +48,7 @@
         <template v-else-if="page==='residents'">
           <h2 id="cardTitle">居民名册</h2>
           <p class="stats">全镇 {{ total ?? '—' }} 位居民　·　{{ online ?? '…' }} 人在线</p>
-          <p v-if="!me">登录后就能看到其他居民的昵称、位置和最近的足迹。</p>
+          <p v-if="!me">登录后，就能在镇上看到其他在线居民。</p>
           <div v-if="me" class="names">
             <span>{{ me.townName }}（我）</span>
             <span v-for="user in neighbors" :key="user.id">{{ user.name }}</span>
@@ -85,8 +81,8 @@ const activities=[
 const spots=computed(()=>[...props.tools,...activities])
 let world
 const {total,online,neighbors,me,visibility}=useResidents(()=>world)
-const trails=[],people=[]
-const peers=()=>neighbors.value.map((user,i)=>({user,line:trails[i],el:people[i]}))
+const people=[]
+const peers=()=>neighbors.value.map((user,i)=>({user,el:people[i]}))
 function activate(place){
   if(place==='pet')return open('play')
   const arrive=()=>{
@@ -103,9 +99,7 @@ function open(id,place=null,game=''){
   selected.value=place
   if(!card.value.open)card.value.showModal()
 }
-const title=document.title
 onMounted(async()=>{
-  document.title=townName
   try{
     const {start}=await import('./explore')
     if(canvas.value)world=start(canvas.value,props.tools,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,me.value?.is_admin?'host':me.value?.avatar==='boy'?'boy':'girl')
@@ -115,7 +109,7 @@ onMounted(async()=>{
     fallback.value=true
   }
 })
-onUnmounted(()=>{document.title=title;world?.dispose()})
+onUnmounted(()=>world?.dispose())
 </script>
 <style scoped>
 .sky { position:absolute; z-index:1; top:6%; text-align:center; width:100%; pointer-events:none }
@@ -144,8 +138,8 @@ article p { line-height:1.7; color:#655448; font-size:15px }
 .row img { width:38px }
 .row span { flex:1 }
 small { display:block; margin-top:4px; font-weight:400 }
-.town { position:relative; height:100svh; color:#36283d; overflow:hidden; background:url(/goldvale.png) center/cover }
-.dark .town { background-image:url(/moonlight.png) }
+.town { position:relative; height:100svh; color:#36283d; overflow:hidden; background-color:#a0dcf5; background-image:var(--town-art); background-position:center; background-size:cover }
+.dark .town { background-color:#253254 }
 .fallback { background-size:cover }
 .fallback .pin { display:block }
 canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
@@ -161,8 +155,7 @@ h1 { font-size:clamp(42px,min(5vw,8svh),85px) }
 .sign:hover,.control:hover { background:#ffe385; translate:0 -3px }
 .dock .control { font-size:15px; font-weight:bold }
 .dock img { width:23px }
-.view { margin:-26px -20px 0; height:145px; background:url(/goldvale.png) no-repeat; background-size:417% auto; border-bottom:3px solid #764638 }
-.dark .view { background-image:url(/moonlight.png) }
+.view { margin:-26px -20px 0; height:145px; background-image:var(--town-art); background-repeat:no-repeat; background-size:417% auto; border-bottom:3px solid #764638 }
 .badge,.guide-icon { width:58px; display:block; margin:0 auto 12px }
 .badge { position:relative; margin-top:-32px; padding:8px; background:#fff5d5; border:3px solid #512e36; box-shadow:0 4px #af7352 }
 article p { margin:18px 4px 22px; line-height:1.9 }
@@ -192,8 +185,7 @@ article p { margin:18px 4px 22px; line-height:1.9 }
 .population span,.population small { margin:0; display:flex; align-items:center; font:700 14px/1 'Microsoft YaHei','PingFang SC',sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.4px; white-space:pre }
 .population small { color:#216548 }
 .population small::before { content:""; width:7px; height:7px; background:#45b27a; display:inline-block; margin-right:5px; border-radius:50% }
-.trails { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; fill:none; stroke-width:4; stroke-dasharray:1 9; stroke-linecap:round; filter:drop-shadow(0 1px 2px #342943) }
-.neighbor { position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; flex-direction:column; pointer-events:none; transition:left .65s linear,top .65s linear; z-index:1 }
+.neighbor { position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; flex-direction:column; pointer-events:none; z-index:1 }
 .neighbor span,.names span { background:#fff9e6; font-size:13px; padding:3px 7px; border:2px solid #452b38; border-radius:9px; font-weight:bold; white-space:nowrap }
 .neighbor i { height:var(--size); aspect-ratio:2/3; background-size:400% 100%; image-rendering:pixelated; filter:drop-shadow(0 3px 2px #3a253861) }
 .neighbor.host i { aspect-ratio:1/2; image-rendering:auto }
@@ -214,5 +206,4 @@ article p { margin:18px 4px 22px; line-height:1.9 }
 .activity:is(:hover,:focus-visible) .stop span { visibility:visible }
 @media(max-width:650px){.stop { width:33px; height:33px } .stop img { width:20px; height:20px }}
 
-@media(prefers-reduced-motion:reduce){.neighbor {transition:none}}
 </style>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { landscape } from './landscape'
 
 // The two paintings share a camera. Project each landmark onto the same
 // perspective set, with a sloping roof, upright facade and walkable floor.
@@ -25,23 +26,62 @@ export function scenery(scene,refresh){
     const p=landmark(100*uv.getX(i),100*(1-uv.getY(i)))
     position.setXYZ(i,p.x,p.y,p.z)
   }
-  const loader=new T.TextureLoader()
-  const textures=['goldvale','moonlight'].map(name=>{
-    const tex=loader.load('/'+name+'.png',refresh)
-    tex.colorSpace=T.SRGBColorSpace
-    tex.anisotropy=4
-    return tex
-  })
-  const surface=new T.Mesh(geometry,new T.MeshBasicMaterial({map:textures[0],side:T.DoubleSide}))
+  const textures=new Map()
+  const surface=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide}))
+  surface.visible=false
   scene.add(surface)
-  return {surface,light(night){surface.material.map=textures[Number(night)]},dispose(){textures.forEach(t=>t.dispose())}}
+  let active,disposed=false
+  function show(tex){
+    surface.visible=!!tex
+    if(tex){
+      surface.material.map=tex
+      surface.material.needsUpdate=true
+    }
+    refresh()
+  }
+  function light(night){
+    const {preview,path}=landscape(night)
+    active=path
+    show(textures.get(path))
+    if(textures.has(path))return
+    textures.set(path,null)
+    // Keep the canvas transparent until an image can actually be drawn.
+    function load(src,full){
+      const img=new Image()
+      img.onload=()=>{
+        const previous=textures.get(path)
+        if(disposed||(!full&&previous))return
+        const tex=new T.Texture(img)
+        tex.colorSpace=T.SRGBColorSpace
+        tex.anisotropy=4
+        tex.needsUpdate=true
+        textures.set(path,tex)
+        if(active===path)show(tex)
+        previous?.dispose()
+      }
+      if(src===path+'.webp')img.onerror=()=>{if(!disposed)load(path+'.png',true)}
+      img.src=src
+    }
+    load(preview,false)
+    load(path+'.webp',true)
+  }
+  return {surface,light,dispose(){
+    disposed=true
+    textures.forEach(t=>t?.dispose())
+  }}
 }
 
 export function traveler(scene,refresh){
   const girl=new T.Group()
   const loader=new T.TextureLoader()
-  function sprite(url,w,h){
-    const map=loader.load(url,refresh)
+  function sprite(url,w,h,fallback){
+    const map=loader.load(url,refresh,undefined,()=>{
+      if(fallback)loader.load(fallback,texture=>{
+        map.image=texture.image
+        map.needsUpdate=true
+        refresh()
+      })
+    })
     map.colorSpace=T.SRGBColorSpace
     map.minFilter=T.LinearFilter
     const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.05}))
@@ -58,9 +98,6 @@ export function traveler(scene,refresh){
     figure.material.map.minFilter=T.NearestFilter
     avatars[id]=figure
   }
-  const actor=sprite('/nanqi-traveler.png',1.66,3.32)
-  avatars.host=actor
-  actor.center.set(.5,.038)
   const shadow=new T.Mesh(new T.CircleGeometry(.56,32),new T.MeshBasicMaterial({color:0x321434,transparent:true,opacity:.33,depthWrite:false}))
   shadow.rotation.x=-Math.PI/2
   shadow.position.y=.017
@@ -69,8 +106,12 @@ export function traveler(scene,refresh){
   scene.add(girl)
   const frames=[[.006,.232],[.236,.488],[.497,.748],[.758,.993]]
   return {girl,pose(time,walking,avatar){
+    if(avatar==='host'&&!avatars.host){
+      avatars.host=sprite('/nanqi-traveler.webp',1.66,3.32,'/nanqi-traveler.png')
+      avatars.host.center.set(.5,.038)
+    }
     if (!Object.hasOwn(avatars, avatar)) avatar='girl'
-    for(const id in avatars)avatars[id].visible=id===avatar
+    for(const id in avatars)avatars[id].visible=id===avatar&&!!avatars[id].material.map.image
     const figure=avatars[avatar]
     const angle=girl.userData.heading||0
     const side=Math.abs(Math.sin(angle))>.36
@@ -78,7 +119,7 @@ export function traveler(scene,refresh){
     const direction=walking&&side&&angle<0?-1:1
     const [left,right]=avatar==="host"?frames[frame]:[frame/4,(frame+1)/4]
     const tex=figure.material.map
-    actor.scale.x=frame===0?1.52:1.66
+    if(avatar==='host')figure.scale.x=frame===0?1.52:1.66
     tex.offset.x=direction<0?right:left
     tex.repeat.x=(right-left)*direction
     figure.position.y=walking?Math.abs(Math.sin(time*.0187))*.087:0

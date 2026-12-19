@@ -201,7 +201,8 @@ router.post('/test-mail', async (req, res) => {
     if (r.skipped) return res.status(400).json({ error: r.reason || '发信账号未配置' });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: `发送失败：${err.message}` });
+    console.error('[mail] 测试邮件发送失败', err.code, err.responseCode);
+    res.status(503).json({ error: '邮件服务暂时不可用，请稍后再试。' });
   }
 });
 
@@ -211,7 +212,8 @@ router.post('/mail-check', async (req, res) => {
     const r = await mailer.checkReminders(req.user.id);
     res.json(r);
   } catch (err) {
-    res.status(500).json({ error: `检查提醒失败：${err.message}` });
+    console.error('[mail] 检查提醒失败', err.code, err.responseCode);
+    res.status(500).json({ error: '暂时无法检查提醒，请稍后再试。' });
   }
 });
 

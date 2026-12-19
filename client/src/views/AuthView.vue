@@ -190,12 +190,10 @@ import PasswordField from '../ui/PasswordField.vue'
 const router = useRouter()
 const avatar=ref('girl'),nickname=ref(randomNickname())
 const mode = ref('login')
-const previousTitle = document.title
 watchEffect(() => {
   const title = mode.value === 'register' ? '新居民登记' : mode.value === 'reset' ? '找回密码' : '登录'
   document.title = title + ' · ' + townName
 })
-onUnmounted(() => { document.title = previousTitle })
 const loginMethod = ref('password')
 const email = ref('')
 const code = ref('')
@@ -542,8 +540,8 @@ function goHome() {
 }
 .auth-switch button:hover { text-decoration: underline; }
 
-.auth-wrap { min-height:100svh; background:linear-gradient(#19355515,#24224850),url(/goldvale.png) center/cover; padding:95px 14px 38px }
-.dark .auth-wrap { background-image:linear-gradient(#13133b40,#10173288),url(/moonlight.png) }
+.auth-wrap { min-height:100svh; background-image:linear-gradient(#19355515,#24224850),var(--town-art); background-position:center; background-size:cover; padding:95px 14px 38px }
+.dark .auth-wrap { background-image:linear-gradient(#13133b40,#10173288),var(--town-art) }
 .auth-card { --tk-text:#422e38; --tk-blue:#94442b; --tk-muted:#735747; --tk-faint:#746054; background:#fff9e8; border:3px solid #382639; box-shadow:0 6px #382639, inset 0 0 0 5px #f6ddaa,0 18px 50px #20213955; border-radius:24px; padding:26px clamp(16px,5vw,34px) }
 .auth-brand h1 { font-size:24px; margin:0 }
 .auth-logo { width:64px; height:64px }
