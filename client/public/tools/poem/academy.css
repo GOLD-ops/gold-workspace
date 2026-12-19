@@ -1,6 +1,7 @@
 /* 诗文保留楷体，题签和工具栏与小镇共用纸张和墨色。 */
 body.interior {
   --desk-width:1050px;
+  --academy-top:var(--entry-height);
   --paper:var(--parchment); --paper-2:#ffebc0; --card:var(--page);
   --ink:var(--plum); --ink-2:#462e2c; --muted:#76503a; --faint:#896649;
   --line:var(--rule); --line-2:#eedab7; --red:#a33f29; --red-2:#80311f;
@@ -8,13 +9,15 @@ body.interior {
   background:transparent; font-family:var(--sans); padding-bottom:44px;
 }
 .interior.embedded::before,.embedded .town-entry { display:none }
-.interior.embedded { --entry-height:0px }
-.interior .app :is(a,button,input,[id]) { scroll-margin-top:calc(var(--entry-height) + 94px) }
-.interior .hub-side { top:calc(var(--entry-height) + 94px) }
+.interior.embedded { --academy-top:0px }
+.interior.embedded::after { top:calc(-1 * var(--entry-height)); width:100vw }
+.interior .app :is(a,button,input,[id]) { scroll-margin-top:calc(var(--academy-top) + 94px) }
+.interior .hub-side { top:calc(var(--academy-top) + 94px) }
 .interior :is(.site-header,.app,.site-footer) { width:min(94%,var(--desk-width)); max-width:none; margin:0 auto }
 .interior .site-header {
-  position:sticky; top:var(--entry-height); background:#f7d491; border:3px solid var(--plum);
-  border-radius:10px 10px 0 0; border-bottom:2px solid var(--binding);
+  position:sticky; top:var(--academy-top); z-index:40; background:#f7d491; border:3px solid var(--plum);
+  backdrop-filter:none;
+  border-radius:var(--desk-radius) var(--desk-radius) 0 0; border-bottom:2px solid var(--binding);
   box-shadow:inset 0 0 0 3px #ffe9b0;
 }
 .interior .header-inner { max-width:none; padding:15px 26px }

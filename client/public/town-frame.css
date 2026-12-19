@@ -11,6 +11,7 @@
   --leaf:#226859;
   --leaf-wash:#d9efe0;
   --desk-width:1184px;
+  --desk-radius:10px;
   --entry-height:112px;
   --town-art:url(/goldvale.webp);
   --sky:#95dafa;
@@ -30,15 +31,23 @@
   --rule:#dcb989;
   --leaf-wash:#d4e8d8;
 }
-.interior::before, .interior .town-entry::before {
+.interior::before, .interior::after {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background-color:var(--sky);
   background-image:var(--wash),var(--town-art);
   background-size:cover;
   background-position:center;
 }
-/* 保持顶部的背景与整幅窗景对齐，遮住滚到导航下方的内容。 */
-.interior .town-entry::before { clip-path:inset(0 0 calc(100% - var(--entry-height))) }
+/* 窗景叠在滚动正文与固定栏之间，盖住圆角背后的直边。 */
+.interior::after {
+  z-index:35;
+  --cover-end:calc(var(--entry-height) + var(--corner-cover,0px));
+  --fade-end:calc(var(--cover-end) + var(--shadow-fade,0px));
+  clip-path:inset(0 0 calc(100% - var(--fade-end)));
+  mask-image:linear-gradient(#000 var(--cover-end),transparent var(--fade-end));
+}
+.interior:has(.tool-strip,.site-header) { --corner-cover:var(--desk-radius) }
+.interior:has(.tool-strip) { --shadow-fade:26px }
 .interior .town-entry {
   position:sticky; top:0; z-index:60; flex:none; display:grid; align-items:center;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
