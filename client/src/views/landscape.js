@@ -1,5 +1,5 @@
-import day from './goldvale-preview.webp?inline'
-import night from './moonlight-preview.webp?inline'
+import day from './goldvale-preview.webp'
+import night from './moonlight-preview.webp'
 
 export const landscape = dark => dark
   ? { preview: night, path: '/moonlight' }
