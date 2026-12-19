@@ -20,6 +20,9 @@
         class="lt-chip"
         :class="[f.enabled ? 'on' : 'off', { dragging: dragIndex === i }]"
         draggable="true"
+        tabindex="0"
+        @keydown.enter.self.prevent="toggleField(f)"
+        @keydown.space.self.prevent="toggleField(f)"
         @dragstart="onDragStart(i)"
         @dragover.prevent="onDragOver(i)"
         @dragend="onDragEnd"
@@ -40,7 +43,7 @@
         </button>
       </div>
 
-      <button class="lt-add-chip" title="添加字段" @click="showAdd = true">＋</button>
+      <button class="lt-add-chip" :disabled="!loaded" title="添加字段" @click="showAdd = true">＋</button>
     </div>
   </div>
 
@@ -152,8 +155,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
-import { api } from '../../api'
+import { ref, computed, watch, onMounted, nextTick, onBeforeUnmount } from 'vue'
+import { api, getToken, getGuestToken } from '../../api'
 import { confirmDialog } from '../../ui/confirm'
 import SelectPicker from '../recruitment/SelectPicker.vue'
 
@@ -242,30 +245,51 @@ function genKey(label) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
-  if (!/^[a-z]/.test(base)) base = 'field'
+  if (!/^[a-z]/.test(base) || ['notes','tags','year'].includes(base)) base = 'field'
   let key = base
   let i = 1
   while (fields.value.some((f) => f.field_key === key)) key = `${base}_${i++}`
   return key
 }
 
+const currentAccount = () => getToken() || getGuestToken()
+const owner = currentAccount()
+let dirty = false
+let saving = null
+
 onMounted(async () => {
-  fields.value = await api('/api/literature/fields')
-  loaded.value = true
+  try {
+    fields.value = await api('/api/literature/fields')
+    await nextTick()
+    loaded.value = true
+  } catch (e) {
+    emit('notify', e.message, 'error')
+  }
 })
 
-// 字段任何修改自动保存（防抖）
-watch(
-  fields,
-  () => {
-    if (loaded.value) scheduleSave()
-  },
-  { deep: true }
-)
-function scheduleSave() {
+// 读取配置不会触发写入。连续编辑按顺序保存，在分析或导出之前等到最新版本写完。
+watch(fields, () => {
+  if (!loaded.value) return
+  dirty = true
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(save, 600)
+  saveTimer = setTimeout(flush, 600)
+}, { deep: true })
+
+async function flush() {
+  clearTimeout(saveTimer)
+  while (dirty || saving) {
+    if (owner !== currentAccount()) return false
+    if (!saving) {
+      dirty = false
+      saving = save().finally(() => { saving = null })
+    }
+    if (!await saving) return false
+  }
+  return loaded.value
 }
+
+onBeforeUnmount(flush)
+defineExpose({ flush })
 
 function toggleAllEnabled(e) {
   fields.value.forEach((f) => (f.enabled = e.target.checked))
@@ -359,8 +383,11 @@ async function save() {
       enabled: !!f.enabled,
     }))
     await api('/api/literature/fields', { method: 'PUT', body: { fields: payload } })
+    return true
   } catch (e) {
+    dirty = true
     emit('notify', e.message, 'error')
+    return false
   }
 }
 </script>

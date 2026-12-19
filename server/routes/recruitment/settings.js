@@ -22,8 +22,6 @@ function readGlobalSettings(masked = true) {
     ai_base_url: s.ai_base_url || '',
     ai_model: s.ai_model || '',
     ai_api_key: s.ai_api_key || '',
-    invite_required: s.invite_required || '0',
-    invite_code: s.invite_code || '',
   };
   if (masked && out.ai_api_key) out.ai_api_key = mask(out.ai_api_key);
   return out;
@@ -33,7 +31,7 @@ function readGlobalSettings(masked = true) {
 function readUserSettings(userId) {
   const u = auth.userById(userId);
   return {
-    email: (u && u.email) || '',
+    email: u?.reminder_email ?? u?.email ?? '',
     silence_days: (u && u.silence_days) || '14',
     silence_enabled: String(
       u && u.silence_enabled !== undefined && u.silence_enabled !== null ? u.silence_enabled : 1
@@ -65,9 +63,7 @@ function upsertSpaceAiConfig(spaceId, patch) {
   for (const key of ['ai_provider', 'ai_base_url', 'ai_model', 'ai_api_key']) {
     if (patch[key] === undefined) continue;
     let v = String(patch[key]);
-    if (key === 'ai_api_key') {
-    if (v === '' || String(v).includes('****')) v = current.ai_api_key || '';
-    }
+    if (key === 'ai_api_key' && (!v || v.includes('****'))) v = current.ai_api_key || '';
     next[key] = v;
   }
   db.prepare(
@@ -97,8 +93,7 @@ router.get('/', (req, res) => {
   };
   const g = readGlobalSettings(true);
   if (req.user && req.user.is_admin) {
-    out.invite_required = g.invite_required;
-    out.invite_code = g.invite_code;
+    Object.assign(out, g);
   }
   res.json(out);
 });
@@ -112,6 +107,14 @@ router.put('/', (req, res) => {
     if (body[key] !== undefined) userPatch[key] = String(body[key]);
   }
   if (Object.keys(userPatch).length && req.user) {
+    if ('email' in userPatch) {
+      const address = userPatch.email.trim();
+      if (address && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) {
+        return res.status(400).json({ error: '请填写有效的接收邮箱' });
+      }
+      userPatch.reminder_email = address;
+      delete userPatch.email;
+    }
     const sets = Object.keys(userPatch)
       .map((k) => `${k} = ?`)
       .join(', ');
@@ -160,20 +163,6 @@ router.put('/', (req, res) => {
     upsertSpaceAiConfig(req.spaceId, adminPatch);
   }
 
-  // 邀请码等全局配置：仅管理员（非管理员提交时静默忽略，避免前端默认值触发权限错误）
-  const invitePatch = {};
-  for (const key of ['invite_required', 'invite_code']) {
-    if (body[key] !== undefined) invitePatch[key] = String(body[key]);
-  }
-  if (Object.keys(invitePatch).length && req.user && req.user.is_admin) {
-    for (const [key, value] of Object.entries(invitePatch)) {
-      db.prepare(
-        `INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      ).run(key, value);
-    }
-  }
-
   const uid = req.user ? req.user.id : null;
   const out = {
     ...readUserSettings(uid),
@@ -187,7 +176,7 @@ router.put('/', (req, res) => {
 
 router.post('/test-mail', async (req, res) => {
   if (!req.user) return res.status(400).json({ error: '游客请先登录后使用邮件提醒' });
-  const to = auth.userById(req.user.id).email;
+  const to = readUserSettings(req.user.id).email;
   if (!to) return res.status(400).json({ error: '请先填写接收提醒的邮箱' });
   try {
     const r = await mailer.sendMail(

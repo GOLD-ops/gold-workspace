@@ -8,15 +8,9 @@
       @dragleave="dragging = false"
       @drop.prevent="onDrop"
     >
-      <div class="lt-upload-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
-      </div>
-      <p class="lt-upload-title">拖拽文献到这里，或点击选择文件</p>
-      <p class="lt-upload-hint">支持 PDF / txt / md，单篇不超过 20MB，可批量上传；扫描版 PDF 会自动 OCR 识别</p>
+      <img class="star-desk" src="/star-desk.svg" alt="">
+      <p class="lt-upload-title">把文献放到书桌上</p>
+      <p class="lt-upload-hint">拖入 PDF、TXT 或 Markdown，可批量上传。每篇最多 20 MB，扫描件自动识别文字。</p>
       <input
         ref="fileInput"
         type="file"
@@ -31,7 +25,7 @@
     </div>
 
     <!-- 分析字段配置（与列表同页） -->
-    <LiteratureFields @notify="notify" />
+    <LiteratureFields ref="fieldsPanel" @notify="notify" />
 
     <!-- 工具栏 -->
     <div class="lt-card lt-list-card">
@@ -218,6 +212,7 @@ const emit = defineEmits(['notify'])
 function notify(message, type = '') {
   emit('notify', message, type)
 }
+const fieldsPanel = ref(null)
 const papers = ref([])
 const q = ref('')
 const selectedIds = ref([])
@@ -233,6 +228,8 @@ const progress = ref({ total: 0, done: 0, failed: 0, queued: 0, running: false }
 const uploadQueue = ref([])
 const UPLOAD_CONCURRENCY = 5
 let pollTimer = null
+let clearQueueTimer = null
+let polling = false
 let lastProgressKey = ''
 
 const TEXT_STATUS_OPTIONS = [
@@ -276,6 +273,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearInterval(pollTimer)
+  clearTimeout(clearQueueTimer)
   document.removeEventListener('click', onClickOutside)
 })
 
@@ -306,22 +304,31 @@ function onClickOutside(e) {
 }
 
 async function reload() {
-  papers.value = await api('/api/literature/papers')
-  pollStatus()
+  try {
+    papers.value = await api('/api/literature/papers')
+    selectedIds.value = selectedIds.value.filter(id => papers.value.some(p => p.id === id))
+    pollStatus()
+  } catch (error) {
+    emit('notify', error.message || '文献列表加载失败', 'error')
+  }
 }
 
 async function pollStatus() {
+  if (polling || document.hidden) return
+  polling = true
   try {
     const p = await api('/api/literature/analysis/status')
     progress.value = p
     // 分析进度有变化时，同步刷新列表，保证「分析状态」列实时更新
     const key = `${p.total}|${p.done}|${p.failed}|${p.queued}|${p.running}`
-    if (key !== lastProgressKey) {
-      lastProgressKey = key
+    if (key !== lastProgressKey || papers.value.some(item => item.text_status === 'pending')) {
       papers.value = await api('/api/literature/papers')
+      lastProgressKey = key
     }
   } catch {
-    // 忽略
+    // 下一轮轮询会重试。
+  } finally {
+    polling = false
   }
 }
 
@@ -354,7 +361,7 @@ function uploadOne(item) {
     xhr.onload = () => {
       try {
         const data = JSON.parse(xhr.responseText)
-        if (xhr.status >= 200 && xhr.status < 300) resolve(data)
+        if (xhr.status >= 200 && xhr.status < 300 && data.uploaded) resolve(data)
         else reject(new Error(data.error || '上传失败'))
       } catch {
         reject(new Error('上传失败'))
@@ -368,8 +375,10 @@ function uploadOne(item) {
 }
 
 async function uploadFiles(fileList) {
+  if (uploading.value) return emit('notify', '上一批文献还在上传，请稍候', 'error')
   const files = Array.from(fileList || [])
   if (!files.length) return
+  clearTimeout(clearQueueTimer)
   uploading.value = true
   uploadQueue.value = files.map((f, i) => ({
     key: i,
@@ -408,13 +417,13 @@ async function uploadFiles(fileList) {
   )
   await Promise.all(workers)
 
-  uploading.value = false
   emit('notify', `上传完成：成功 ${ok} 篇${fail ? `，失败 ${fail} 篇` : ''}`)
   await reload()
 
+  uploading.value = false
   // 全部成功时短暂展示后收起进度面板
   if (!fail) {
-    setTimeout(() => (uploadQueue.value = []), 2500)
+    clearQueueTimer = setTimeout(() => (uploadQueue.value = []), 2500)
   }
 }
 
@@ -440,7 +449,7 @@ function toggleAll(e) {
 }
 
 async function startAnalysis() {
-  if (!selectedIds.value.length) return
+  if (!selectedIds.value.length || !await fieldsPanel.value?.flush()) return
   try {
     const r = await api('/api/literature/analysis/start', {
       method: 'POST',
@@ -483,8 +492,8 @@ async function removeSelected() {
   }
 }
 
-function openPaper(p) {
-  editing.value = p
+async function openPaper(p) {
+  if (await fieldsPanel.value?.flush()) editing.value = p
 }
 
 async function downloadBlob(path) {
@@ -503,6 +512,7 @@ async function downloadBlob(path) {
 }
 
 async function doExport(format) {
+  if (!await fieldsPanel.value?.flush()) return
   showExport.value = false
   try {
     const ids = selectedIds.value
@@ -529,18 +539,7 @@ async function doExport(format) {
   background: #eef4fd;
   transform: scale(1.005);
 }
-.lt-upload-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--tk-blue-soft);
-  color: var(--tk-blue);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 12px;
-  box-shadow: 0 4px 12px rgba(61, 110, 224, 0.12);
-}
+.star-desk { width:116px; height:60px; image-rendering:pixelated; margin-bottom:8px }
 .lt-upload-title { font-size: 15px; font-weight: 700; margin: 0 0 5px; color: var(--tk-text); }
 .lt-upload-hint { font-size: 12px; color: var(--tk-faint); margin: 0 0 14px; }
 .lt-list-card { overflow: visible; }
@@ -718,20 +717,21 @@ async function doExport(format) {
 .lt-export-option:hover { border-color: var(--tk-blue); background: #f7faff; transform: translateY(-1px); }
 .lt-export-name { font-size: 14px; font-weight: 700; color: var(--tk-text); }
 .lt-export-sub { font-size: 12px; color: var(--tk-faint); }
-@media (max-width: 700px) {
+@media (max-width: 860px) {
   .lt-row {
-    grid-template-columns: 30px minmax(0, 1fr);
-    grid-template-areas:
-      'check name'
-      'check status'
-      'check actions';
-    row-gap: 6px;
+    grid-template-columns: 22px repeat(2,minmax(0,1fr));
+    grid-template-areas: 'check name name' 'check text status' 'check actions actions';
+    gap: 9px 6px;
+    padding: 12px 10px;
   }
-  .lt-row-head { display: none; }
+  .lt-row-head { grid-template-areas: 'check text status'; }
+  .lt-row-head > :is(:nth-child(2),:last-child) { display: none; }
   .lt-check { grid-area: check; }
   .lt-name { grid-area: name; }
-  .lt-row > span:nth-of-type(3) { grid-area: status; }
-  .lt-row > span:nth-of-type(4) { display: none; }
-  .lt-actions { grid-area: actions; }
+  .lt-row > :nth-child(3) { grid-area: text; }
+  .lt-row > :nth-child(4) { grid-area: status; }
+  .lt-row-head > :nth-child(4) .lt-filter-menu { left:auto; right:0; }
+  .lt-actions { grid-area: actions; flex-wrap:wrap; }
+  .lt-filter-btn { padding: 3px 0; }
 }
 </style>

@@ -1,6 +1,31 @@
-// 轻量 Markdown 渲染：用于笔记等富文本内容的展示
-// 兼容旧数据：若内容本身是 HTML，则原样返回
+import DOMPurify from 'dompurify'
+
+// 旧版 HTML 笔记和 Markdown 预览共用一套输出规则。
 export function renderMarkdown(src) {
+  const content = DOMPurify.sanitize(formatNote(src), {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOW_DATA_ATTR: false,
+    ALLOWED_TAGS: ['p','div','br','span','b','i','s','em','u','strong','del','mark','a','ul','ol','li',
+      'pre','code','blockquote','h1','h2','h3','h4','h5','h6','hr','table','thead','tbody','th','tr','td','input'],
+    ALLOWED_ATTR: ['href','title','align','class','disabled','checked','type','colspan','rowspan'],
+  })
+  for (const link of content.querySelectorAll('a[href]')) {
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+  }
+  for (const input of content.querySelectorAll('input')) {
+    input.type = 'checkbox'
+    input.disabled = true
+  }
+  for (const node of content.querySelectorAll('[class]')) {
+    if (node.className !== 'md-task') node.removeAttribute('class')
+  }
+  const wrapper = document.createElement('div')
+  wrapper.append(content)
+  return wrapper.innerHTML
+}
+
+function formatNote(src) {
   if (!src) return ''
   const text = String(src)
   const t = text.trim()
@@ -69,7 +94,7 @@ export function renderMarkdown(src) {
     let out = '<table>\n<thead>\n<tr>'
     headers.forEach((c, i) => {
       const a = aligns[i]
-      out += `<th${a ? ` style="text-align:${a}"` : ''}>${inline(c)}</th>`
+      out += `<th${a ? ` align="${a}"` : ''}>${inline(c)}</th>`
     })
     out += '</tr>\n</thead>\n'
     if (rowLines.length) {
@@ -79,7 +104,7 @@ export function renderMarkdown(src) {
         out += '<tr>'
         for (let j = 0; j < cells.length; j++) {
           const a = aligns[j]
-          out += `<td${a ? ` style="text-align:${a}"` : ''}>${inline(cells[j] || '')}</td>`
+          out += `<td${a ? ` align="${a}"` : ''}>${inline(cells[j] || '')}</td>`
         }
         out += '</tr>\n'
       }

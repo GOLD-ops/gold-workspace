@@ -67,14 +67,15 @@ async function callAi(req, res, system, userText) {
   const spaceCfg = db
     .prepare('SELECT * FROM recruitment_ai_config WHERE space_id = ?')
     .get(req.spaceId);
-  const s = mailer.getSettings();
-  const provider = (spaceCfg && spaceCfg.ai_provider) || s.ai_provider || 'deepseek';
+  // 地址、模型与密钥始终来自同一份配置。
+  const s = !req.user?.is_admin && spaceCfg?.ai_api_key ? spaceCfg : mailer.getSettings();
+  const provider = s.ai_provider || 'deepseek';
   const preset = PROVIDER_PRESETS[provider] || {};
   const base = (
-    (spaceCfg && spaceCfg.ai_base_url) || s.ai_base_url || preset.base || ''
+    s.ai_base_url || preset.base || ''
   ).replace(/\/+$/, '');
-  const model = (spaceCfg && spaceCfg.ai_model) || s.ai_model || preset.model || 'deepseek-v4-flash';
-  const apiKey = (spaceCfg && spaceCfg.ai_api_key) || s.ai_api_key;
+  const model = s.ai_model || preset.model || 'deepseek-v4-flash';
+  const apiKey = s.ai_api_key;
   if (!base || !apiKey) {
     return res
       .status(400)
@@ -101,8 +102,7 @@ async function callAi(req, res, system, userText) {
     });
     clearTimeout(timer);
     if (!resp.ok) {
-      const detail = await resp.text().catch(() => '');
-      return res.status(502).json({ error: `AI 接口返回 ${resp.status}：${detail.slice(0, 200)}` });
+      return res.status(502).json({ error: `AI 服务暂时不可用（${resp.status}），请检查服务配置` });
     }
     const data = await resp.json();
     const content = data?.choices?.[0]?.message?.content || '';

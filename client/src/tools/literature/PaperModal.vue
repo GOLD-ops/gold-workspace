@@ -8,7 +8,7 @@
 
       <div class="lt-modal-body">
         <!-- 提取失败时手动粘贴文本 -->
-        <div v-if="paper.text_status === 'failed'" class="pm-text">
+        <div v-if="textStatus === 'failed'" class="pm-text">
           <div class="pm-text-title">文本提取失败，可在此粘贴文献正文后分析</div>
           <textarea v-model="manualText" class="pm-textarea" placeholder="粘贴文献的文本内容…"></textarea>
           <div class="pm-actions">
@@ -18,6 +18,8 @@
           </div>
         </div>
 
+        <div v-if="loading" class="pm-saving">正在翻开文献…</div>
+        <div v-else-if="!fields.length && !error" class="pm-saving">请先启用要查看的分析字段。</div>
         <div v-if="error" class="pm-error">{{ error }}</div>
         <div v-if="saving" class="pm-saving">保存中…</div>
 
@@ -37,7 +39,7 @@
 
       <div class="lt-modal-footer">
         <button class="lt-btn" @click="$emit('close')">取消</button>
-        <button class="lt-btn lt-btn-primary" :disabled="saving" @click="save">
+        <button class="lt-btn lt-btn-primary" :disabled="saving || loading || !fields.length" @click="save">
           {{ saving ? '保存中…' : '保存结果' }}
         </button>
       </div>
@@ -58,15 +60,23 @@ const manualText = ref('')
 const saving = ref(false)
 const error = ref('')
 
+const textStatus = ref(props.paper.text_status)
+const loading = ref(true)
 onMounted(async () => {
-  fields.value = (await api('/api/literature/fields')).filter((f) => f.enabled)
-  const detail = await api(`/api/literature/papers/${props.paper.id}`)
-  props.paper.text_status = detail.text_status
-  props.paper.status = detail.status
-  const v = {}
-  for (const f of fields.value) v[f.field_key] = ''
-  for (const a of detail.analyses || []) v[a.field_key] = a.value
-  values.value = v
+  try {
+    const [config, detail] = await Promise.all([
+      api('/api/literature/fields'),
+      api(`/api/literature/papers/${props.paper.id}`),
+    ])
+    fields.value = config.filter(f => f.enabled)
+    textStatus.value = detail.text_status
+    const saved = new Map(detail.analyses.map(a => [a.field_key, a.value]))
+    values.value = Object.fromEntries(fields.value.map(f => [f.field_key, saved.get(f.field_key) ?? '']))
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
 })
 
 async function submitText() {
@@ -75,7 +85,8 @@ async function submitText() {
       method: 'POST',
       body: { text: manualText.value },
     })
-    props.paper.text_status = 'text'
+    textStatus.value = 'text'
+    emit('saved')
     manualText.value = ''
     emit('notify', '文本已保存，可以开始分析了')
   } catch (e) {
@@ -115,7 +126,7 @@ async function save() {
 .pm-saving { font-size: 12px; color: var(--tk-muted); margin-bottom: 10px; }
 .pm-text {
   border: 1px dashed #d3dcf0;
-  background: #f8fafd;
+  background: var(--page);
   border-radius: 12px;
   padding: 12px 14px;
   margin-bottom: 16px;

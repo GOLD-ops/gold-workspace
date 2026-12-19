@@ -56,17 +56,6 @@
               :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" />
           </div>
         </div>
-        <div v-if="mode === 'register' && inviteRequired !== '0'" class="auth-row-field">
-          <label>邀请码</label>
-          <div class="auth-input-wrap">
-            <input
-              v-model="inviteCode"
-              class="tk-input"
-              :placeholder="inviteRequired === '1' ? '请输入邀请码' : '选填，如已开启邀请注册'"
-              autocomplete="off"
-            />
-          </div>
-        </div>
 
         <Transition name="auth-fade">
           <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
@@ -106,7 +95,7 @@
 import { randomNickname } from './nickname'
 import ResidentPicker from './ResidentPicker.vue'
 import { townName } from '../tools'
-import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+import { ref, computed, onUnmounted, watch, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, setToken, setStoredUser, getGuestToken } from '../api'
 import PasswordField from '../ui/PasswordField.vue'
@@ -123,7 +112,6 @@ const needsCode = computed(() => mode.value !== 'login' || loginMethod.value ===
 const email = ref('')
 const code = ref('')
 const password = ref('')
-const inviteCode = ref('')
 const error = ref('')
 const success = ref('')
 const loading = ref(false)
@@ -131,19 +119,9 @@ const sendingCode = ref(false)
 const deadlines = new Map()
 const codeKey = computed(() => mode.value + ':' + email.value.trim().toLowerCase())
 const countdown = ref(0)
-const inviteRequired = ref(null)
 let countdownTimer = null
 let messageTimer = null
 let disposed = false
-
-onMounted(async () => {
-  try {
-    const r = await api('/api/auth/invite-config')
-    inviteRequired.value = r.invite_required || '0'
-  } catch {
-    inviteRequired.value = null
-  }
-})
 
 function clearMessages() {
   clearTimeout(messageTimer)
@@ -235,10 +213,6 @@ async function submit() {
       flash('error', '请完整填写邮箱、验证码和密码')
       return
     }
-    if (inviteRequired.value === '1' && !inviteCode.value.trim()) {
-      flash('error', '请填写邀请码')
-      return
-    }
   } else if (mode.value === 'reset') {
     if (!email.value.trim() || !code.value.trim() || !password.value) {
       flash('error', '请完整填写邮箱、验证码和新密码')
@@ -264,7 +238,6 @@ async function submit() {
           email: email.value.trim(),
           code: code.value.trim(),
           password: password.value,
-          invite_code: inviteCode.value.trim(),
           avatar: avatar.value,
           townName: nickname.value,
           guest_token,

@@ -34,40 +34,42 @@
           </div>
           <div class="db-range-footer">
             <button class="db-range-quick" @click="quickRange('week')">近一周</button>
-            <button class="db-range-quick" @click="quickRange('month')">近一月</button>
+            <button class="db-range-quick" @click="quickRange('month')">近 30 天</button>
             <button class="db-range-quick" @click="quickRange('all')">全部</button>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-if="!stats" class="tk-card tk-empty">加载中…</div>
+    <div v-if="!stats" class="tk-card tk-empty">{{ loadError || '加载中…' }}
+      <button v-if="loadError" class="tk-btn" @click="load">重试</button>
+    </div>
 
     <template v-else>
       <div class="db-kpis">
         <div class="tk-card db-kpi">
           <div class="db-kpi-label">总数量</div>
-          <div class="db-kpi-value" style="color: #3d6ee0">{{ stats.total }}</div>
+          <div class="db-kpi-value" style="color: #694335">{{ stats.total }}</div>
           <div class="db-kpi-sub">{{ rangeLabelShort }}创建</div>
         </div>
         <div class="tk-card db-kpi">
           <div class="db-kpi-label">进行中</div>
-          <div class="db-kpi-value" style="color: #f59e0b">{{ stats.active }}</div>
+          <div class="db-kpi-value" style="color: #ba6509">{{ stats.active }}</div>
           <div class="db-kpi-sub">已投递 / 笔试 / 面试</div>
         </div>
         <div class="tk-card db-kpi">
           <div class="db-kpi-label">已获 Offer</div>
-          <div class="db-kpi-value" style="color: #10b981">{{ stats.offers }}</div>
+          <div class="db-kpi-value" style="color: #287850">{{ stats.offers }}</div>
           <div class="db-kpi-sub">已淘汰 {{ stats.rejected }}</div>
         </div>
         <div class="tk-card db-kpi">
           <div class="db-kpi-label">投递 → 面试</div>
-          <div class="db-kpi-value" style="color: #4a90d9">{{ fmtRate(stats.applyToInterviewRate) }}</div>
+          <div class="db-kpi-value" style="color: #23687c">{{ fmtRate(stats.applyToInterviewRate) }}</div>
           <div class="db-kpi-sub">转化率</div>
         </div>
         <div class="tk-card db-kpi">
           <div class="db-kpi-label">面试 → Offer</div>
-          <div class="db-kpi-value" style="color: #8b5cf6">{{ fmtRate(stats.interviewToOfferRate) }}</div>
+          <div class="db-kpi-value" style="color: #a34b5f">{{ fmtRate(stats.interviewToOfferRate) }}</div>
           <div class="db-kpi-sub">转化率</div>
         </div>
       </div>
@@ -155,11 +157,12 @@ import { ref, computed, onMounted } from 'vue'
 import { api, STATUSES, STATUS_COLORS } from '../../api'
 
 const C = 2 * Math.PI * 76
-const range = ref('custom')
+const range = ref('all')
 const rangeOpen = ref(false)
-const now = new Date()
-const customFrom = ref('2026-08-01')
-const customTo = ref(fmtDate(now))
+const customFrom = ref('')
+const customTo = ref('')
+const loadError = ref('')
+let requestId = 0
 const viewYear = ref(null)
 const viewMonth = ref(null)
 const pendingStart = ref('')
@@ -169,12 +172,19 @@ const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六']
 onMounted(load)
 
 async function load() {
+  const id = ++requestId
+  loadError.value = ''
   stats.value = null
   let url = `/api/recruitment/stats?range=${range.value}`
   if (range.value === 'custom') {
     url += `&from=${customFrom.value}&to=${customTo.value}`
   }
-  stats.value = await api(url)
+  try {
+    const result = await api(url)
+    if (id === requestId) stats.value = result
+  } catch (error) {
+    if (id === requestId) loadError.value = error.message || '统计数据加载失败'
+  }
 }
 
 function fmtDate(d) {
@@ -183,7 +193,7 @@ function fmtDate(d) {
 
 function initView() {
   const base = customFrom.value
-    ? new Date(customFrom.value)
+    ? new Date(customFrom.value + 'T00:00:00')
     : new Date()
   viewYear.value = base.getFullYear()
   viewMonth.value = base.getMonth()
@@ -256,20 +266,14 @@ function pickDate(date) {
 
 function quickRange(kind) {
   const now = new Date()
-  if (kind === 'week') {
-    const from = new Date(now)
-    from.setDate(now.getDate() - 6)
-    customFrom.value = fmtDate(from)
-    customTo.value = fmtDate(now)
-    range.value = 'custom'
-  } else if (kind === 'month') {
-    const from = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
-    customFrom.value = fmtDate(from)
-    customTo.value = fmtDate(now)
-    range.value = 'custom'
+  if (kind === 'all') {
+    customFrom.value = ''
+    customTo.value = ''
+    range.value = 'all'
   } else {
-    // 全部 = 2026-08-01（软件起始日期）至 今天
-    customFrom.value = '2026-08-01'
+    const from = new Date(now)
+    from.setDate(now.getDate() - (kind === 'week' ? 6 : 29))
+    customFrom.value = fmtDate(from)
     customTo.value = fmtDate(now)
     range.value = 'custom'
   }
@@ -279,19 +283,11 @@ function quickRange(kind) {
 }
 
 const rangeLabel = computed(() =>
-  range.value === 'week'
-    ? '近一周'
-    : range.value === 'month'
-    ? '近一月'
-    : range.value === 'custom' && customFrom.value && customTo.value
-    ? `${customFrom.value} 至 ${customTo.value}`
-    : range.value === 'custom'
-    ? '选择日期范围'
-  : '全部'
+  range.value === 'all' ? '全部' : `${customFrom.value} 至 ${customTo.value}`
 )
 
 const rangeLabelShort = computed(() =>
-  range.value === 'week' ? '近一周' : range.value === 'month' ? '近一月' : '所选范围'
+  range.value === 'all' ? '累计' : '所选范围'
 )
 
 function pct(n) {

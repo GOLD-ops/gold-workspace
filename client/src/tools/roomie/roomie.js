@@ -30,7 +30,7 @@ export function colorFor(key) {
 }
 
 export function roommateColor(roommate) {
-  return roommate && roommate.color ? roommate.color : colorFor(roommate.id)
+  return roommate?.color || colorFor(roommate?.id)
 }
 
 // 头像文字：取昵称最后一个字，比首字更有区分度

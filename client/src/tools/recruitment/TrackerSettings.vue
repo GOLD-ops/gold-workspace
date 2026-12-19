@@ -1,6 +1,6 @@
 <template>
   <div>
-<div class="tk-settings-section tk-card">
+    <div class="tk-settings-section tk-card">
       <h4>AI 智能识别配置</h4>
       <p class="tk-desc">
         粘贴招聘文本自动识别并创建公司。支持 DeepSeek、OpenAI、Kimi 及任意 OpenAI 兼容接口；
@@ -85,36 +85,7 @@
       </div>
     </div>
 
-<div v-if="isAdmin" class="tk-settings-section tk-card">
-      <h4>注册邀请</h4>
-      <p class="tk-desc">
-        默认开放注册；开启邀请码后，新用户必须输入正确邀请码才能注册。开启时会自动生成邀请码，也可以手动修改或一键重新生成。
-      </p>
-      <div class="st-invite-row">
-        <div class="st-invite-field st-invite-toggle">
-          <div class="st-group-title">需要邀请码</div>
-          <SelectPicker
-            v-model="s.invite_required"
-            :options="inviteOptions"
-            class="st-invite-picker"
-            @change="onInviteToggle"
-          />
-        </div>
-        <div class="st-invite-field st-invite-code">
-          <div class="st-group-title">邀请码</div>
-          <div class="st-invite-code-row">
-            <input v-model="s.invite_code" class="tk-input" placeholder="点击「生成」自动创建，或手动输入" />
-            <button class="tk-btn tk-btn-icon" title="自动生成新邀请码" @click="generateInvite">生成</button>
-            <button class="tk-btn tk-btn-icon" title="复制邀请码" :disabled="!s.invite_code" @click="copyInvite">复制</button>
-          </div>
-        </div>
-        <div class="st-invite-btns">
-          <button class="tk-btn tk-btn-primary" @click="saveSettings">保存配置</button>
-        </div>
-      </div>
-    </div>
-
-<div class="tk-settings-section tk-card">
+    <div class="tk-settings-section tk-card">
       <h4>邮件提醒</h4>
       <p class="tk-desc">
         提醒邮件将发送到下方接收邮箱；「阶段提醒」会在面试、笔试等节点开始前按你设置的提前时间自动发送提醒；「沉默提醒」会在已投递记录超过设定天数仍无进展时自动提醒你跟进。
@@ -209,7 +180,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { api, todayStr, formatDateTime, getStoredUser, copyText } from '../../api'
+import { api, todayStr, formatDateTime, getStoredUser } from '../../api'
 import { confirmDialog } from '../../ui/confirm'
 import EditableSelect from '../../ui/EditableSelect.vue'
 import SelectPicker from './SelectPicker.vue'
@@ -257,10 +228,6 @@ const unitOptions = [
   { value: 'day', label: '天' },
   { value: 'hour', label: '小时' },
 ]
-const inviteOptions = [
-  { value: '0', label: '关闭（开放注册）' },
-  { value: '1', label: '开启（凭邀请码注册）' },
-]
 
 const s = ref({
   email: '',
@@ -274,8 +241,6 @@ const s = ref({
   ai_base_url: '',
   ai_model: '',
   ai_api_key: '',
-  invite_required: '0',
-  invite_code: '',
 })
 const modelSelectOptions = computed(() =>
   (PRESETS[s.value.ai_provider]?.models || []).map((m) => ({ value: m, label: m }))
@@ -287,7 +252,14 @@ const isAdmin = computed(() => !!(getStoredUser() && getStoredUser().is_admin))
 const showKey = ref(false)
 
 onMounted(async () => {
-  s.value = { ...s.value, ...(await api('/api/recruitment/settings')) }
+  try {
+    const settings = await api('/api/recruitment/settings')
+    if (disposed) return
+    s.value = { ...s.value, ...settings }
+  } catch (error) {
+    emit('notify', error.message || '设置加载失败，请重试', 'error')
+    return
+  }
   if (s.value.ai_provider === 'custom') s.value.ai_provider = ''
   lastProvider = s.value.ai_provider || 'custom'
   // 未配置时自动预填当前服务商的默认接口地址与模型
@@ -299,8 +271,12 @@ onMounted(async () => {
   remindTimer = setInterval(loadReminders, 60000)
 })
 
+let disposed = false
 let remindTimer = null
-onBeforeUnmount(() => clearInterval(remindTimer))
+onBeforeUnmount(() => {
+  disposed = true
+  clearInterval(remindTimer)
+})
 
 async function loadReminders() {
   try {
@@ -336,38 +312,35 @@ function applyProvider(provider) {
   lastProvider = provider
 }
 
-const AI_KEYS = ['ai_provider', 'ai_base_url', 'ai_model', 'ai_api_key']
-const MAIL_KEYS = ['email', 'silence_days', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time']
+const settingKeys = {
+  ai: ['ai_provider', 'ai_base_url', 'ai_model', 'ai_api_key'],
+  mail: ['email', 'silence_days', 'silence_enabled', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time'],
+}
 
-async function saveSettings(scope = 'all') {
-  const isGuest = !getStoredUser()
-  if (scope === 'mail' && isGuest) {
+async function saveSettings(scope) {
+  if (scope === 'mail' && !getStoredUser()) {
     emit('notify', '游客请先登录后使用邮件提醒')
-    return
+    return false
   }
   try {
-    let payload = { ...s.value }
+    // 各组独立保存，也不覆盖其他组里尚未保存的编辑。
+    const keys = settingKeys[scope]
+    const original = Object.fromEntries(keys.map(k => [k, s.value[k]]))
+    const payload = { ...original }
     if (scope === 'ai') {
-      payload = Object.fromEntries(AI_KEYS.filter((k) => payload[k] !== undefined).map((k) => [k, payload[k]]))
-      const providerName = String(payload.ai_provider || '').trim()
-      payload.ai_provider = providerName || 'custom'
-      // 掩码（含 ****）不代表真实 Key，不提交，避免覆盖已保存的真实 Key
-      if (String(payload.ai_api_key || '').includes('****')) {
-        delete payload.ai_api_key
-      }
-    } else if (scope === 'mail') {
-      payload = Object.fromEntries(MAIL_KEYS.filter((k) => payload[k] !== undefined).map((k) => [k, payload[k]]))
+      payload.ai_provider = String(payload.ai_provider || '').trim() || 'custom'
+      if (String(payload.ai_api_key || '').includes('****')) delete payload.ai_api_key
     }
-    if (!isAdmin.value) {
-      delete payload.invite_required
-      delete payload.invite_code
+    const result = await api('/api/recruitment/settings', { method: 'PUT', body: payload })
+    for (const key of keys) {
+      if (s.value[key] !== original[key] || result[key] === undefined) continue
+      s.value[key] = key === 'ai_provider' && result[key] === 'custom' ? '' : result[key]
     }
-    const r = await api('/api/recruitment/settings', { method: 'PUT', body: payload })
-    s.value = { ...s.value, ...r }
-    if (s.value.ai_provider === 'custom') s.value.ai_provider = ''
     emit('notify', '设置已保存')
+    return true
   } catch (e) {
-    emit('notify', e.message)
+    emit('notify', e.message, 'error')
+    return false
   }
 }
 
@@ -449,33 +422,6 @@ async function clearAll() {
   emit('notify', '已清空我的数据')
 }
 
-function randomCode(len = 10) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 去掉易混淆字符
-  let out = ''
-  for (let i = 0; i < len; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)]
-  }
-  return out
-}
-
-async function generateInvite() {
-  s.value.invite_code = randomCode()
-  await saveSettings()
-  emit('notify', `已生成并保存新邀请码：${s.value.invite_code}`)
-}
-
-function onInviteToggle() {
-  if (s.value.invite_required === '1' && !s.value.invite_code) {
-    s.value.invite_code = randomCode()
-    emit('notify', '已自动生成邀请码，可手动修改或点「保存配置」生效')
-  }
-}
-
-async function copyInvite() {
-  if (!s.value.invite_code) return
-  await copyText(s.value.invite_code)
-  emit('notify', '邀请码已复制')
-}
 </script>
 
 <style scoped>
@@ -549,30 +495,6 @@ async function copyInvite() {
   font-weight: 400;
   width: 100%;
   text-align: left;
-}
-.st-invite-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.st-invite-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.st-invite-field .st-group-title { margin-bottom: 0; }
-.st-invite-toggle { flex: none; width: 200px; }
-.st-invite-code { flex: none; width: 320px; }
-.st-invite-code-row { display: flex; gap: 8px; align-items: center; }
-.st-invite-code-row .tk-input {
-  flex: 1;
-  min-width: 0;
-  font-family: Consolas, Monaco, monospace;
-  letter-spacing: 0.04em;
-}
-.st-invite-btns {
-  display: flex;
-  flex: none;
-  margin-left: auto;
-  padding-bottom: 2px;
-  padding-left: 14px;
 }
 .st-group { margin-top: 16px; }
 .st-group:first-of-type { margin-top: 10px; }
@@ -671,23 +593,21 @@ async function copyInvite() {
   flex-wrap: wrap;
 }
 .st-ai-fields {
-  display: flex;
-  gap: 20px;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr 1.35fr;
+  gap: 16px;
   flex: 1;
   min-width: 0;
 }
 .st-ai-fields .tk-field {
-  flex: none;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.st-ai-fields .tk-field:nth-child(1) { width: 150px; }
-.st-ai-fields .tk-field:nth-child(2) { width: 230px; }
-.st-ai-fields .tk-field:nth-child(3) { width: 150px; }
-.st-ai-fields .tk-field:nth-child(4) { width: 210px; }
+@media (max-width: 1090px) {
+  .st-ai-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .st-ai-fields .tk-field label {
   font-size: 12.5px;
   font-weight: 600;

@@ -51,26 +51,12 @@ function ensureFields(spaceId) {
 router.use(auth.requireSpace);
 router.use((req, res, next) => {
   ensureFields(req.spaceId);
-  syncDefaultFields(req.spaceId);
   req.litUploadDir = UPLOAD_DIR;
   next();
 });
 
-// 预设字段同步：已存在空间的旧预设字段也跟随最新默认值
-function syncDefaultFields(spaceId) {
-  const rows = db
-    .prepare('SELECT id, field_key FROM literature_fields WHERE space_id = ?')
-    .all(spaceId);
-  for (const r of rows) {
-    if (r.field_key === 'year') {
-      db.prepare(
-        "UPDATE literature_fields SET label = '发表时间', type = 'date' WHERE id = ?"
-      ).run(r.id);
-    } else if (r.field_key === 'notes' || r.field_key === 'tags') {
-      db.prepare('DELETE FROM literature_fields WHERE id = ?').run(r.id);
-    }
-  }
-}
+// 仅迁移旧版的年份类型，不在每次读取时修改居民自定义的字段。
+db.prepare("UPDATE literature_fields SET label = '发表时间', type = 'date' WHERE field_key = 'year' AND type = 'year' AND label IN ('年份','发表年份')").run();
 
 router.use('/papers', papers);
 router.use('/analysis', analysis);
@@ -96,7 +82,7 @@ router.put('/settings', (req, res) => {
     .prepare('SELECT * FROM literature_ai_config WHERE space_id = ?')
     .get(req.spaceId);
   const apiKey =
-    body.ai_api_key && !String(body.ai_api_key).startsWith('****')
+    body.ai_api_key && !String(body.ai_api_key).includes('****')
       ? String(body.ai_api_key)
       : current && current.ai_api_key
       ? current.ai_api_key
@@ -134,11 +120,16 @@ router.get('/fields', (req, res) => {
 
 router.put('/fields', (req, res) => {
   const list = Array.isArray(req.body.fields) ? req.body.fields : null;
-  if (!list) return res.status(400).json({ error: '字段列表格式不正确' });
+  if (!list?.length || list.some(f => !String(f?.field_key || '').trim() || !String(f?.label || '').trim())) {
+    return res.status(400).json({ error: '请至少保留一个字段并填写完整名称' });
+  }
+  if (new Set(list.map(f => String(f.field_key).trim())).size !== list.length) {
+    return res.status(400).json({ error: '字段标识不能重复' });
+  }
   const ts = new Date().toISOString();
   const tx = db.transaction(() => {
     db.prepare('DELETE FROM literature_fields WHERE space_id = ?').run(req.spaceId);
-  const insert = db.prepare(
+    const insert = db.prepare(
       'INSERT INTO literature_fields (space_id, field_key, label, type, description, options, enabled, sort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     list.forEach((f, i) => {

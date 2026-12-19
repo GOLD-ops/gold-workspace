@@ -1,6 +1,6 @@
 <template>
   <div class="rm">
-    <nav class="rm-tabs" aria-label="合租生活管家功能导航">
+    <nav v-if="!noRoom" class="rm-tabs" aria-label="合租生活管家功能导航">
         <button
           v-for="tab in tabs"
           :key="tab.key"
@@ -10,49 +10,23 @@
           :title="alertTitle(tab.key)"
           @click="view = tab.key"
         >
-          <svg
-            class="rm-tab-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <template v-if="tab.key === 'rules'">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-            </template>
-            <template v-else-if="tab.key === 'expenses'">
-              <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
-              <line x1="1" y1="10" x2="23" y2="10" />
-            </template>
-            <template v-else-if="tab.key === 'chores'">
-              <polyline points="9 11 12 14 22 4" />
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </template>
-            <template v-else-if="tab.key === 'items'">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-              <line x1="12" y1="22.08" x2="12" y2="12" />
-            </template>
-            <template v-else>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </template>
-          </svg>
+          <TownGlyph :name="tab.key"/>
           {{ tab.label }}
           <span v-if="Number(alerts[tab.key]) > 0" class="rm-notice-dot" aria-hidden="true"></span>
         </button>
     </nav>
 
+    <aside v-if="needLogin" class="room-welcome">
+      <img src="/cottage.svg" alt="">
+      <span>登录后就能创建小屋，或用房间编号加入室友。</span>
+      <RouterLink class="rm-btn primary" to="/login?redirect=/tools/roomie">去登录</RouterLink>
+    </aside>
+
     <!-- 未加入房间：创建 / 加入 -->
     <div v-if="noRoom" class="rm-onboard">
       <div class="rm-onboard-card">
         <div class="rm-onboard-head">
+          <img src="/cottage.svg" width="68" height="68" alt="">
           <h2>加入或创建合租房间</h2>
           <p>每位室友使用自己的账号，通过房间编号加入同一个房间</p>
         </div>
@@ -167,7 +141,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import TownGlyph from '../../ui/TownGlyph.vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, getToken } from '../../api'
 import './roomie.css'
 import RulesPanel from './RulesPanel.vue'
@@ -318,6 +293,7 @@ async function joinRoom() {
   }
 }
 
+onUnmounted(() => clearTimeout(toastTimer))
 onMounted(() => {
   if (!getToken()) {
     needLogin.value = true

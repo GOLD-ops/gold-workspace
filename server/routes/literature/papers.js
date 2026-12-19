@@ -48,6 +48,8 @@ async function extractInBackground(id, storedPath, filename) {
   try {
     const buffer = fs.readFileSync(storedPath);
     const r = await extractText(buffer, filename);
+    const paper = db.prepare('SELECT text_status FROM literature_papers WHERE id = ?').get(id);
+    if (paper?.text_status !== 'pending') return;
     if (r.status === 'failed') {
       db.prepare('UPDATE literature_papers SET text_status = ?, error = ?, updated_at = ? WHERE id = ?').run(
         'failed',
@@ -63,7 +65,7 @@ async function extractInBackground(id, storedPath, filename) {
       'UPDATE literature_papers SET text_status = ?, text_path = ?, error = ?, updated_at = ? WHERE id = ?'
     ).run(r.status, textPath, '', nowIso(), id);
   } catch (e) {
-    db.prepare('UPDATE literature_papers SET text_status = ?, error = ?, updated_at = ? WHERE id = ?').run(
+    db.prepare("UPDATE literature_papers SET text_status = ?, error = ?, updated_at = ? WHERE id = ? AND text_status = 'pending'").run(
       'failed',
       `文本提取失败：${e.message}`,
       nowIso(),
@@ -93,6 +95,7 @@ router.post('/upload', upload.array('files', 300), (req, res) => {
     created.push({ id, filename: f.originalname, file_size: f.size });
     extractInBackground(id, f.path, f.originalname).catch(() => {});
   }
+  if (!created.length) return res.status(400).json({ error: '请选择 PDF、TXT 或 Markdown 文献' });
   res.json({ ok: true, uploaded: created.length, papers: created });
 });
 
@@ -107,7 +110,7 @@ router.post('/:id/text', (req, res) => {
   const textPath = path.join(req.litUploadDir, `${row.id}.txt`);
   fs.writeFileSync(textPath, text, 'utf8');
   db.prepare(
-    'UPDATE literature_papers SET text_status = ?, text_path = ?, error = ?, updated_at = ? WHERE id = ?'
+    "UPDATE literature_papers SET text_status = ?, text_path = ?, error = ?, updated_at = ?, status = 'pending' WHERE id = ?"
   ).run('text', textPath, '', nowIso(), row.id);
   res.json({ ok: true });
 });

@@ -1268,7 +1268,7 @@
   .rm-chore-row { grid-template-columns: 84px minmax(220px, 300px) 150px 96px 176px; gap: 12px; }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1030px) {
   .rm-expense-summary { align-items: flex-start; flex-wrap: wrap; }
   .rm-summary-divider { display: none; }
   .rm-summary-metric { flex: 1 1 130px; }
@@ -1289,7 +1289,7 @@
   .rm-settlement-head > :last-child { display: none; }
   .rm-calendar-card { overflow-x: auto; }
   .rm-weekdays,
-  .rm-month-grid { min-width: 760px; }
+  .rm-month-grid { min-width: 0; }
   .rm-chore-board-head,
   .rm-chore-row { grid-template-columns: 64px minmax(130px, 1fr) 96px 76px 140px; gap: 10px; }
   .rm-inventory-head,
@@ -1344,6 +1344,9 @@
   .rm-calendar-task-who { display: none; }
   .rm-calendar-task.is-unassigned { border: 1px dashed var(--tk-muted); }
   .rm-calendar-more { padding: 2px 0; font-size: 9px; text-align: center; }
+}
+
+@media (max-width: 855px) {
   .rm-expense-table-head,
   .rm-settlement-head,
   .rm-chore-board-head,
@@ -1367,6 +1370,9 @@
   .rm-stock-cell { display: block !important; max-width: none; }
   .rm-stock-track { max-width: none; }
   .rm-inventory-actions { justify-content: flex-start; flex-wrap: wrap; }
+}
+
+@media (max-width: 640px) {
   .rm-proposal-body { align-items: stretch; flex-direction: column; gap: 12px; }
   .rm-proposal-actions { justify-content: flex-end; }
   .rm-active-rule { flex-wrap: wrap; }
@@ -1385,3 +1391,6 @@
   .rm-modal-footer-split .rm-modal-context-actions { width: 100%; flex-wrap: wrap; }
   .rm-split-row { grid-template-columns: 1fr 90px 92px; }
 }
+  .rm-inventory-row [data-caption] { gap:6px; align-items:center; justify-content:flex-start; }
+  .rm-inventory-row [data-caption]::before { content:attr(data-caption); font-size:12px; color:var(--tk-faint); min-width:72px; }
+  .rm-inventory-row .rm-inventory-name { gap:8px; align-items:baseline; }

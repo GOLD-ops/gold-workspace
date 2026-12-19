@@ -200,7 +200,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { api, STATUSES, RESULT_OPTIONS, nowStr, formatDateTime } from '../../api'
 import MarkdownEditor from '../../ui/MarkdownEditor.vue'
 import { renderMarkdown } from '../../ui/markdown'
@@ -210,6 +210,7 @@ import SelectPicker from './SelectPicker.vue'
 const props = defineProps({
   application: { type: Object, default: null },
   companyId: { type: Number, default: null },
+  initialStatus: { type: String, default: '已投递' },
 })
 const emit = defineEmits(['close', 'saved', 'notify'])
 
@@ -226,9 +227,10 @@ const form = reactive({
   salary: props.application ? props.application.salary || '' : '',
   notes: props.application ? props.application.notes || '' : '',
   requirements: props.application ? props.application.requirements || '' : '',
-  status: props.application ? props.application.status || '已投递' : '已投递',
+  status: props.application?.status || props.initialStatus,
 })
 
+const defaultNode = (status) => status === '已投递' ? '投递' : status
 const milestones = ref(
   props.application
     ? (props.application.milestones || []).map((m) => {
@@ -251,7 +253,7 @@ const milestones = ref(
     : [
         {
           id: null,
-          name: '投递',
+          name: defaultNode(props.initialStatus),
           date: nowStr(),
           result: 'waiting',
           pickerOpen: false,
@@ -261,6 +263,13 @@ const milestones = ref(
         },
       ]
 )
+
+// 只联动尚未编辑的初始节点，保留用户填写的面试轮次等名称。
+watch(() => form.status, (status, previous) => {
+  if (props.application || milestones.value.length !== 1) return
+  const node = milestones.value[0]
+  if (node.name === defaultNode(previous)) node.name = defaultNode(status)
+})
 
 const companyName = computed(() => {
   if (props.application) {

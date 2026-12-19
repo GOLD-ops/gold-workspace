@@ -807,9 +807,35 @@ mark{background:var(--mark);color:inherit;padding:0 1px}
 }
 
 </style>
+<link rel="stylesheet" href="/town-frame.css">
+<link rel="stylesheet" href="/tools/poem/academy.css">
 </head>
-<body>
+<body class="interior">
 <a class="skip-link" href="#app">跳到主要内容</a>
+<div class="town-entry" id="academyBanner">
+  <a class="town-return" href="/" aria-label="返回楠栖镇"><img src="/town-map.svg" alt=""><span>回小镇</span></a>
+  <div class="town-sign"><img src="/scroll.svg" alt=""><strong>听雨书院</strong></div>
+  <div class="town-actions"><button class="town-light" id="lightSwitch" type="button"></button></div>
+</div>
+<script>
+  if (self !== top) {
+    document.body.classList.add('embedded')
+  } else {
+    const lightSwitch = document.getElementById('lightSwitch')
+    const isNight = () => new Date().getHours() < 6 || new Date().getHours() >= 18
+    let lastNight = isNight()
+    function setNight(night) {
+      document.body.classList.toggle('dark', night)
+      lightSwitch.textContent = night ? '☀' : '☾'
+      lightSwitch.setAttribute('aria-label', night ? '切换白天' : '切换夜晚')
+    }
+    setNight(lastNight)
+    lightSwitch.onclick = () => setNight(!document.body.classList.contains('dark'))
+    setInterval(() => {
+      if (lastNight !== isNight()) setNight(lastNight = isNight())
+    }, 15000)
+  }
+</script>
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="#/list" aria-label="十堰二中语文整本书阅读学习工具首页">

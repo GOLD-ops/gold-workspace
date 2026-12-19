@@ -1,25 +1,27 @@
 <template>
-  <div class="app" :class="{ workshop: !isTool, dark: !isTool && night }" :style="townStyle">
+  <div class="app" :class="{ workshop: !isTool, interior: isTool, dark: night }" :style="townStyle">
     <!-- 导航栏 -->
-    <nav v-if="route.path.replace(/\/$/, '') !== '/tools/poem'" class="navbar">
+    <header v-if="isTool" class="town-entry">
+      <RouterLink to="/" class="town-return" aria-label="返回楠栖镇">
+        <img src="/town-map.svg" alt=""><span>回小镇</span>
+      </RouterLink>
+      <div class="town-sign">
+        <img :src="building.iconPath" alt="">
+        <strong>{{ building.name }}</strong>
+      </div>
+      <div class="town-actions">
+        <button class="town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path v-if="!night" d="M20 15A9 9 0 0 1 9 3a9 9 0 0 0 11 12Z"/>
+            <path v-else d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/>
+          </svg>
+        </button>
+        <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
+        <RouterLink v-else class="town-login" :to="{ path:'/login', query:{ redirect:route.fullPath } }">登录</RouterLink>
+      </div>
+    </header>
+    <nav v-else class="navbar">
       <div class="nav-content">
-        <template v-if="isTool">
-          <div class="logo tracker-brand">
-            <span class="tracker-icon">{{ toolMeta.icon }}</span>
-            <span class="tracker-name">{{ toolMeta.name }}</span>
-            <span class="tracker-sub">{{ toolMeta.sub }}</span>
-          </div>
-          <div class="nav-right">
-            <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
-            <RouterLink
-              v-else
-              :to="{ path: '/login', query: { redirect: route.path } }"
-              class="nav-login"
-              >登录</RouterLink
-            >
-          </div>
-        </template>
-        <template v-else>
           <RouterLink to="/" class="logo" aria-label="返回小镇">
             <img src="/star.svg" alt="" class="logo-mark" />
             <span v-if="route.name!=='home'">{{ townName }}</span>
@@ -30,14 +32,13 @@
             <RouterLink v-else to="/" class="nav-link login">回小镇</RouterLink>
             <a href="https://github.com/GOLD-ops" target="_blank" class="nav-link github"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.07-.67.07-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.69 2.58 1.2 3.21.92.1-.71.38-1.2.7-1.48-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.4 10.4 0 0 1 5.52 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.51.23 2.63.11 2.91.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.35.75 1.02.75 2.06v3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
             <TownMusic/>
-            <button class="mode" :aria-label="night ? '切换白天' : '切换夜晚'" @click="manual = night === byClock ? !night : null">
+            <button class="mode" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight">
               <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round">
                 <path v-if="!night" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>
                 <g v-else><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></g>
               </svg>
             </button>
           </div>
-        </template>
       </div>
     </nav>
 
@@ -45,11 +46,6 @@
     <main class="main">
       <router-view />
     </main>
-
-    <!-- Footer -->
-    <footer class="footer">
-      <p>© 2026 GOLD · Built with Vue + Node.js + SQLite</p>
-    </footer>
 
     <!-- 全局确认弹窗 -->
     <ConfirmDialog />
@@ -61,7 +57,8 @@ import ResidentMenu from './views/ResidentMenu.vue'
 import TownMusic from './views/TownMusic.vue'
 import './styles/town.css'
 import { landscape } from './views/landscape'
-import { townName } from './tools'
+import './styles/interiors.css'
+import { townName, builtinTools } from './tools'
 import { ref, computed, onMounted, watch, provide, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, getStoredUser, clearToken, setStoredUser } from './api'
@@ -73,33 +70,23 @@ const byClock = computed(() => hour.value < 6 || hour.value >= 18)
 const night = computed(() => manual.value ?? byClock.value)
 watch(byClock, () => { manual.value = null })
 provide('night',night)
+function toggleLight() {
+  manual.value = night.value === byClock.value ? !night.value : null
+}
 const clock = setInterval(() => { hour.value = new Date().getHours() }, 15000)
 onUnmounted(() => clearInterval(clock))
 const route = useRoute()
 const router = useRouter()
 const user = ref(getStoredUser())
 provide('resident',user)
-const TOOL_META = {
-  '/tools/poem': { name: '整本书阅读学习工具', sub: '十堰二中语文', icon: '📜' },
-  '/tools/recruitment': { name: '秋招追踪器', sub: '求职投递进度管理', icon: '🎯' },
-  '/tools/literature': { name: '文献分析', sub: '文献阅读与 AI 整理', icon: '📚' },
-  '/tools/roomie': { name: '合租生活管家', sub: '合租日常协同管理', icon: '🏠' },
-}
-const toolMeta = computed(
-  () =>
-    TOOL_META[Object.keys(TOOL_META).find((k) => route.path.startsWith(k))] || {
-      name: '',
-      sub: '',
-    }
-)
-const isTool = computed(() => !!toolMeta.value.name)
+const building = computed(() => builtinTools.find(tool => tool.id === route.name))
+const isTool = computed(() => !!building.value)
 watch(() => route.path, () => {
   // 登录页的注册、找回密码共用一个路由，由页面按当前表单更新标题。
   if (route.name === 'login') return
-  document.title = isTool.value ? toolMeta.value.name + ' · ' + townName : townName
+  document.title = isTool.value ? building.value.title + ' · ' + townName : townName
 }, { immediate: true })
 const townStyle = computed(() => {
-  if (isTool.value) return
   const { preview, path } = landscape(night.value)
   return { '--town-art': `url("${path}.webp"), url("${preview}")` }
 })
@@ -147,28 +134,6 @@ watch(() => route.path, refreshUser)
 .nav-content { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: #1a1a1a; text-decoration: none; }
 .logo-mark { width: 28px; height: 28px; flex: none; }
-.tracker-brand { gap: 10px; }
-.tracker-icon { font-size: 20px; line-height: 1; }
-.tracker-name { font-size: 18px; font-weight: 700; }
-.tracker-sub { font-size: 13px; color: var(--tk-faint); font-weight: 400; }
-.nav-login {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 18px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--tk-blue);
-  text-decoration: none;
-  box-shadow: 0 4px 12px rgba(61, 110, 224, 0.24);
-  transition: all 0.15s ease;
-}
-.nav-login:hover {
-  background: var(--tk-blue-dark);
-  box-shadow: 0 6px 16px rgba(61, 110, 224, 0.3);
-}
 .nav-right { display: flex; align-items: center; gap: 14px; }
 .nav-user { font-size: 13px; color: #4a5568; display: inline-flex; align-items: center; gap: 6px; }
 .nav-user em {
@@ -193,17 +158,6 @@ watch(() => route.path, refreshUser)
 .nav-link { color: #666; text-decoration: none; font-size: 14px; transition: color 0.2s; }
 .nav-link:hover { color: #4a90d9; }
 
-/* Footer */
-.footer {
-  text-align: center;
-  padding: 32px 20px;
-  color: #aaa;
-  font-size: 12px;
-  border-top: 1px solid #eee;
-  margin-top: 40px;
-  background: #fff;
-  flex: none;
-}
 .main { flex: 1 0 auto; width: 100%; }
 
 .workshop {
@@ -227,7 +181,6 @@ watch(() => route.path, refreshUser)
 .workshop .mode { padding:0; width:40px; order:-1 }
 .workshop .login { order:2; background:#ffcf56 }
 .workshop .nav-link:hover,.mode:hover { transform:translateY(-2px) }
-.workshop .footer { display:none }
 .dark .logo { color:#fff8de; text-shadow:0 2px 2px #202347 }
  :global(html:has(.workshop)) { scrollbar-gutter:auto }
 @media(max-width:650px){

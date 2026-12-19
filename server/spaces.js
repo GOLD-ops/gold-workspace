@@ -28,7 +28,14 @@ function createSpace(token, userId = null) {
 // 游客空间：按 token 查找，不存在则创建
 function getOrCreateSpaceByToken(token) {
   if (!token || typeof token !== 'string' || token.length < 8) return null;
-  return getSpaceByToken(token) || createSpace(token);
+  const space = getSpaceByToken(token);
+  if (!space) return createSpace(token);
+  if (!space.user_id) return space;
+  // 兼容此前已绑定账号的浏览器。退出后只返回独立的游客空间。
+  return db.transaction(() => {
+    db.prepare('UPDATE spaces SET token = ? WHERE id = ?').run(randomToken(), space.id);
+    return createSpace(token);
+  })();
 }
 
 // 正式用户空间：不存在则创建
@@ -44,7 +51,8 @@ function bindSpaceToUser(token, userId) {
     return { error: '该空间已绑定其他账号' };
   }
   if (space.user_id === userId) return { ok: true, space };
-  db.prepare('UPDATE spaces SET user_id = ? WHERE id = ?').run(userId, space.id);
+  if (getSpaceByUser(userId)) return { ok: false, error: '账号已有独立空间' };
+  db.prepare('UPDATE spaces SET user_id = ?, token = ? WHERE id = ?').run(userId, randomToken(), space.id);
   return { ok: true, space: getSpaceById(space.id) };
 }
 

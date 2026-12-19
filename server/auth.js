@@ -83,22 +83,8 @@ function userByToken(token) {
 }
 
 // 注册：始终创建普通用户（管理员由服务器端 .env 预设）
-function register(username, password, inviteCode, email = '', avatar = 'girl', townName = '') {
+function register(username, password, email = '', avatar = 'girl', townName = '') {
   if (!validResident(avatar, townName)) return { error: '请选择普通居民形象，昵称限 12 个汉字、字母、数字或下划线' };
-  const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-
-  if (count > 0) {
-    const requireInvite = db
-      .prepare(`SELECT value FROM settings WHERE key = 'invite_required'`)
-      .get();
-    const code = db.prepare(`SELECT value FROM settings WHERE key = 'invite_code'`).get();
-    if (requireInvite && requireInvite.value === '1') {
-      if (!inviteCode || inviteCode !== (code ? code.value : '')) {
-        return { error: '注册需要正确的邀请码' };
-      }
-    }
-  }
-
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) {
     return { error: '昵称已被占用，请换一个' };
   }

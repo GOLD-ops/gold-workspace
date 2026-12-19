@@ -13,12 +13,6 @@ const CODE_TTL_MS = 10 * 60 * 1000; // 验证码有效期 10 分钟
 const CODE_COOLDOWN_MS = 30 * 1000;
 const PURPOSE_TEXT = { register: '注册验证码', login: '登录验证码', reset: '重置密码验证码' };
 
-// 注册页公开配置：是否开启邀请码（不返回邀请码本身，避免泄露）
-router.get('/invite-config', (req, res) => {
-  const row = db.prepare(`SELECT value FROM settings WHERE key = 'invite_required'`).get();
-  res.json({ invite_required: row && row.value === '1' ? '1' : '0' });
-});
-
 function genCode() {
   return String(crypto.randomInt(100000, 1000000));
 }
@@ -105,7 +99,7 @@ router.post('/send-code', async (req, res) => {
 });
 
 router.post('/register', (req, res) => {
-  const { password, email, code, invite_code } = req.body || {};
+  const { password, email, code } = req.body || {};
   const pwd = String(password || '');
   const mail = String(email || '').trim().toLowerCase();
   if (!pwd) return res.status(400).json({ error: '密码不能为空' });
@@ -115,7 +109,7 @@ router.post('/register', (req, res) => {
   if (!valid) return res.status(400).json({ error: '验证码错误或已过期' });
 
   const name = genUsername(mail);
-  const r = auth.register(name, pwd, invite_code, mail, req.body.avatar, req.body.townName);
+  const r = auth.register(name, pwd, mail, req.body.avatar, req.body.townName);
   if (r.error) return res.status(400).json({ error: r.error });
   consumeCode(valid.id);
 
@@ -136,12 +130,12 @@ router.post('/login', (req, res) => {
   const r = auth.login(String(email || '').trim().toLowerCase(), String(password || ''));
   if (r.error) return res.status(400).json({ error: r.error });
   const token = auth.createSession(r.user.id);
-  let space = spaces.ensureUserSpace(r.user.id);
-  if (req.body.guest_token) {
+  let space = spaces.getSpaceByUser(r.user.id);
+  if (!space && req.body.guest_token) {
     const b = spaces.bindSpaceToUser(String(req.body.guest_token), r.user.id);
     if (b.ok) space = b.space;
   }
-  seedSpace(space.id);
+  seedSpace((space || spaces.ensureUserSpace(r.user.id)).id);
   res.json({ token, user: auth.publicUser(r.user) });
 });
 
@@ -157,12 +151,12 @@ router.post('/login-code', (req, res) => {
   consumeCode(valid.id);
 
   const token = auth.createSession(user.id);
-  let space = spaces.ensureUserSpace(user.id);
-  if (req.body.guest_token) {
+  let space = spaces.getSpaceByUser(user.id);
+  if (!space && req.body.guest_token) {
     const b = spaces.bindSpaceToUser(String(req.body.guest_token), user.id);
     if (b.ok) space = b.space;
   }
-  seedSpace(space.id);
+  seedSpace((space || spaces.ensureUserSpace(user.id)).id);
   res.json({ token, user: auth.publicUser(user) });
 });
 

@@ -427,7 +427,7 @@ async function checkRoomieForUser(u) {
 }
 
 async function checkForUser(u) {
-  const to = u.email;
+  const to = u.reminder_email ?? u.email;
   if (!to) return { sent: 0, skipped: true, reason: '未填写接收邮箱' };
   const transport = await createTransport();
   if (!transport) return { sent: 0, skipped: true, reason: '发信账号未配置' };

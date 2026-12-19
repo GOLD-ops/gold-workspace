@@ -2,7 +2,8 @@
   "name": "mytools-server",
   "version": "1.0.0",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test tests/town.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.3",

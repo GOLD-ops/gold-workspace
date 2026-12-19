@@ -1,0 +1,94 @@
+/* 小镇的门牌与窗景，静态书院和 Vue 工具共用。 */
+.interior {
+  --plum:#452d3c;
+  --wood:#89512d;
+  --binding:#be7944;
+  --parchment:#fff5d8;
+  --page:#fffcf1;
+  --ochre:#ffd462;
+  --shade:#d0a064;
+  --rule:#e4c598;
+  --leaf:#226859;
+  --leaf-wash:#d9efe0;
+  --desk-width:1184px;
+  --entry-height:112px;
+  --town-art:url(/goldvale.webp);
+  --sky:#95dafa;
+  --wash:linear-gradient(180deg,transparent 0%,#4820350d 29%,#27172b33 100%);
+  --edge:0 4px 0 var(--plum),0 9px 16px #31213b32;
+  min-height:100dvh;
+  isolation:isolate;
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+  color:var(--plum);
+}
+.interior.dark {
+  --town-art:url(/moonlight.webp);
+  --sky:#202043;
+  --wash:linear-gradient(#0e102319,#14153244);
+  --parchment:#f7e4bf;
+  --page:#fff4df;
+  --rule:#dcb989;
+  --leaf-wash:#d4e8d8;
+}
+.interior::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background-color:var(--sky);
+  background-image:var(--wash),var(--town-art);
+  background-size:cover;
+  background-position:center;
+}
+.interior .town-entry {
+  position:relative; z-index:10; display:grid; align-items:center;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  height:var(--entry-height); width:min(var(--desk-width),94%);
+  margin:0 auto; padding:0 2px 4px;
+}
+.interior .town-actions { display:flex; justify-self:end; align-items:center; gap:12px }
+.interior :is(.town-return,.town-light,.town-login) {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  height:40px; padding:0 16px; border:2px solid var(--plum); border-radius:11px;
+  color:var(--plum); background:#fff9e6; text-decoration:none; cursor:pointer;
+  box-shadow:inset 0 -3px #f0d4a1,0 3px var(--plum);
+  font:800 14px/1 "Microsoft YaHei",sans-serif;
+  transition:translate .16s,background-color .16s;
+}
+.interior .town-return { justify-self:start; padding-inline:12px 15px }
+.interior .town-return img { width:24px; height:24px; image-rendering:pixelated }
+.interior .town-light { width:40px; padding:0; font-size:22px }
+.interior .town-login { background:var(--ochre); box-shadow:inset 0 -3px #efa939,0 3px var(--plum) }
+.interior :is(.town-return,.town-light,.town-login):hover { translate:0 -2px; background:#ffe49b }
+.interior .town-sign {
+  display:flex; align-items:center; gap:14px;
+  font:1000 clamp(28px,3.2vw,42px)/1.25 "Microsoft YaHei",sans-serif;
+  letter-spacing:.075em;
+}
+.interior .town-sign strong {
+  font-weight:inherit; color:#fff4c5; -webkit-text-stroke:.105em #402a3c; paint-order:stroke fill;
+  text-shadow:0 .075em #edab40,0 .145em #402a3c,0 .2em .12em #41233955;
+}
+.interior .town-sign img { width:1.35em; height:1.35em; image-rendering:pixelated; filter:drop-shadow(0 3px #43233755) }
+.town-sign::after,.town-sign::before { content:"✦"; font-size:.65em; color:#ffd34b; -webkit-text-stroke:3px var(--plum); paint-order:stroke fill; text-shadow:0 3px var(--plum) }
+.town-sign::after { animation:lamp 3s infinite ease-in-out alternate }
+@keyframes lamp { to { color:#fff6b7; transform:scale(.78) rotate(16deg) } }
+.interior :focus-visible { outline:3px solid #20837a; outline-offset:3px }
+@media(max-width:800px){
+  .interior { --entry-height:88px }
+  .interior .town-sign { font-size:27px; gap:7px }
+  .town-sign::after,.town-sign::before { display:none }
+  .interior .town-actions { gap:7px }
+  .interior .identity span { max-width:12vw }
+}
+@media(max-width:570px){
+  .interior { --entry-height:76px }
+  .interior .town-entry { grid-template-columns:auto 1fr auto; gap:12px; width:94% }
+  .interior .town-sign { font-size:clamp(19px,5.45vw,25px); gap:5px; letter-spacing:.03em }
+  .interior .town-sign img { width:1.2em; height:1.2em }
+  .interior :is(.town-return,.town-light,.town-login) { height:34px; font-size:12px; padding:0 9px; border-radius:9px }
+  .interior :is(.town-return,.town-light) { width:35px; padding:0; font-size:19px }
+  .town-return span { display:none }
+  .interior .town-return img { width:21px; height:21px }
+}
+@media(max-width:370px){ .interior .town-sign img { display:none } }
+@media(prefers-reduced-motion:reduce){
+  .interior *,.interior *::before,.interior *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+}

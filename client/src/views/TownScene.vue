@@ -15,7 +15,7 @@
     </header>
     <button v-for="(place,i) in spots" :key="place.id" :ref="el=>pins[i]=el"
       class="pin" :class="{activity:place.game}" :hidden="!fallback"
-      :style="fallback?{left:((i%2)*44+28)+'%',top:42+Math.floor(i/2)*11+'%'}:{}"
+      :style="fallback?{left:((i%2)*44+28)+'%',top:39+Math.floor(i/2)*10+'%'}:{}"
       :aria-label="place.name" @click="activate(place)">
       <span v-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
       <span v-else class="sign"><img :src="place.iconPath" alt=""/>{{ place.name }}</span>
@@ -28,7 +28,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
       </button>
     </nav>
-    <dialog class="parchment" ref="card" aria-labelledby="cardTitle" @click.self="card.close()" @close="page=''">
+    <dialog class="parchment" :class="{arcade:page==='play'}" ref="card" aria-labelledby="cardTitle" @click.self="card.close()" @close="page=''">
       <article>
         <button class="close" aria-label="关闭" @click="card.close()">×</button>
         <template v-if="selected">
@@ -65,6 +65,7 @@
 import { ref,inject,onMounted,onUnmounted,computed } from 'vue'
 import {useResidents} from './residents'
 import TownGames from './TownGames.vue'
+import { games } from './arcade'
 import { townName } from '../tools'
 const props=defineProps({tools:Array,admin:Boolean})
 defineEmits(['journey'])
@@ -72,12 +73,9 @@ const night=inject('night')
 const canvas=ref(null),card=ref(null),fallback=ref(false),pins=[]
 const page=ref(''),selected=ref(null)
 const selectedGame=ref('')
-const activities=[
-  {id:'bells',name:'檐下听铃',u:8,v:64,door:[10,68]},
-  {id:'flowers',name:'花田拾忆',u:29,v:76,door:[29,77]},
-  {id:'fire',name:'流萤一瞬',u:61,v:85,door:[61,85]},
-  {id:'numbers',name:'乱序书简',u:90,v:75,door:[90,76]},
-].map(item=>({...item,game:true,iconPath:'/'+item.id+'.svg'}))
+const activities=games.map(({id,title,u,v})=>({
+  id,name:title,u,v,door:[Math.max(10,u),Math.max(68,v+1)],game:true,iconPath:'/'+id+'.svg'
+}))
 const spots=computed(()=>[...props.tools,...activities])
 let world
 const {total,online,neighbors,me,visibility}=useResidents(()=>world)
@@ -127,6 +125,8 @@ h1::before { transform:rotate(-10deg) }
 .control:last-child { padding:0 12px 3px }
 .control svg { width:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 dialog { width:min(92vw,422px); padding:0; color:inherit; border:3px solid; border-radius:22px; background:#fff9e6; box-shadow:0 6px #33263b }
+dialog.arcade { width:min(94vw,474px); max-height:92dvh; overflow-y:auto; overscroll-behavior:contain }
+dialog.arcade article { padding:18px clamp(14px,4vw,24px) 24px }
 dialog::backdrop { background:#15143466; backdrop-filter:blur(3px) }
 article { padding:26px 20px 22px }
 .close { position:absolute; top:12px; right:12px; width:34px; height:34px; background:#fff9e6; border:2px solid; border-radius:50%; font-size:23px }

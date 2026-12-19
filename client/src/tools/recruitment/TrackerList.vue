@@ -268,13 +268,11 @@ const countBy = computed(() => {
 
 const filtered = computed(() => {
   let list = props.companies
-  if (statusFilter.value === '未投递') {
-    // 未投递 = 还没有任何投递记录的公司；已有投递记录的不再进入该分类
-    list = props.companies.filter((c) => !c.applications.length)
-  } else if (statusFilter.value) {
+  if (statusFilter.value) {
     list = list
-      .map((c) => ({ ...c, applications: c.applications.filter((a) => a.status === statusFilter.value) }))
-      .filter((c) => c.applications.length)
+      .filter(c => c.applications.some(a => a.status === statusFilter.value) ||
+        (!c.applications.length && statusFilter.value === '未投递'))
+      .map(c => ({ ...c, applications: c.applications.filter(a => a.status === statusFilter.value) }))
   }
   if (q.value.trim()) {
     const k = q.value.trim().toLowerCase()
@@ -293,8 +291,8 @@ const filtered = computed(() => {
           ? c.applications.length ||
             (statusFilter.value === '未投递' &&
               !c.applications.length &&
-              [c.name, c.notes].join(' ').toLowerCase().includes(k))
-          : c.applications.length || [c.name, c.notes].join(' ').toLowerCase().includes(k)
+              [c.name, c.notes, c.referral_code].join(' ').toLowerCase().includes(k))
+          : c.applications.length || [c.name, c.notes, c.referral_code].join(' ').toLowerCase().includes(k)
       )
   }
   const arr = [...list]
@@ -789,7 +787,10 @@ async function doImport(mode) {
   }
   .tk-row-head { display: none; }
   .tl-cell-main { grid-area: main; }
-  .tk-row > div:nth-of-type(2) { display: none; } /* 内推码 */
+  .tk-row:has(.tl-code) { grid-template-areas: 'main' 'code' 'actions'; }
+  .tl-cell-code { grid-area: code; overflow-wrap: anywhere; }
+  .tl-cell-code:not(:has(.tl-code)) { display: none; }
+  .tl-cell-code::before { content: '内推码 '; color: var(--tk-muted); font-size: 12px; }
   .tl-actions { grid-area: actions; }
   .tl-app-area { padding: 8px 16px 12px; }
   .tl-app-row { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }

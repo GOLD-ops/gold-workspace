@@ -6,19 +6,10 @@
           v-for="t in tabs"
           :key="t.key"
           :class="{ active: view === t.key }"
+          :aria-current="view === t.key ? 'page' : undefined"
           @click="view = t.key"
         >
-          <svg
-            class="tk-tab-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path :d="t.icon" />
-          </svg>
+          <TownGlyph :name="t.key"/>
           {{ t.label }}
         </button>
       </div>
@@ -60,6 +51,7 @@
       v-if="appModal.open"
       :application="appModal.application"
       :company-id="appModal.companyId"
+      :initial-status="appModal.initialStatus"
       @close="appModal.open = false"
       @saved="onSaved"
       @notify="notify"
@@ -70,7 +62,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import TownGlyph from '../../ui/TownGlyph.vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { api } from '../../api'
 import './tracker.css'
 import TrackerList from './TrackerList.vue'
@@ -82,11 +75,11 @@ import CompanyModal from './CompanyModal.vue'
 import ApplicationModal from './ApplicationModal.vue'
 
 const tabs = [
-  { key: 'list', label: '列表', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
-  { key: 'kanban', label: '看板', icon: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z' },
-  { key: 'dashboard', label: '仪表盘', icon: 'M18 20V10M12 20V4M6 20v-6' },
-  { key: 'notes', label: '笔记库', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8' },
-  { key: 'settings', label: '设置', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
+  { key: 'list', label: '列表' },
+  { key: 'kanban', label: '看板' },
+  { key: 'dashboard', label: '仪表盘' },
+  { key: 'notes', label: '笔记库' },
+  { key: 'settings', label: '设置' },
 ]
 
 const view = ref('list')
@@ -98,9 +91,14 @@ const toastType = ref('')
 let toastTimer = null
 
 onMounted(reload)
+onUnmounted(() => clearTimeout(toastTimer))
 
 async function reload() {
-  companies.value = await api('/api/recruitment/companies')
+  try {
+    companies.value = await api('/api/recruitment/companies')
+  } catch (error) {
+    notify(error.message || '公司列表加载失败', 'error')
+  }
 }
 
 function openCompany(company = null) {
@@ -113,8 +111,9 @@ async function openApplication(application, companyId = null) {
     try {
       // 列表接口不含节点笔记，打开时拉取完整详情（含笔记）
       app = await api(`/api/recruitment/applications/${app.id}`)
-    } catch {
-      // 拉取失败时退回列表数据
+    } catch (error) {
+      notify(error.message || '投递详情加载失败，请重试', 'error')
+      return
     }
   }
   appModal.value = {
@@ -140,13 +139,9 @@ async function moveStatus({ id, status }) {
   try {
     if (typeof id === 'string' && id.startsWith('virtual-')) {
       const companyId = Number(id.slice(8))
-      const created = await api('/api/recruitment/applications', {
-        method: 'POST',
-        body: { company_id: companyId, status },
-      })
-      await reload()
-      notify(`已创建「${status}」投递记录，请补充岗位信息`)
-      openApplication(created)
+      if (status !== '未投递') {
+        appModal.value = { open: true, application: null, companyId, initialStatus: status }
+      }
       return
     }
     await api(`/api/recruitment/applications/${id}/status`, {

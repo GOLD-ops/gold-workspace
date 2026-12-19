@@ -32,7 +32,6 @@ function buildPrompt(fields, text) {
     month: '月份（格式如 2026-08）',
     boolean: '布尔（只回答"是"或"否"）',
     number: '数字',
-    month: '月份（格式如 2026-08）',
     category: '单选分类',
     multi: '多选分类（列出所有符合的选项，用逗号分隔）',
   };
@@ -47,11 +46,11 @@ function buildPrompt(fields, text) {
 文献全文："""${text}"""`;
 }
 
-async function processPaper(paperId, spaceId, fields) {
+async function processPaper({id:paperId, updatedAt, fields}, spaceId) {
   const paper = db
     .prepare('SELECT * FROM literature_papers WHERE id = ? AND space_id = ?')
     .get(paperId, spaceId);
-  if (!paper) return;
+  if (!paper || paper.updated_at !== updatedAt) return false;
   db.prepare('UPDATE literature_papers SET status = ?, error = ?, updated_at = ? WHERE id = ?').run(
     'analyzing',
     '',
@@ -75,6 +74,9 @@ async function processPaper(paperId, spaceId, fields) {
       namespace: 'lit',
       spaceId,
     });
+    // 调用 AI 期间可能已经删除文献、替换正文或手工保存了结果。
+    const current = db.prepare('SELECT status FROM literature_papers WHERE id = ? AND space_id = ?').get(paperId, spaceId);
+    if (current?.status !== 'analyzing') return false;
     const ts = nowIso();
     const tx = db.transaction(() => {
       for (const f of fields) {
@@ -105,7 +107,7 @@ async function processPaper(paperId, spaceId, fields) {
     );
     return true;
   } catch (e) {
-    db.prepare('UPDATE literature_papers SET status = ?, error = ?, updated_at = ? WHERE id = ?').run(
+    db.prepare("UPDATE literature_papers SET status = ?, error = ?, updated_at = ? WHERE id = ? AND status = 'analyzing'").run(
       'error',
       e.message || '分析失败',
       nowIso(),
@@ -119,15 +121,9 @@ async function runQueue(spaceId) {
   const q = queueFor(spaceId);
   if (q.running) return;
   q.running = true;
-  const fields = db
-    .prepare(
-      'SELECT field_key, label, type, description, options FROM literature_fields WHERE space_id = ? AND enabled = 1 ORDER BY sort, id'
-    )
-    .all(spaceId);
   try {
     while (q.queue.length) {
-      const id = q.queue.shift();
-      const ok = await processPaper(id, spaceId, fields);
+      const ok = await processPaper(q.queue.shift(), spaceId);
       if (ok) q.stats.done++;
       else q.stats.failed++;
     }
@@ -143,20 +139,27 @@ router.post('/start', (req, res) => {
   if (!ids.length) return res.status(400).json({ error: '请先选择要分析的文献' });
   const q = queueFor(req.spaceId);
   const valid = [];
-  for (const id of ids) {
+  const fields = db.prepare(
+    'SELECT field_key, label, type, description, options FROM literature_fields WHERE space_id = ? AND enabled = 1 ORDER BY sort, id'
+  ).all(req.spaceId);
+  if (!fields.length) {
+    return res.status(400).json({ error: '请先启用至少一个分析字段' });
+  }
+  for (const id of new Set(ids)) {
     const paper = db
       .prepare('SELECT * FROM literature_papers WHERE id = ? AND space_id = ?')
       .get(id, req.spaceId);
     if (!paper) continue;
-    if (paper.status === 'analyzing') continue;
+    if (paper.status === 'analyzing' || q.queue.some(task => task.id === id)) continue;
     if (paper.text_status !== 'text' && paper.text_status !== 'ocr') {
       return res.status(400).json({
         error: `「${paper.filename}」的文本尚未就绪，请稍后或先手动粘贴文本`,
       });
     }
-    valid.push(id);
+    valid.push({ id, updatedAt:paper.updated_at, fields });
   }
   if (!valid.length) return res.status(400).json({ error: '没有可分析的文献' });
+  if (!q.running) q.stats = { total: 0, done: 0, failed: 0 };
   q.stats.total += valid.length;
   q.queue.push(...valid);
   runQueue(req.spaceId).catch(() => {});
@@ -164,11 +167,13 @@ router.post('/start', (req, res) => {
 });
 
 router.get('/status', (req, res) => {
-  const q = queueFor(req.spaceId);
+  const q = queues.get(req.spaceId);
+  if (!q) return res.json({ running: false, queued: 0, total: 0, done: 0, failed: 0 });
   res.json({ running: q.running, queued: q.queue.length, ...q.stats });
 });
 
 module.exports = router;
 module.exports.resetAll = function resetAll() {
   db.prepare("UPDATE literature_papers SET status = 'pending', error = '' WHERE status = 'analyzing'").run();
+  db.prepare("UPDATE literature_papers SET text_status = 'failed', error = '提取中断，请重新上传或手动补充正文' WHERE text_status = 'pending'").run();
 };

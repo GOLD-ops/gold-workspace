@@ -20,6 +20,7 @@ router.get('/count', (req, res) => {
   prune(Date.now())
   res.json({ total: count.get().n, online: active.size })
 })
+router.use('/games', require('./games'))
 router.use(auth.requireAuth)
 router.post('/profile', (req, res) => {
   const { avatar, townName } = req.body || {}

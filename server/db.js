@@ -333,6 +333,10 @@ try {
 // 兼容旧库：users 补充节点提醒规则字段
 try {
   const cols = tableCols('users');
+  if (!cols.includes('reminder_email')) {
+    // NULL 表示沿用登录邮箱，空字符串表示用户已清空提醒地址。
+    db.exec('ALTER TABLE users ADD COLUMN reminder_email TEXT');
+  }
   if (!cols.includes('remind_enabled')) {
     db.exec("ALTER TABLE users ADD COLUMN remind_enabled INTEGER DEFAULT 1");
   }

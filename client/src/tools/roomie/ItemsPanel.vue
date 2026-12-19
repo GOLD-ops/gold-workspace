@@ -31,9 +31,9 @@
       <article v-for="item in filteredItems" :key="item.id" class="rm-inventory-row">
         <div class="rm-inventory-name"><b>{{ item.name }}</b><small>{{ item.category || '其他' }}</small></div>
         <div class="rm-stock-cell"><div class="rm-stock-copy"><b>{{ displayQuantity(item.quantity) }} {{ item.unit }}</b><span>常备 {{ displayQuantity(item.target_quantity) }} {{ item.unit }}</span></div><div class="rm-stock-track" :class="{ low: isLow(item) }"><span :style="{ width: stockPercent(item) }"></span></div></div>
-        <span>{{ displayQuantity(item.low_threshold) }} {{ item.unit }}</span>
-        <span>{{ purchaseModeLabel(item.purchase_mode) }}</span>
-        <span class="rm-owner" :class="{ unassigned: !purchaserId(item) }" :title="purchaserTitle(item)">
+        <span data-caption="提醒阈值">{{ displayQuantity(item.low_threshold) }} {{ item.unit }}</span>
+        <span data-caption="采购方式">{{ purchaseModeLabel(item.purchase_mode) }}</span>
+        <span data-caption="本次采购人" class="rm-owner" :class="{ unassigned: !purchaserId(item) }" :title="purchaserTitle(item)">
           <template v-if="purchaserId(item)">
             <span
               class="rm-avatar sm"
