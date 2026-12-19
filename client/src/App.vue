@@ -171,7 +171,6 @@ watch(() => route.path, refreshUser)
 .workshop .login { order:2; background:#ffcf56 }
 .workshop .nav-link:hover,.mode:hover { transform:translateY(-2px) }
 .dark .logo { color:#fff8de; text-shadow:0 2px 2px #202347 }
- :global(html:has(.workshop)) { scrollbar-gutter:auto }
 @media(max-width:650px){
  .workshop .logo { font-size:18px; gap:4px }
  .workshop .logo-mark { width:24px; height:24px }
@@ -183,14 +182,11 @@ watch(() => route.path, refreshUser)
 </style>
 
 <style>
-/* 全局基础重置与滚动条空间预留，避免导航栏跳动 */
+/* 全局基础重置 */
 html,
 body,
 #app {
   margin: 0;
   padding: 0;
-}
-html {
-  scrollbar-gutter: stable;
 }
 </style>

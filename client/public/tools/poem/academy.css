@@ -10,7 +10,7 @@ body.interior {
 }
 .interior.embedded::before,.embedded .town-entry { display:none }
 .interior.embedded { --academy-top:0px }
-.interior.embedded::after { top:calc(-1 * var(--entry-height)); width:100vw }
+.interior.embedded::after { top:calc(-1 * var(--entry-height)) }
 .interior .app :is(a,button,input,[id]) { scroll-margin-top:calc(var(--academy-top) + 94px) }
 .interior .hub-side { top:calc(var(--academy-top) + 94px) }
 .interior :is(.site-header,.app,.site-footer) { width:min(94%,var(--desk-width)); max-width:none; margin:0 auto }

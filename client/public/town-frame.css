@@ -31,8 +31,12 @@
   --rule:#dcb989;
   --leaf-wash:#d4e8d8;
 }
+/* 长页有滚动条时，给桌面正文左侧补等宽间距，让标题保持居中，窗景始终铺满视口。 */
+@media(min-width:801px) {
+  .app.interior { margin-inline-start:calc(100vw - 100%) }
+}
 .interior::before, .interior::after {
-  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  content:""; position:fixed; inset:0; width:100vw; z-index:-1; pointer-events:none;
   background-color:var(--sky);
   background-image:var(--wash),var(--town-art);
   background-size:cover;
