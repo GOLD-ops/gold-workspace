@@ -86,7 +86,7 @@
       </div>
     </div>
 
-    <div class="tk-settings-section tk-card">
+    <div class="tk-settings-section tk-card st-mail">
       <div class="st-mail-heading">
         <h4>邮件提醒</h4>
         <span v-if="resident && s.email">自动寄往注册邮箱 <bdi>{{ maskedEmail }}</bdi></span>
@@ -95,7 +95,7 @@
         <RouterLink :to="{ path: '/login', query: { redirect: $route.fullPath } }">登录</RouterLink>后，就能用注册邮箱接收提醒。
       </p>
       <p v-else-if="loaded && !s.email" class="tk-desc">这个账号没有注册邮箱，暂时无法接收提醒。</p>
-      <form v-else-if="s.email" @submit.prevent="saveSettings('mail')">
+      <form v-else-if="s.email" class="st-mail-form" @submit.prevent="saveSettings('mail')">
         <div class="st-rules">
           <section class="st-rule">
             <label>
@@ -502,6 +502,8 @@ async function clearAll() {
 .st-group:first-of-type { margin-top: 10px; }
 .tk-settings-section .tk-desc { margin: 7px 0 14px; line-height: 1.75; font-size: 13px; }
 .tk-desc a { color: var(--tk-blue); font-weight: bold; }
+.st-mail { container-type: inline-size; }
+.st-mail-form { display: grid; gap: 14px; }
 .st-mail-heading {
   display: flex;
   align-items: baseline;
@@ -518,6 +520,7 @@ async function clearAll() {
   gap: 14px;
 }
 .st-rule {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -587,13 +590,20 @@ async function clearAll() {
 }
 .st-rule fieldset input[type="number"] { width: 70px; text-align: center; }
 .st-rule fieldset select { width: 66px; background-position: right 6px center; padding-right: 21px; }
-.st-mail-btns { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.st-mail-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.st-mail-btns .tk-btn { justify-content: center; }
+@container (min-width: 800px) {
+  .st-mail-form { grid-template-columns: minmax(0, 1fr) max-content; }
+  .st-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-mail-btns { align-self: end; margin-bottom: 15px; }
+  .st-mail-btns .tk-btn:first-child { min-width: calc(6em + 32px); }
+}
 @media (max-width: 580px) {
   .st-rule { padding: 12px; }
   .st-mail-btns .tk-btn { flex: 1 1 auto; }
   .st-ai-save { width: 100%; padding-left: 0; justify-content: flex-end; }
 }
-@media (max-width: 389px) {
+@container (max-width: 275px) {
   .st-rule fieldset { gap: 5px; }
   .st-rule fieldset input[type="number"] { appearance: textfield; width: 49px; padding-inline: 4px; }
   .st-rule fieldset input::-webkit-inner-spin-button { appearance: none; }
