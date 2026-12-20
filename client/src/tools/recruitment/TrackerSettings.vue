@@ -100,9 +100,8 @@
               日程提醒
               <input v-model="s.remind_enabled" type="checkbox" role="switch" true-value="1" false-value="0" />
             </label>
-            <p>在笔试、面试等日程开始前提醒我。</p>
             <fieldset :disabled="s.remind_enabled !== '1'">
-              提前
+              <span><span class="st-schedule-context">笔试、面试</span>提前</span>
               <input v-model="s.remind_value" aria-label="提前多久" type="number" min="1" max="9999" required class="tk-input" />
               <select v-model="s.remind_unit" aria-label="提前时间单位" class="tk-select">
                 <option value="day">天</option>
@@ -111,25 +110,21 @@
               <input v-if="s.remind_unit === 'day'" v-model="s.remind_time" aria-label="当天发信时间" type="time" required class="tk-input" />
             </fieldset>
           </section>
-          <section class="st-rule st-follow">
+          <section class="st-rule">
             <label>
               <img src="/scroll.svg" alt="" width="28" height="28" />
               投递跟进
               <input v-model="s.silence_enabled" type="checkbox" role="switch" true-value="1" false-value="0" />
             </label>
-            <p>投递记录未更新时，提醒我跟进。</p>
             <fieldset :disabled="s.silence_enabled !== '1'">
-              每隔
+              未更新时，每隔
               <input v-model="s.silence_days" aria-label="跟进间隔天数" type="number" min="1" max="9999" required class="tk-input" />
               天提醒一次
             </fieldset>
           </section>
         </div>
         <section class="st-rule st-mailbox">
-          <div>
-            <strong><img src="/town-letter.png" alt="" width="32" height="28" />小镇信箱</strong>
-            <p>注册邮箱 <bdi>{{ maskedEmail }}</bdi></p>
-          </div>
+          <p><img src="/town-letter.png" alt="" width="28" height="28" />注册邮箱 <bdi :title="maskedEmail">{{ maskedEmail }}</bdi></p>
           <div class="st-mail-btns">
             <button type="button" class="tk-btn" :disabled="testing" @click="testMail">
               {{ testing ? '寄送中…' : '寄一封测试信' }}
@@ -506,42 +501,33 @@ async function clearAll() {
 .tk-settings-section .tk-desc { margin: 7px 0 14px; line-height: 1.75; font-size: 13px; }
 .tk-desc a { color: var(--tk-blue); font-weight: bold; }
 .st-mail { container: mail-settings / inline-size; }
-.st-mail-form { display: grid; gap: 14px; }
-.st-mail .st-mail-heading { margin: 0 0 12px; }
-.st-rules {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 14px;
-}
+.st-mail .st-mail-heading { margin: 0 0 16px; }
+.st-mail-form, .st-rules { display: grid; gap: 20px; }
 .st-rule {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
-  background: #fff4d6;
-  border: 1px solid #deb275;
-  border-radius: 7px;
-  padding: 14px 16px;
-  box-shadow: inset 0 2px #fff9e8, 0 2px #c6834533;
 }
-.st-rule.st-follow { background: #edf5dc; border-color: #aac18d; }
-.st-mailbox { background: #e5f3f5; border-color: #93bdbe; }
-.st-mailbox img { object-fit: contain; image-rendering: pixelated; }
-.st-mailbox bdi { color: var(--tk-blue); font-weight: bold; overflow-wrap: anywhere; }
-.st-rule label { cursor: pointer; }
-.st-rule label, .st-mailbox strong {
+.st-rule img { object-fit: contain; image-rendering: pixelated; }
+.st-rule label { cursor: pointer; width: fit-content; }
+.st-rule label, .st-mailbox p {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
+  margin: 0;
   color: var(--tk-text);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
+  white-space: nowrap;
 }
+.st-mailbox bdi { color: var(--tk-blue); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .st-rule [role="switch"] {
   appearance: none;
   display: grid;
   align-content: center;
-  margin: 0 0 0 auto;
+  margin: 0 0 0 5px;
   width: 41px;
   height: 23px;
   border: 2px solid #55393d;
@@ -563,15 +549,12 @@ async function clearAll() {
 .st-rule [role="switch"]:checked { background: #34947b; }
 .st-rule [role="switch"]:checked::before { justify-self: end; }
 .st-rule [role="switch"]:focus-visible { outline: 3px solid var(--tk-blue); outline-offset: 3px; }
-.st-rule p { margin: 9px 0 13px; line-height: 1.65; color: var(--tk-muted); font-size: 13px; }
-.st-rule fieldset, .st-mail-btns {
-  margin: auto 0 0;
-  padding: 11px 0 0;
-  border: none;
-  border-top: 1px dashed #9c6b405e;
-  min-width: 0;
-}
 .st-rule fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  color: var(--tk-muted);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -579,7 +562,7 @@ async function clearAll() {
   font-size: 13px;
   font-weight: 600;
 }
-.st-rule fieldset:disabled { opacity: .55; }
+.st-rule fieldset:disabled :is(input,select) { opacity: .6; }
 .st-rule fieldset :is(input,select) {
   height: 36px;
   min-width: 0;
@@ -587,35 +570,32 @@ async function clearAll() {
   font-size: 14px;
   font-weight: 700;
 }
-.st-rule fieldset input[type="number"] { width: 70px; text-align: center; }
+.st-rule fieldset input[type="number"] { width: 62px; text-align: center; }
 .st-rule fieldset select { width: 66px; background-position: right 6px center; padding-right: 21px; }
 .st-mail-btns { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; }
 .st-mail-btns .tk-btn { height: 36px; padding-inline: 8px; justify-content: center; white-space: nowrap; }
-@container mail-settings (min-width: 800px) {
-  .st-mail-form { grid-template-columns: minmax(0, 1fr) max(244px, 27%); }
-  .st-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container mail-settings (min-width: 580px) {
+  .st-rules { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
 }
-@container mail-settings (min-width: 480px) and (max-width: 799px) {
-  .st-mailbox { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-  .st-mailbox p { margin: 4px 0 0; }
-  .st-mail-btns { margin: 0; padding: 0; border: none; min-width: 210px; }
+@container mail-settings (min-width: 760px) {
+  .st-mail-form { grid-template-columns: minmax(0, 1fr) max(230px, 24%); }
+}
+@container mail-settings (min-width: 480px) and (max-width: 759px) {
+  .st-mailbox { flex-direction: row; align-items: center; justify-content: space-between; }
+  .st-mail-btns { min-width: 210px; }
 }
 @media (max-width: 580px) {
-  .st-rule { padding: 12px; }
   .st-ai-save { width: 100%; padding-left: 0; justify-content: flex-end; }
 }
-@container (max-width: 275px) {
+@container (max-width: 334px) {
   .st-rule fieldset { gap: 5px; }
   .st-rule fieldset input[type="number"] { appearance: textfield; width: 49px; padding-inline: 4px; }
   .st-rule fieldset input::-webkit-inner-spin-button { appearance: none; }
   .st-rule fieldset select { width: 58px; padding-left: 5px; }
   .st-rule fieldset input[type="time"] { padding-inline: 4px; }
 }
-@container (max-width: 228px) {
-  .st-rule fieldset { gap: 3px; }
-  .st-rule fieldset input[type="number"] { width: 42px; padding-inline: 2px; }
-  .st-rule fieldset select { width: 54px; background-position: right 3px center; padding-inline: 4px 17px; }
-  .st-rule fieldset input[type="time"] { padding-inline: 2px; }
+@container (max-width: 298px) {
+  fieldset:has(input[type="time"]) .st-schedule-context { display: none; }
 }
 .st-ai-layout {
   display: flex;
