@@ -1,10 +1,11 @@
 <template>
   <div>
     <div class="tk-settings-section tk-card">
-      <h4>AI 智能识别配置</h4>
+      <h4>AI 招聘信息识别</h4>
       <p class="tk-desc">
-        粘贴招聘文本自动识别并创建公司。支持 DeepSeek、OpenAI、Kimi 及任意 OpenAI 兼容接口；
-        {{ isAdmin ? '当前为全局配置，未单独配置的用户将回退使用该配置。' : '配置仅对当前账号/设备生效，不影响其他用户。' }}
+        粘贴招聘信息，AI 会提取公司和岗位。
+        <template v-if="isAdmin">你在这里设置全站默认服务。已填写个人 API Key 的居民仍使用自己的服务。</template>
+        <template v-else>默认使用小镇的 AI 服务。想用自己的服务，填好下方信息和 API Key 后保存即可。</template>
       </p>
       <div class="st-ai-layout">
         <div class="st-ai-fields">
@@ -86,104 +87,96 @@
     </div>
 
     <div class="tk-settings-section tk-card">
-      <h4>邮件提醒</h4>
-      <p class="tk-desc">
-        提醒邮件将发送到下方接收邮箱；「阶段提醒」会在面试、笔试等节点开始前按你设置的提前时间自动发送提醒；「沉默提醒」会在已投递记录超过设定天数仍无进展时自动提醒你跟进。
+      <div class="st-mail-heading">
+        <h4>邮件提醒</h4>
+        <span v-if="resident && s.email">自动寄往注册邮箱 <bdi>{{ maskedEmail }}</bdi></span>
+      </div>
+      <p v-if="!resident" class="tk-desc">
+        <RouterLink :to="{ path: '/login', query: { redirect: $route.fullPath } }">登录</RouterLink>后，就能用注册邮箱接收提醒。
       </p>
-
-      <div class="st-mail-row">
-        <div class="st-mail-field st-mail-email">
-          <div class="st-group-title">接收邮箱</div>
-          <input v-model="s.email" type="email" class="tk-input" placeholder="接收邮箱" />
-        </div>
-        <div class="st-mail-field st-mail-rule">
-          <div class="st-mail-title-line">
-            <label class="st-check" title="笔试、面试等环节前自动提醒">
-              <input
-                type="checkbox"
-                :checked="s.remind_enabled === '1'"
-                @change="s.remind_enabled = $event.target.checked ? '1' : '0'"
-              />
+      <p v-else-if="loaded && !s.email" class="tk-desc">这个账号没有注册邮箱，暂时无法接收提醒。</p>
+      <form v-else-if="s.email" @submit.prevent="saveSettings('mail')">
+        <div class="st-rules">
+          <section class="st-rule">
+            <label>
+              <img src="/bells.svg" alt="" width="28" height="28" />
+              日程提醒
+              <input v-model="s.remind_enabled" type="checkbox" role="switch" true-value="1" false-value="0" />
             </label>
-            <span class="st-group-title">阶段提醒</span>
-          </div>
-          <div class="st-remind-main">
-            <div class="st-remind-row">
-              <span class="st-remind-label">提前</span>
-              <input v-model="s.remind_value" type="number" min="1" class="tk-input st-remind-num" />
-              <SelectPicker v-model="s.remind_unit" :options="unitOptions" class="st-remind-unit-picker" />
-              <template v-if="s.remind_unit === 'day'">
-                <input v-model="s.remind_time" type="time" class="tk-input st-remind-time" />
-              </template>
-            </div>
-          </div>
-        </div>
-        <div class="st-mail-field st-mail-silence">
-          <div class="st-mail-title-line">
-            <label class="st-check" title="投递超过 N 天无进展时自动跟进">
-              <input
-                type="checkbox"
-                :checked="s.silence_enabled === '1'"
-                @change="s.silence_enabled = $event.target.checked ? '1' : '0'"
-              />
+            <p>在笔试、面试等日程开始前提醒我。</p>
+            <fieldset :disabled="s.remind_enabled !== '1'">
+              提前
+              <input v-model="s.remind_value" aria-label="提前多久" type="number" min="1" max="9999" required class="tk-input" />
+              <select v-model="s.remind_unit" aria-label="提前时间单位" class="tk-select">
+                <option value="day">天</option>
+                <option value="hour">小时</option>
+              </select>
+              <input v-if="s.remind_unit === 'day'" v-model="s.remind_time" aria-label="当天发信时间" type="time" required class="tk-input" />
+            </fieldset>
+          </section>
+          <section class="st-rule st-follow">
+            <label>
+              <img src="/scroll.svg" alt="" width="28" height="28" />
+              投递跟进
+              <input v-model="s.silence_enabled" type="checkbox" role="switch" true-value="1" false-value="0" />
             </label>
-            <span class="st-group-title">沉默提醒</span>
-          </div>
-          <input
-            v-model="s.silence_days"
-            type="number"
-            min="0"
-            class="tk-input st-silence-input"
-            placeholder="天数"
-            :disabled="s.silence_enabled !== '1'"
-          />
+            <p>投递、笔试或面试记录未更新时，提醒我跟进。</p>
+            <fieldset :disabled="s.silence_enabled !== '1'">
+              每隔
+              <input v-model="s.silence_days" aria-label="跟进间隔天数" type="number" min="1" max="9999" required class="tk-input" />
+              天提醒一次
+            </fieldset>
+          </section>
         </div>
         <div class="st-mail-btns">
-          <button class="tk-btn" @click="testMail">发送测试邮件</button>
-          <button class="tk-btn tk-btn-primary" @click="saveSettings('mail')">保存配置</button>
+          <button type="button" class="tk-btn" :disabled="testing" @click="testMail">
+            {{ testing ? '寄送中…' : '寄一封测试信' }}
+          </button>
+          <button type="submit" class="tk-btn tk-btn-primary" :disabled="savingMail">
+            {{ savingMail ? '保存中…' : '保存提醒' }}
+          </button>
         </div>
-      </div>
-    
-      <div class="st-remind-history">
+      </form>
+
+      <div v-if="resident && reminders.length" class="st-remind-history">
         <div class="st-remind-history-title">最近提醒记录</div>
-      <table class="st-table">
-        <thead>
-          <tr><th>提醒时间</th><th>公司</th><th>岗位</th><th>节点</th><th>类型</th><th>状态</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in reminders.slice(0, 20)" :key="r.id">
-            <td>{{ r.remind_at ? formatDateTime(r.remind_at) : '—' }}</td>
-            <td>{{ r.company }}</td>
-            <td>{{ r.position || '—' }}</td>
-            <td>{{ r.milestone_name || '—' }}</td>
-            <td>{{ r.kind === 'silence' ? '沉默提醒' : '阶段提醒' }}</td>
-            <td>
-              <span
-                v-if="r.sent"
-                class="st-sent"
-              >已发送</span>
-              <span
-                v-else-if="r.last_error"
-                class="st-failed"
-                :title="r.last_error"
-              >发送失败</span>
-              <span v-else class="st-pending">待发送</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+        <table class="st-table">
+          <thead>
+            <tr><th>提醒时间</th><th>公司</th><th>岗位</th><th>节点</th><th>类型</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in reminders.slice(0, 20)" :key="r.id">
+              <td>{{ r.remind_at ? formatDateTime(r.remind_at) : '—' }}</td>
+              <td>{{ r.company }}</td>
+              <td>{{ r.position || '—' }}</td>
+              <td>{{ r.milestone_name || '—' }}</td>
+              <td>{{ r.kind === 'silence' ? '投递跟进' : '日程提醒' }}</td>
+              <td>
+                <span
+                  v-if="r.sent"
+                  class="st-sent"
+                >已发送</span>
+                <span
+                  v-else-if="r.last_error"
+                  class="st-failed"
+                  :title="r.last_error"
+                >发送失败</span>
+                <span v-else class="st-pending">待发送</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { api, todayStr, formatDateTime, getStoredUser } from '../../api'
+import { ref, inject, computed, onMounted, onBeforeUnmount } from 'vue'
+import { api, todayStr, formatDateTime } from '../../api'
 import { confirmDialog } from '../../ui/confirm'
 import EditableSelect from '../../ui/EditableSelect.vue'
-import SelectPicker from './SelectPicker.vue'
 
 const emit = defineEmits(['reload', 'notify'])
 
@@ -224,10 +217,6 @@ const presetProviderOptions = [
   { value: 'openai', label: 'OpenAI' },
   { value: 'kimi', label: 'Kimi（Moonshot）' },
 ]
-const unitOptions = [
-  { value: 'day', label: '天' },
-  { value: 'hour', label: '小时' },
-]
 
 const s = ref({
   email: '',
@@ -248,7 +237,12 @@ const modelSelectOptions = computed(() =>
 const reminders = ref([])
 const pendingImport = ref(null)
 let lastProvider = 'deepseek'
-const isAdmin = computed(() => !!(getStoredUser() && getStoredUser().is_admin))
+const resident = inject('resident')
+const isAdmin = computed(() => !!resident.value?.is_admin)
+const loaded = ref(false)
+const testing = ref(false)
+const savingMail = ref(false)
+const maskedEmail = computed(() => s.value.email.replace(/^(.{1,2})[^@]*@/, '$1***@'))
 const showKey = ref(false)
 
 onMounted(async () => {
@@ -256,6 +250,7 @@ onMounted(async () => {
     const settings = await api('/api/recruitment/settings')
     if (disposed) return
     s.value = { ...s.value, ...settings }
+    loaded.value = true
   } catch (error) {
     emit('notify', error.message || '设置加载失败，请重试', 'error')
     return
@@ -266,6 +261,7 @@ onMounted(async () => {
   const preset = PRESETS[s.value.ai_provider] || {}
   if (!s.value.ai_base_url && preset.base) s.value.ai_base_url = preset.base
   if (!s.value.ai_model && preset.model) s.value.ai_model = preset.model
+  if (!resident.value) return
   loadReminders()
   // 每 60 秒自动刷新提醒记录，让「已发送」状态及时更新
   remindTimer = setInterval(loadReminders, 60000)
@@ -314,17 +310,26 @@ function applyProvider(provider) {
 
 const settingKeys = {
   ai: ['ai_provider', 'ai_base_url', 'ai_model', 'ai_api_key'],
-  mail: ['email', 'silence_days', 'silence_enabled', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time'],
+  mail: ['silence_days', 'silence_enabled', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time'],
 }
 
 async function saveSettings(scope) {
-  if (scope === 'mail' && !getStoredUser()) {
+  if (scope === 'mail' && !resident.value) {
     emit('notify', '游客请先登录后使用邮件提醒')
     return false
   }
+  if (scope === 'mail') {
+    if (savingMail.value) return
+    savingMail.value = true
+  }
   try {
     // 各组独立保存，也不覆盖其他组里尚未保存的编辑。
-    const keys = settingKeys[scope]
+    const keys = settingKeys[scope].filter(key => {
+      if (key === 'silence_days') return s.value.silence_enabled === '1'
+      if (key === 'remind_time' && s.value.remind_unit !== 'day') return false
+      if (key.startsWith('remind_') && key !== 'remind_enabled') return s.value.remind_enabled === '1'
+      return true
+    })
     const original = Object.fromEntries(keys.map(k => [k, s.value[k]]))
     const payload = { ...original }
     if (scope === 'ai') {
@@ -336,30 +341,27 @@ async function saveSettings(scope) {
       if (s.value[key] !== original[key] || result[key] === undefined) continue
       s.value[key] = key === 'ai_provider' && result[key] === 'custom' ? '' : result[key]
     }
-    emit('notify', '设置已保存')
+    if (scope === 'mail') loadReminders()
+    emit('notify', scope === 'mail' ? '提醒已保存' : '设置已保存')
     return true
   } catch (e) {
     emit('notify', e.message, 'error')
     return false
+  } finally {
+    if (scope === 'mail') savingMail.value = false
   }
 }
 
 async function testMail() {
+  if (testing.value) return
+  testing.value = true
   try {
     await api('/api/recruitment/settings/test-mail', { method: 'POST' })
-    emit('notify', '测试邮件已发送，请查收')
+    emit('notify', '测试信已寄往注册邮箱')
   } catch (e) {
-    emit('notify', e.message)
-  }
-}
-
-async function mailCheck() {
-  try {
-    const r = await api('/api/recruitment/settings/mail-check', { method: 'POST' })
-    emit('notify', r.skipped ? '提醒检查完成（尚未配置邮箱/SMTP）' : `提醒检查完成，本次发送 ${r.sent} 封`)
-    loadReminders()
-  } catch (e) {
-    emit('notify', e.message)
+    emit('notify', e.message, 'error')
+  } finally {
+    testing.value = false
   }
 }
 
@@ -368,7 +370,7 @@ async function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `秋招追踪器备份-${todayStr()}.json`
+  a.download = `求职事务所备份-${todayStr()}.json`
   a.click()
   URL.revokeObjectURL(a.href)
   emit('notify', '已导出 JSON 备份')
@@ -381,7 +383,7 @@ async function importFile(e) {
   try {
     const data = JSON.parse(await file.text())
     if (!data || !Array.isArray(data.companies)) {
-      throw new Error('文件不是有效的秋招追踪器备份')
+      throw new Error('文件不是有效的求职事务所备份')
     }
     pendingImport.value = { name: file.name, count: data.companies.length, data }
   } catch (err) {
@@ -498,94 +500,106 @@ async function clearAll() {
 }
 .st-group { margin-top: 16px; }
 .st-group:first-of-type { margin-top: 10px; }
-.st-mail-row {
+.tk-settings-section .tk-desc { margin: 7px 0 14px; line-height: 1.75; font-size: 13px; }
+.tk-desc a { color: var(--tk-blue); font-weight: bold; }
+.st-mail-heading {
   display: flex;
-  align-items: flex-end;
-  gap: 24px;
+  align-items: baseline;
+  gap: 4px 16px;
   flex-wrap: wrap;
+  margin-bottom: 12px;
 }
-.st-mail-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.st-mail-field .st-group-title { margin-bottom: 0; }
-.st-mail-title-line {
+.st-mail-heading h4 { margin: 0; }
+.st-mail-heading span { font-size: 12px; color: var(--tk-muted); overflow-wrap: anywhere; }
+.st-mail-heading bdi { color: var(--tk-blue); font-weight: bold; }
+.st-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.st-rule {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff4d6;
+  border: 1px solid #deb275;
+  border-radius: 7px;
+  padding: 14px 16px;
+  box-shadow: inset 0 2px #fff9e8, 0 2px #c6834533;
+}
+.st-rule.st-follow { background: #edf5dc; border-color: #aac18d; }
+.st-rule label {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-.st-mail-title-line .st-check {
-  font-weight: 400;
+  gap: 9px;
+  cursor: pointer;
   color: var(--tk-text);
+  font-size: 15px;
+  font-weight: 800;
 }
-.st-mail-email { flex: none; width: 200px; }
-.st-mail-rule { flex: none; width: auto; }
-.st-mail-silence { flex: none; width: 110px; }
-.st-mail-btns {
-  display: flex;
-  gap: 8px;
-  flex: none;
-  padding-bottom: 2px;
-  margin-left: auto;
-  padding-left: 14px;
+.st-rule [role="switch"] {
+  appearance: none;
+  display: grid;
+  align-content: center;
+  margin: 0 0 0 auto;
+  width: 41px;
+  height: 23px;
+  border: 2px solid #55393d;
+  border-radius: 6px;
+  background: #cebca3;
+  box-shadow: 0 2px #55393d;
+  cursor: pointer;
 }
-.st-silence-input { width: 100%; }
-.st-silence-input:disabled {
-  background: #f4f6f9;
-  color: #b6bdc9;
-  cursor: not-allowed;
+.st-rule [role="switch"]::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 1px solid #54383a;
+  border-radius: 3px;
+  background: #fffbed;
+  box-shadow: inset 0 -3px #f1d39a;
+  margin-inline: 2px;
 }
-.st-group-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--tk-muted);
-  margin-bottom: 8px;
-  letter-spacing: 0.02em;
-}
-.st-group-desc {
-  font-size: 12px;
-  color: var(--tk-faint);
-  margin: 0 0 10px;
-  line-height: 1.6;
-}
-.st-remind-main {
+.st-rule [role="switch"]:checked { background: #34947b; }
+.st-rule [role="switch"]:checked::before { justify-self: end; }
+.st-rule [role="switch"]:focus-visible { outline: 3px solid var(--tk-blue); outline-offset: 3px; }
+.st-rule p { margin: 9px 0 13px; line-height: 1.65; color: var(--tk-muted); font-size: 13px; }
+.st-rule fieldset {
+  margin: auto 0 0;
+  padding: 11px 0 0;
+  border: none;
+  border-top: 1px dashed #9c6b405e;
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: nowrap;
-}
-.st-check {
-  display: inline-flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--tk-text);
-  cursor: pointer;
-  white-space: nowrap;
 }
-.st-check input {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--tk-blue);
-  cursor: pointer;
+.st-rule fieldset:disabled { opacity: .55; }
+.st-rule fieldset :is(input,select) {
+  height: 36px;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 14px;
+  font-weight: 700;
 }
-.st-remind-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex-wrap: nowrap;
+.st-rule fieldset input[type="number"] { width: 70px; text-align: center; }
+.st-rule fieldset select { width: 66px; background-position: right 6px center; padding-right: 21px; }
+.st-mail-btns { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+@media (max-width: 580px) {
+  .st-rule { padding: 12px; }
+  .st-mail-btns .tk-btn { flex: 1 1 auto; }
+  .st-ai-save { width: 100%; padding-left: 0; justify-content: flex-end; }
 }
-.st-remind-label { font-size: 12px; color: var(--tk-muted); white-space: nowrap; }
-.st-remind-num,
-.st-remind-unit,
-.st-remind-time {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  line-height: 28px;
+@media (max-width: 389px) {
+  .st-rule fieldset { gap: 5px; }
+  .st-rule fieldset input[type="number"] { appearance: textfield; width: 49px; padding-inline: 4px; }
+  .st-rule fieldset input::-webkit-inner-spin-button { appearance: none; }
+  .st-rule fieldset select { width: 58px; padding-left: 5px; }
+  .st-rule fieldset input[type="time"] { padding-inline: 4px; }
 }
-.st-remind-num { width: 46px; }
-.st-remind-unit { width: 60px; }
-.st-remind-time { width: 78px; }
 .st-ai-layout {
   display: flex;
   align-items: flex-end;
@@ -627,7 +641,7 @@ async function clearAll() {
 .st-remind-history {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px dashed #e4e9f1;
+  border-top: 1px dashed var(--tk-border);
 }
 .st-remind-history-title {
   font-size: 13px;

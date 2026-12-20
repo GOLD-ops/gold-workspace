@@ -203,7 +203,7 @@ body:has(.interior) .cf-dialog .danger { background:#ffad8f }
   .interior .main .db-kpi:first-child { grid-column:1/-1 }
   .interior .tk .db-range-pop { width:min(94vw,540px); max-height:68dvh; overflow:auto; right:0 }
   .interior .tk .db-calendars { flex-wrap:wrap; justify-content:center }
-  .interior .main :is(.st-mail-row,.st-mail-btns,.st-actions,.nt-new-foot,.tl-actions,.am-ai-actions,.cm-ai-actions) { flex-wrap:wrap }
+  .interior .main :is(.st-actions,.nt-new-foot,.tl-actions,.am-ai-actions,.cm-ai-actions) { flex-wrap:wrap }
 }
 @media(max-width:640px){
   .app.interior { --desk-radius:7px }
@@ -215,7 +215,7 @@ body:has(.interior) .cf-dialog .danger { background:#ffad8f }
   .interior .main .room-welcome span { flex:1; min-width:125px; text-align:left }
   .interior .room-welcome .rm-btn { padding-inline:8px }
   .interior .main :is(.am-ai-hint,.cm-ai-hint) { flex-basis:100%; line-height:1.6 }
-  .interior .tk :is(.st-ai-fields,.st-ai-fields .tk-field,.st-mail-field,.st-password,.esx) { width:100%; max-width:100%; min-width:0; flex:none }
+  .interior .tk :is(.st-ai-fields,.st-ai-fields .tk-field,.st-password,.esx) { width:100%; max-width:100%; min-width:0; flex:none }
   .interior .main .st-ai-fields { gap:14px }
   .interior .main .tl-toolbar-area { padding:12px }
   .interior .main .tl-sort-picker { flex:1; min-width:95px; width:auto }

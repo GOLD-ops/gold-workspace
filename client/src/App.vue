@@ -73,7 +73,7 @@ const isTool = computed(() => !!building.value)
 watch(() => route.path, () => {
   // 登录页的注册、找回密码共用一个路由，由页面按当前表单更新标题。
   if (route.name === 'login') return
-  document.title = isTool.value ? building.value.title + ' · ' + townName : townName
+  document.title = isTool.value ? building.value.name + ' · ' + townName : townName
 }, { immediate: true })
 const townStyle = computed(() => {
   const { preview, path } = landscape(night.value)

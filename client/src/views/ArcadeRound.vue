@@ -1,57 +1,62 @@
 <template>
   <section class="round">
-    <p class="notice" aria-live="polite">{{ message }}</p>
-    <template v-if="id==='boat'">
-      <div class="river">
-        <div v-if="phase==='show'" class="cargo" :style="{fontSize:cards.length>10?'17px':'25px'}">{{ cards.join('') }}</div>
-        <div v-else class="cargo answer">{{ digits || (phase==='input'?'从最后一位开始':'逆水行舟') }}</div>
-        <img src="/boat.svg" alt="" :class="{sail:phase==='show',gone:phase==='input'}">
+    <div class="stage arcade-art" :data-scene="id" :class="{ padOpen:id==='boat' && phase==='input', long:id==='boat' && cards.length>24 }">
+      <div v-if="phase==='idle' && best!=null" class="best" :title="'个人最佳 · '+game.metric">
+        <img src="/star.svg" alt="">最佳{{ id==='tea'?'误差':'' }} {{ formatScore(id,best) }}
       </div>
-      <div class="pad" v-if="phase==='input'">
-        <button v-for="n in 9" :key="n" @click="type(n)">{{ n }}</button>
-        <button @click="erase" aria-label="退一位">退格</button>
-        <button @click="type(0)">0</button>
-        <button class="ok" :disabled="digits.length!==cards.length" @click="submitDigits">确定</button>
+      <template v-if="id==='boat'">
+        <img src="/boat.svg" alt="" class="boat" :class="{sail:phase==='show',gone:phase==='input'}">
+        <div v-if="phase==='show'" class="cargo">{{ cards.join('') }}</div>
+        <div v-else-if="phase==='input'" class="cargo answer">{{ digits }}<span>{{ '·'.repeat(cards.length-digits.length) }}</span></div>
+      </template>
+      <div v-else-if="id==='tea'" class="cup" :class="{brewing:phase==='input'}">
+        <img src="/tea.svg" alt="茶盏">
       </div>
-    </template>
-    <template v-else-if="id==='tea'">
-      <div class="teahouse">
-        <div class="lantern"></div>
-        <img src="/tea.svg" alt="茶盏" :class="{brewing:phase==='input'}">
-        <strong>{{ phase==='input'?'静候茶香…':'三秒一盏' }}</strong>
+      <div v-else-if="id==='windows'" class="windows" :style="{'--cols':Math.sqrt(panes.length)}">
+        <button v-for="(v,i) in panes" :key="i" :disabled="phase!=='input'" @click="pick(i)"
+          :class="{blackout:phase==='dark',target:phase==='done' && i===changed,wrong:wrong===i}"
+          :aria-label="'第'+(i+1)+'扇窗，'+(phase==='dark'?'熄灯':patterns[v])">
+          <span :class="'lamp l'+v"><i></i></span>
+        </button>
       </div>
-      <div class="cups">
-        <div v-for="n in 3" :key="n">
-          第{{ ['一','二','三'][n-1] }}盏
-          <b>{{ samples[n-1] == null ? '—' : seconds(samples[n-1])+' 秒' }}</b>
-          <small v-if="samples[n-1] != null">{{ deviation(samples[n-1]) }}</small>
-        </div>
+      <div v-else-if="id==='bells'" class="bells">
+        <button v-for="(note,i) in notes" :key="note" :style="{'--color':colors[i]}" :class="{lit:lit===i}"
+          :disabled="phase!=='input'" @click="pick(i)"><span>{{ note }}</span></button>
       </div>
-      <button class="primary" v-if="phase==='wait'||phase==='input'" @click="tea">{{ phase==='input'?'出汤':'开始泡茶' }}</button>
-    </template>
-    <div v-else-if="id==='windows'" class="windows" :style="{'--cols':Math.sqrt(panes.length)}">
-      <button v-for="(v,i) in panes" :key="i" :disabled="phase!=='input'" @click="pick(i)"
-        :class="{blackout:phase==='dark',target:phase==='done'&&i===changed,wrong:wrong===i}"
-        :aria-label="'第'+(i+1)+'扇窗，'+(phase==='dark'?'熄灯':patterns[v])">
-        <span :class="'lamp l'+v"><i></i></span>
+      <button v-else-if="id==='fire'" class="fire" :class="{ready:phase==='input',waiting:phase==='show'}"
+        :disabled="!['show','input'].includes(phase)" :aria-label="phase==='input'?'萤火虫亮了，快点':'等待萤火虫发光'" @click="react">
+        <img src="/fire.svg" alt="">
       </button>
+      <div v-else class="garden">
+        <button v-for="(_,i) in 16" :key="i" :disabled="phase!=='input'||picked.includes(i)" :aria-label="'第'+(i+1)+'格'"
+          :class="{picked:picked.includes(i),bloom:bloom(i),wrong:wrong===i}" @click="pick(i)">
+          <img v-if="bloom(i)||picked.includes(i)" src="/flowers.svg" alt="">
+          <span v-else></span>
+        </button>
+      </div>
     </div>
-    <div v-else-if="id==='bells'" class="bells">
-      <button v-for="(note,i) in notes" :key="note" :style="{background:colors[i]}" :class="{lit:lit===i}" :disabled="phase!=='input'" @click="pick(i)">{{ note }}</button>
+
+    <div v-if="timed" class="samples" :aria-label="'已完成 '+samples.length+' 次，共 3 次'">
+      <span v-for="(_,i) in 3" :key="i" :class="{filled:samples[i]!=null,active:!idle && samples.length===i}">
+        <template v-if="samples[i]!=null">{{ id==='tea'?seconds(samples[i])+' 秒':samples[i]+' 毫秒' }}</template>
+      </span>
     </div>
-    <button v-else-if="id==='fire'" class="fire" :class="{ready:phase==='input'}" :disabled="!['show','input'].includes(phase)" @click="react">
-      <i></i>{{ phase==='input'?'亮了，快点！':phase==='show'?'等萤火虫亮起来':'萤火虫在休息' }}
-    </button>
-    <div v-else class="garden">
-      <button v-for="(_,i) in 16" :key="i" :disabled="phase!=='input'||picked.includes(i)" :aria-label="'第'+(i+1)+'格'"
-        :class="{picked:picked.includes(i),bloom:bloom(i),wrong:wrong===i}" @click="pick(i)">
-        <img v-if="bloom(i)||picked.includes(i)" src="/flowers.svg" alt="">
-        <span v-else>·</span>
-      </button>
+    <p class="notice" role="status">
+      <b v-if="progress">{{ progress }}</b>
+      <span>{{ help ? game.tip : status }}</span>
+    </p>
+    <div v-if="id==='boat' && phase==='input'" class="pad">
+      <button v-for="n in 9" :key="n" @click="type(n)">{{ n }}</button>
+      <button @click="erase" aria-label="退一位">退格</button>
+      <button @click="type(0)">0</button>
+      <button class="ok" :disabled="digits.length!==cards.length" @click="submitDigits">确定</button>
     </div>
-    <button v-if="idle" class="primary" @click="begin">{{ phase==='done'?'再来一次':'开始挑战' }}</button>
-    <div v-else class="progress">{{ progress }}</div>
-    <small v-if="offline" class="offline">本局只计个人最佳，暂未同步到小镇榜。</small>
+    <div v-else-if="idle || id==='tea'" class="actions">
+      <button v-if="idle" class="tool help" aria-label="玩法" title="玩法" :aria-pressed="help" @click="help=!help">?</button>
+      <button class="arcade-primary" :disabled="!idle && !['wait','input'].includes(phase)" @click="idle?begin():tea()">{{ actionText }}</button>
+      <button v-if="idle" class="tool" aria-label="小镇榜" title="小镇榜" @click="emit('rank')"><img src="/laurel.svg" alt=""></button>
+    </div>
+    <small v-if="offline" class="offline">本局仅记个人最佳</small>
   </section>
 </template>
 
@@ -60,29 +65,42 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api'
 import { formatScore, practice } from './arcade'
 
-const props = defineProps({ game:Object, resident:Boolean })
-const emit = defineEmits(['result'])
+const props = defineProps({ game:Object, resident:Boolean, best:Number })
+const emit = defineEmits(['result','rank'])
 const { id, timed } = props.game
 const notes = ['宫','商','角','徵','羽']
 const colors = ['#ff9481','#ffc852','#86cfad','#85bff2','#cca2ea']
 const patterns = ['橙色菱花','蓝色圆月','粉色花瓣','绿色十字']
-const phase = ref('idle'), message = ref(props.game.tip), round = ref(0)
+const phase = ref('idle'), message = ref(''), round = ref(0)
 const cards = ref([]), picked = ref([]), samples = ref([]), digits = ref('')
 const changed = ref(-1), wrong = ref(-1), lit = ref(-1), offline = ref(false)
 const idle = computed(() => ['idle','done'].includes(phase.value))
+const help = ref(false)
+const actionText = computed(() => {
+  if (phase.value==='loading') return '准备中…'
+  if (phase.value==='saving') return '记分中…'
+  if (phase.value==='done') return '再来一次'
+  if (id!=='tea') return '开始挑战'
+  if (phase.value==='input') return '出汤'
+  return phase.value==='wait'?'下一盏':'开始泡茶'
+})
+const status = computed(() => {
+  if (phase.value==='idle') return props.game.prompt
+  if (['loading','saving'].includes(phase.value)) return id==='tea'?'':actionText.value
+  if (id==='fire' && phase.value==='input') return '亮了，快点！'
+  return message.value
+})
 const progress = computed(() => {
-  if (phase.value==='loading') return '正在准备…'
-  if (phase.value==='saving') return '正在记分…'
-  if (timed) return '第 '+(samples.value.length+1)+' / 3 次'
-  if (id==='boat') return '第 '+(round.value+1)+' 轮　'+digits.value.length+' / '+cards.value.length+' 位'
-  if (id==='windows') return '第 '+(round.value+1)+' 轮'
-  return '第 '+(round.value+1)+' 轮　'+picked.value.length+' / '+cards.value.length
+  if (timed || idle.value || ['loading','saving','success'].includes(phase.value)) return ''
+  const label = '第 '+(round.value+1)+' 轮'
+  if (phase.value!=='input' || ['windows','boat'].includes(id)) return label
+  return label+' · '+picked.value.length+'/'+cards.value.length
 })
 const panes = computed(() => {
   if (!cards.value.length) return [0,2,1,3,1,0,2,3,0]
   return cards.value.map((v,i) => i===changed.value && ['input','done','saving','success'].includes(phase.value) ? (v+1)%4 : v)
 })
-const bloom = i => ['show','done'].includes(phase.value) && cards.value.includes(i)
+const bloom = i => phase.value==='idle' ? [1,7,12].includes(i) : ['show','done'].includes(phase.value) && cards.value.includes(i)
 let timer,dim,audio,start,session,serial=0
 function clear() {
   clearTimeout(timer)
@@ -96,7 +114,7 @@ function stop(text) {
   message.value=text
 }
 function visibility() {
-  if (document.hidden && !idle.value) stop('已离开挑战画面，回来后可以重新开始。')
+  if (document.hidden && !idle.value) stop('挑战已中断')
 }
 onMounted(() => {
   window.addEventListener('keydown',keyboard)
@@ -123,6 +141,7 @@ async function send(action,body) {
 async function begin() {
   const token = ++serial
   clear()
+  help.value=false
   phase.value='loading'
   picked.value=[]
   samples.value=[]
@@ -147,7 +166,7 @@ async function begin() {
   if (id==='fire') waitForLight()
   else if (id==='tea') {
     phase.value='wait'
-    message.value='准备好了就开始，凭感觉泡 3 秒。'
+    tea()
   } else show(data || practice(id,0))
 }
 
@@ -170,13 +189,13 @@ async function won(answer) {
   if (token!==serial) return
   emit('result',id,score)
   if (timed) {
-    stop((id==='tea'?'三盏茶，平均误差 ':'平均反应时间 ')+(id==='tea'?seconds(score)+' 秒':formatScore(id,score)))
+    stop(props.game.metric+' '+formatScore(id,score))
     return
   }
   round.value++
   if (round.value===100) return stop('百轮全通！本次纪录 '+formatScore(id,score))
   phase.value='success'
-  message.value='答对了！已通过 '+formatScore(id,score)+'。'
+  message.value='答对了 · '+formatScore(id,score)
   timer=setTimeout(()=>show(next || practice(id,round.value,cards.value)),850)
 }
 
@@ -187,34 +206,34 @@ function show(data) {
   digits.value=''
   phase.value='show'
   if (id==='boat') {
-    message.value='看清这 '+cards.value.length+' 位数字，等小舟漂走。'
+    message.value='记住这串数字'
     timer=setTimeout(()=>{
       phase.value='input'
-      message.value='倒着写下刚才的数字。'
+      message.value='从最后一位开始输入'
     },1800+cards.value.length*220)
   } else if (id==='windows') {
-    message.value='留心每一盏窗灯。'
+    message.value='记住窗灯'
     timer=setTimeout(()=>{
       phase.value='dark'
-      message.value='风吹灯灭…'
+      message.value='灯灭了…'
       timer=setTimeout(()=>{
         phase.value='input'
         message.value='哪扇窗换了灯？'
       },560)
     },Math.max(950,2550-round.value*95))
   } else if (id==='flowers') {
-    message.value='留心花开的位置。'
+    message.value='记住花的位置'
     timer=setTimeout(()=>{
       phase.value='input'
-      message.value='刚才哪些格子开过花？'
+      message.value='点出刚才的花'
     },Math.max(700,2000-70*round.value))
   } else {
-    message.value='听一听，记住亮铃的顺序。'
+    message.value='记住铃声顺序'
     let i=0
     function next() {
       if (i===cards.value.length) {
         phase.value='input'
-        message.value='轮到你了，按顺序敲响它们。'
+        message.value='按顺序敲铃'
       } else {
         ring(cards.value[i++])
         timer=setTimeout(next,595)
@@ -239,7 +258,7 @@ function keyboard(e) {
 function submitDigits() {
   if (phase.value!=='input'||digits.value.length!==cards.value.length) return
   const answer=[...cards.value].reverse().join('')
-  if (digits.value!==answer) return stop('纸舟上是 '+cards.value.join('')+'，倒过来是 '+answer+'。')
+  if (digits.value!==answer) return stop('正确倒序 · '+answer)
   won([...digits.value].map(Number))
 }
 function pick(i) {
@@ -273,7 +292,7 @@ function ring(i) {
 
 function waitForLight() {
   phase.value='show'
-  message.value='准备好了吗？请等它发光。'
+  message.value='等它发光…'
   timer=setTimeout(()=>{
     phase.value='input'
     start=performance.now()
@@ -290,7 +309,7 @@ const seconds = ms => (ms/1000).toFixed(3)
 const deviation = ms => ms===3000?'分毫不差':(ms>3000?'晚了 ':'早了 ')+seconds(Math.abs(ms-3000))+' 秒'
 function tea() {
   if (phase.value==='wait') {
-    message.value='凭感觉等 3 秒，再点「出汤」。'
+    message.value='默数 3 秒…'
     phase.value='input'
     start=performance.now()
   } else if (phase.value==='input') {
@@ -298,55 +317,73 @@ function tea() {
     if (ms>120000) return stop('茶凉了，再泡一盏吧。')
     samples.value.push(ms)
     if (samples.value.length===3) return won(samples.value)
-    message.value='这一盏 '+seconds(ms)+' 秒，'+deviation(ms)+'。'
+    message.value=deviation(ms)
     phase.value='wait'
   }
 }
 </script>
 
 <style scoped>
-.round { color:#462e39; margin-top:12px }
-.notice { min-height:3.3em; display:grid; place-items:center; margin:8px 0 12px; line-height:1.65; overflow-wrap:anywhere; color:#784529 }
-button { font:inherit; cursor:pointer; font-weight:800; color:inherit; border:2px solid #462e39; border-radius:5px; box-shadow:0 3px #573742; background:#fff4d3; touch-action:manipulation }
+.round { color:#462e39 }
+button { font:inherit; cursor:pointer; font-weight:800; color:inherit; padding:0; border:2px solid #462e39; border-radius:6px; box-shadow:0 3px #573742; background:#fff8e2; touch-action:manipulation }
 button:disabled { cursor:default; opacity:1 }
 button:active:not(:disabled) { translate:0 2px; box-shadow:none }
-button:hover:not(:disabled) { filter:brightness(1.06) }
-.primary,.progress { margin-top:16px; width:100%; min-height:44px; font-size:16px; font-weight:800 }
-.primary { background:#ffd35f; box-shadow:inset 0 3px #fff19c,inset 0 -4px #eb983a,0 3px #482838 }
-.progress { display:grid; place-items:center; color:#785037; min-height:24px; font-size:14px }
-.offline { display:block; color:#90412b; margin-top:12px }
-.river,.teahouse,.fire,.windows { width:100%; border:3px solid #502d3d; border-radius:6px; overflow:hidden; position:relative }
-.river { background:linear-gradient(#a2dff6 49%,#f8e6a8 49% 54%,#6fc1bf 54% 79%,#52a5ae 79%); padding:10px; min-height:130px }
-.river::before,.river::after { content:""; position:absolute; bottom:23px; left:9%; height:4px; width:31px; background:#c4fff1; box-shadow:24px 10px #82d6ce,70px -7px #fffbea,13px -13px #b8f6ec }
-.river::after { left:73%; bottom:31px }
-.river img { position:absolute; left:calc(50% - 37px); bottom:4px; width:74px; image-rendering:pixelated }
-.river img.sail { animation:sail 2.5s ease-in-out infinite alternate }
-.river .gone { transform:translateX(300px); transition:transform .52s }
-@keyframes sail { from{ transform:translate(-65%,0) } to{ transform:translate(65%,-3px) } }
-.cargo { position:relative; z-index:1; display:inline-block; min-width:45%; max-width:100%; overflow-wrap:anywhere; padding:7px 10px; border:2px solid; border-radius:4px; background:#fffce3; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.22em }
-.answer { font-size:18px; letter-spacing:.1em }
-.pad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px auto 2px }
-.pad button { height:clamp(36px,6svh,46px); font-size:17px }
+button:hover:not(:disabled) { filter:brightness(1.05) }
+.stage { position:relative; display:grid; place-items:center; width:100%; min-height:145px; aspect-ratio:2/1; isolation:isolate; border:2px solid #502d3d; border-radius:8px; box-shadow:0 3px #ca9153; overflow:hidden; container-type:inline-size }
+.stage[data-scene=windows],.stage[data-scene=flowers] { min-height:209px; aspect-ratio:1.68/1 }
+.stage.padOpen { min-height:94px; aspect-ratio:3.55/1 }
+.stage.long:has(.cargo) { aspect-ratio:auto; padding-block:5px }
+.stage.long .cargo { margin-block:0; font-size:clamp(15px,4cqw,19px) }
+.best { position:absolute; left:8px; top:8px; z-index:2; display:flex; align-items:center; gap:5px; background:#352439da; color:#fff6ce; border:1px solid #ffefa657; border-radius:5px; padding:4px 8px; font-size:12px; font-variant-numeric:tabular-nums }
+.best img { width:16px; height:16px; image-rendering:pixelated }
+.stage:is([data-scene=windows],[data-scene=flowers],[data-scene=bells]) .best { top:auto; left:auto; bottom:7px }
+.notice { min-height:24px; line-height:1.6; margin:16px 0 0; color:#61402f; font-size:15px; font-weight:600; overflow-wrap:anywhere; text-wrap:balance }
+.notice b { color:#1a7165; white-space:nowrap; margin-right:.7em; font-size:14px }
+.actions { display:flex; justify-content:center; gap:10px; margin-top:14px }
+.actions .arcade-primary { flex:1; max-width:calc(100% - 112px) }
+.tool { flex:0 0 46px; display:grid; place-items:center; height:46px; box-shadow:inset 0 -3px #ecd09e,0 3px #593441 }
+.tool img { width:25px; height:25px; image-rendering:pixelated }
+.help { font:bold 23px/1 Consolas,monospace }
+.help[aria-pressed=true] { background:#bfe6d7 }
+.offline { display:block; margin-top:12px; color:#90412b }
+.cargo,.samples { font-variant-numeric:tabular-nums }
+.samples { display:grid; grid-template-columns:repeat(3,1fr); align-items:center; gap:8px; height:24px; margin:13px auto 0; max-width:330px }
+.samples span { display:flex; flex-direction:column; align-items:center; gap:4px; color:#206456; font-size:13px; font-weight:800; line-height:1 }
+.samples span::after { content:""; width:67%; height:5px; border-radius:2px; background:#e2c99d }
+.samples .active::after { background:#e99d38 }
+.samples .filled::after { background:#42a08a }
+.samples+.notice { margin-top:7px }
+.boat { position:absolute; width:20%; left:40%; bottom:12%; image-rendering:pixelated; filter:drop-shadow(0 4px #23304354) }
+.boat.sail { animation:sail 2.5s ease-in-out infinite alternate }
+.boat.gone { transform:translateX(360%); transition:transform .52s }
+@keyframes sail { from{ transform:translate(-72%,0) } to{ transform:translate(72%,-3px) } }
+.cargo { z-index:1; align-self:start; margin-top:4%; max-width:95%; overflow-wrap:anywhere; padding:6px 13px 6px 17px; color:#392437; border:2px solid; border-radius:5px; background:#fff9df; box-shadow:0 3px #704735; font:bold clamp(20px,7cqw,30px)/1.25 Consolas,monospace; letter-spacing:.14em }
+.cargo.answer { align-self:center; margin:4px 0 }
+.cargo span { color:#b68457 }
+.pad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px }
+.pad button { min-height:clamp(35px,6svh,46px); font-size:17px; background:#fffbed }
 .pad .ok { background:#a8e5bf }
 .pad .ok:disabled { background:#e7dabf; color:#785b4f }
-.teahouse { background:linear-gradient(#29355f 0%,#5f6593 70%,#a4613e 70% 74%,#713f35 74%); min-height:146px; color:#ffedbe; box-shadow:inset 8px 0 #814132,inset -8px 0 #814132 }
-.teahouse::before,.fire::before { content:""; position:absolute; top:18px; width:4px; height:4px; left:18%; background:#fcf1b9; box-shadow:42px 14px #fff6c1,-25px 43px #ffc767,75px -4px #beceff,185px 22px #fff3ab,218px 53px #ead78b,241px 3px #fffac4,128px 19px #fbf2cc }
-.teahouse img { width:86px; image-rendering:pixelated; position:absolute; bottom:25px; left:calc(50% - 43px) }
-.teahouse .brewing { filter:drop-shadow(0 0 12px #ffcc62) }
-.teahouse strong { display:block; margin-top:12px; letter-spacing:.18em; text-shadow:0 2px #34203d }
-.lantern { position:absolute; right:12%; top:11px; width:20px; height:29px; border-block:4px solid #512e3c; background:#ff8759; box-shadow:inset 5px 0 #d45647,inset -5px 0 #d45647,0 0 14px #ffaa55 }
-.lantern::after { content:""; height:16px; position:absolute; width:3px; top:-17px; left:8px; background:#452e3a; box-shadow:0 39px #f4b14a }
-.cups { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:12px 0 0; font-size:12px; color:#77462d }
-.cups div { padding:8px 0; background:#fffbec; border:1px solid #d4a263; border-radius:5px; min-height:78px }
-.cups b { display:block; font-size:14px; color:#276052; margin:4px 0 }
-.cups small { font-size:11px }
-.windows,.garden { display:grid; grid-template-columns:repeat(var(--cols,4),minmax(0,1fr)); gap:8px }
-.windows { background:#293454; padding:12px; border-top:9px double #ab5946; gap:clamp(5px,2vw,12px) }
-.windows button { padding:0; height:clamp(42px,calc(38svh / var(--cols)),78px); background:#8e493b; border:2px solid #241a38; box-shadow:0 3px #b06346; display:grid; place-items:center }
-.lamp { width:86%; height:86%; background:#ffc557; border:2px solid #552b33; display:grid; place-items:center; box-shadow:inset 0 0 0 2px #fff29b99,0 0 10px #fad89b44; position:relative }
+.cup { position:absolute; width:24%; bottom:4%; transform:translateX(3%); filter:drop-shadow(0 5px 2px #421d2990) }
+.cup img { display:block; width:100%; image-rendering:pixelated }
+.cup::after { content:""; position:absolute; inset:0; background:#fff6dc; mask:url(/tea.svg) center / contain no-repeat; clip-path:inset(0 0 68% 0); opacity:.85 }
+.brewing { filter:drop-shadow(0 0 9px #fff5a2) }
+.brewing::after { animation:steam 1.33s ease-in-out infinite alternate }
+@keyframes steam { to { transform:translateY(-8%); opacity:.35 } }
+.fire { position:absolute; inset:0; width:100%; height:100%; background:transparent; border:none; border-radius:0; box-shadow:none; display:grid; place-items:center }
+.fire img { width:17%; height:auto; image-rendering:pixelated; filter:drop-shadow(0 0 9px #fff78c) }
+.fire.waiting img { filter:brightness(.55) saturate(.25) }
+.fire.ready { background:#fff7871c }
+.fire.ready img { filter:brightness(1.5) drop-shadow(0 0 15px #fff554) drop-shadow(0 0 22px #deff19) }
+.fire:active:not(:disabled) { translate:none }
+.fire:focus-visible { outline-offset:-4px }
+.best ~ :is(.windows,.garden) { height:calc(100% - 46px); translate:0 -16px }
+.windows,.garden { display:grid; position:absolute; padding:6px; aspect-ratio:1; height:95%; grid-template-columns:repeat(var(--cols,4),minmax(0,1fr)); grid-template-rows:repeat(var(--cols,4),minmax(0,1fr)); gap:6px; border-radius:6px; background:#24243ca8; box-shadow:0 2px 0 #31172e32 }
+.windows button { min-height:0; background:#8e493b; border:2px solid #321936; box-shadow:0 2px #b06346; display:grid; place-items:center; border-radius:3px }
+.lamp { width:89%; height:89%; background:#ffc557; border:2px solid #552b33; display:grid; place-items:center; box-shadow:inset 0 0 0 2px #fff29b99,0 0 10px #fad89b44; position:relative }
 .lamp::before,.lamp::after { content:""; position:absolute; inset:0; margin:auto; width:100%; height:2px; background:#683445 }
 .lamp::after { height:100%; width:2px }
-.lamp i { position:relative; width:14px; height:14px; background:#fff3a2; z-index:1; border:2px solid #753941; transform:rotate(45deg) }
+.lamp i { position:relative; width:32%; aspect-ratio:1; background:#fff3a2; z-index:1; border:1px solid #753941; transform:rotate(45deg) }
 .lamp.l1 { background:#6fc3ed }
 .lamp.l1 i { background:#e3f8ff; border-radius:50% }
 .lamp.l2 { background:#f483a5 }
@@ -356,17 +393,19 @@ button:hover:not(:disabled) { filter:brightness(1.06) }
 .blackout .lamp { background:#211e3c; box-shadow:none }
 .blackout i { visibility:hidden }
 .windows button.target { outline:3px solid #a1ff7a }
-.windows button.wrong,.garden button.wrong { outline:3px solid #fa6150 }
-.garden button { display:grid; place-items:center; height:clamp(42px,7svh,65px); background:#ffefc2; padding:0; font-size:24px }
-.garden button.bloom { background:#ffc5d6 }
-.garden button.picked { background:#b9e5b3 }
-.garden img { height:34px; width:34px }
-.fire { height:168px; background:#24304b; color:white }
-.fire i { display:block; width:30px; height:30px; border-radius:50%; background:#677591; margin:0 auto 17px }
-.fire.ready i { background:#fff698; box-shadow:0 0 26px 13px #ffee88 }
-.bells { display:flex; gap:10px; margin:28px 0; padding-top:18px; border-top:3px solid #70492c }
-.bells button { flex:1; height:58px; position:relative; border-radius:50% 50% 8px 8px; box-shadow:inset 0 -6px #45273922,0 3px #542c30 }
-.bells button::before { content:''; position:absolute; width:2px; height:20px; top:-20px; left:50%; background:#70492c }
-.bells .lit { transform:rotate(-10deg) scale(1.12); box-shadow:0 0 20px #ffb000; filter:brightness(1.25) }
-@media(prefers-reduced-motion:reduce){ .river img.sail { animation:none } .river img.gone { transition:none } }
+.windows button.wrong,.garden button.wrong { outline:3px solid #ff5446 }
+.garden { background:#3d562ba6 }
+.garden button { display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; min-height:0; min-width:0; background:#bdda76; border:2px solid #43572b; border-radius:5px; box-shadow:inset 0 3px #e4f699,0 2px #5d6428 }
+.garden button.bloom { background:#fff5b0; box-shadow:inset 0 3px #fffde0 }
+.garden button.picked { background:#7ed8ad; box-shadow:inset 0 3px #b3f3d3 }
+.garden img { width:79%; height:79%; object-fit:contain; image-rendering:pixelated }
+.garden span { width:20%; aspect-ratio:1; background:#92ba5e; clip-path:polygon(0 0,38% 15%,48% 50%,60% 32%,100% 25%,89% 76%,51% 90%,12% 65%) }
+.bells { position:absolute; inset:10% 5% 18%; display:flex; justify-content:center; gap:3%; align-items:center }
+.bells button { width:17%; height:55%; background:transparent; position:relative; padding:0; border:0; border-radius:0; box-shadow:none; display:grid; place-items:center; transform-origin:top }
+.bells button::before { content:""; position:absolute; width:3px; bottom:60%; height:90%; background:#542f39 }
+.bells button::after { content:""; position:absolute; width:17%; top:92%; height:33%; border:2px solid #57333a; background:#fff5b3; box-shadow:inset 0 -5px var(--color) }
+.bells span { display:grid; place-items:center; position:relative; width:100%; height:88%; border:2px solid #553340; border-radius:52% 52% 20% 20%; background:var(--color); box-shadow:inset 0 -6px #48233124,inset 0 4px #fff8c377,0 3px #53293b; font-weight:900; font-size:clamp(15px,5cqw,22px); text-shadow:0 1px #fff8d3 }
+.bells .lit { transform:rotate(-12deg) scale(1.06) }
+.bells .lit span { background:#fff8ad; box-shadow:0 0 16px 6px #ffd043; outline:3px solid #fff }
+@media(max-width:390px) { .notice { font-size:14px } .actions { gap:8px } .tool { flex-basis:42px } .actions .arcade-primary { max-width:calc(100% - 100px) } }
 </style>

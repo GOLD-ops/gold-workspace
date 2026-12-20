@@ -7,7 +7,8 @@ const applications = require('./applications');
 const router = express.Router();
 
 const SECRET_KEYS = ['ai_api_key'];
-const USER_KEYS = ['email', 'silence_days', 'silence_enabled', 'remind_enabled', 'remind_value', 'remind_unit', 'remind_time'];
+const SCHEDULE_KEYS = ['remind_enabled', 'remind_value', 'remind_unit', 'remind_time'];
+const USER_KEYS = [...SCHEDULE_KEYS, 'silence_days', 'silence_enabled'];
 
 function mask(value) {
   if (!value) return '';
@@ -27,19 +28,18 @@ function readGlobalSettings(masked = true) {
   return out;
 }
 
-// 当前用户的个性化设置（接收邮箱、沉默天数）
+// 收件人只取注册邮箱，旧客户端提交的其他地址也不会生效。
 function readUserSettings(userId) {
   const u = auth.userById(userId);
+  const days = Number(u?.silence_days ?? 14);
   return {
-    email: u?.reminder_email ?? u?.email ?? '',
-    silence_days: (u && u.silence_days) || '14',
-    silence_enabled: String(
-      u && u.silence_enabled !== undefined && u.silence_enabled !== null ? u.silence_enabled : 1
-    ),
-    remind_enabled: String((u && u.remind_enabled !== undefined && u.remind_enabled !== null ? u.remind_enabled : 1)),
-    remind_value: (u && u.remind_value) || '1',
-    remind_unit: (u && u.remind_unit) || 'day',
-    remind_time: (u && u.remind_time) || '08:00',
+    email: u?.email || '',
+    silence_days: days > 0 ? String(days) : '14',
+    silence_enabled: days > 0 ? String(u?.silence_enabled ?? 1) : '0',
+    remind_enabled: String(u?.remind_enabled ?? 1),
+    remind_value: u?.remind_value || '1',
+    remind_unit: u?.remind_unit || 'day',
+    remind_time: u?.remind_time || '08:00',
   };
 }
 
@@ -107,26 +107,34 @@ router.put('/', (req, res) => {
     if (body[key] !== undefined) userPatch[key] = String(body[key]);
   }
   if (Object.keys(userPatch).length && req.user) {
-    if ('email' in userPatch) {
-      const address = userPatch.email.trim();
-      if (address && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) {
-        return res.status(400).json({ error: '请填写有效的接收邮箱' });
+    for (const key of ['remind_enabled', 'silence_enabled']) {
+      if (key in userPatch && !['0', '1'].includes(userPatch[key])) {
+        return res.status(400).json({ error: '请选择是否开启提醒' });
       }
-      userPatch.reminder_email = address;
-      delete userPatch.email;
+    }
+    for (const key of ['remind_value', 'silence_days']) {
+      if (key in userPatch && !/^[1-9]\d{0,3}$/.test(userPatch[key])) {
+        return res.status(400).json({ error: '请输入 1 到 9999 之间的整数' });
+      }
+    }
+    if ('remind_unit' in userPatch && !['day', 'hour'].includes(userPatch.remind_unit)) {
+      return res.status(400).json({ error: '请选择天或小时' });
+    }
+    if ('remind_time' in userPatch && !/^([01]\d|2[0-3]):[0-5]\d$/.test(userPatch.remind_time)) {
+      return res.status(400).json({ error: '请选择有效的提醒时间' });
     }
     const sets = Object.keys(userPatch)
       .map((k) => `${k} = ?`)
       .join(', ');
     const vals = Object.keys(userPatch).map((k) => userPatch[k]);
     db.prepare(`UPDATE users SET ${sets} WHERE id = ?`).run(...vals, req.user.id);
-    // 提醒规则变化：重新同步该用户所有“待进行”节点的提醒
-    const remindKeys = ['remind_enabled', 'remind_value', 'remind_unit', 'remind_time'];
-    if (remindKeys.some((k) => body[k] !== undefined)) {
+    // 只重排未发出的日程，避免修改跟进周期时重复寄信。
+    if (SCHEDULE_KEYS.some(k => k in userPatch && userPatch[k] !== String(req.user[k]))) {
       const spaces = db.prepare('SELECT id FROM spaces WHERE user_id = ?').all(req.user.id);
       const waiting = db.prepare(
         `SELECT m.* FROM milestones m JOIN applications a ON a.id = m.application_id
-         WHERE a.space_id = ? AND m.result = 'waiting'`
+         WHERE a.space_id = ? AND m.result = 'waiting'
+           AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.milestone_id = m.id AND r.sent = 1)`
       );
       for (const sp of spaces) {
         for (const m of waiting.all(sp.id)) {
@@ -176,17 +184,9 @@ router.put('/', (req, res) => {
 
 router.post('/test-mail', async (req, res) => {
   if (!req.user) return res.status(400).json({ error: '游客请先登录后使用邮件提醒' });
-  const to = readUserSettings(req.user.id).email;
-  if (!to) return res.status(400).json({ error: '请先填写接收提醒的邮箱' });
+  if (!req.user.email) return res.status(400).json({ error: '当前账号没有注册邮箱' });
   try {
-    const r = await mailer.sendMail(
-      to,
-      '【秋招追踪器】测试邮件',
-      mailer.mailTemplate('邮件配置测试成功', [
-        ['说明', '这是一封来自秋招追踪器的测试邮件'],
-        ['时间', new Date().toLocaleString('zh-CN')],
-      ])
-    );
+    const r = await mailer.sendTestMail(req.user.email);
     if (r.skipped) return res.status(400).json({ error: r.reason || '发信账号未配置' });
     res.json({ ok: true });
   } catch (err) {
@@ -209,12 +209,13 @@ router.post('/mail-check', async (req, res) => {
 router.get('/reminders', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT r.*, c.name AS company, a.position, m.name AS milestone_name
+      `SELECT r.id, r.sent, r.remind_at, r.kind, r.last_error,
+              c.name AS company, a.position, m.name AS milestone_name
        FROM reminders r
        JOIN applications a ON a.id = r.application_id
        JOIN companies c ON c.id = a.company_id
        LEFT JOIN milestones m ON m.id = r.milestone_id
-       WHERE r.space_id = ?
+       WHERE a.space_id = ?
        ORDER BY r.created_at DESC, r.id DESC
        LIMIT 100`
     )

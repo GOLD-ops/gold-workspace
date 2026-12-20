@@ -1,6 +1,6 @@
 <template>
   <section class="poetry-tool">
-    <iframe ref="frame" src="/tools/poem/index.html" title="十堰二中语文·整本书阅读学习工具" @load="syncFrame"></iframe>
+    <iframe ref="frame" src="/tools/poem/index.html" title="听雨书院" @load="syncFrame"></iframe>
   </section>
 </template>
 

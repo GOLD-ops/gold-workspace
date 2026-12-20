@@ -413,7 +413,7 @@ async function doExport(format) {
   try {
     const stamp = todayStr()
     if (format === 'xlsx') {
-      await downloadBlob('/api/recruitment/companies/export/xlsx', `秋招追踪器-${stamp}.xlsx`)
+      await downloadBlob('/api/recruitment/companies/export/xlsx', `求职事务所-${stamp}.xlsx`)
       emit('notify', 'Excel 已导出')
       return
     }
@@ -422,7 +422,7 @@ async function doExport(format) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `秋招追踪器备份-${stamp}.json`
+    a.download = `求职事务所备份-${stamp}.json`
     a.click()
     URL.revokeObjectURL(url)
     emit('notify', '已导出 JSON 备份')
@@ -449,7 +449,7 @@ async function importFile(e) {
     }
     const data = JSON.parse(await file.text())
     if (!data || !Array.isArray(data.companies)) {
-      throw new Error('文件不是有效的秋招追踪器备份')
+      throw new Error('文件不是有效的求职事务所备份')
     }
     pendingImport.value = { name: file.name, count: data.companies.length, data }
   } catch (err) {

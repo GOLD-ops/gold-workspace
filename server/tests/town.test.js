@@ -121,6 +121,7 @@ test('楠栖镇跨页面流程', async t => {
     const tea = await request('/town/games/tea',undefined,second);
     assert.deepEqual(tea.top.map(r=>r.score),[0,30]);
     assert.equal(tea.me.rank,2);
+    assert.deepEqual(tea.top.filter(row=>row.mine), [tea.me]);
     assert.deepEqual(await request('/town/games'),{boat:4,tea:0});
     db.transaction(() => {
       for (let i=0;i<12;i++) {
@@ -131,14 +132,85 @@ test('楠栖镇跨页面流程', async t => {
     const ranks = await request('/town/games/boat');
     assert.equal(ranks.top.length,10);
     assert.equal(ranks.me.rank,13);
+    assert.ok(ranks.me.mine && !ranks.top.some(row=>row.mine));
     assert.equal(ranks.me.name,'山风');
   });
-  await t.test('求职提醒邮箱独立，投递、节点、笔记与统计互通', async () => {
-    const email2 = 'work@example.test';
-    const setting = await request('/recruitment/settings',{email:email2,silence_enabled:'0'},token,'PUT');
-    assert.equal(setting.email,email2);
-    assert.equal(setting.silence_enabled,'0');
-    assert.equal(auth.userById(account).email,email);
+  await t.test('求职提醒只发注册邮箱，日程与跟进分别开关、记录且不重复发信', async t => {
+    const mailbox = [];
+    t.mock.method(require('nodemailer'), 'createTransport', () => ({
+      sendMail: async mail => { mailbox.push(mail); },
+    }));
+    for (const [key, value] of Object.entries({SMTP_HOST:'127.0.0.1', SMTP_USER:'sender@example.test', SMTP_PASS:'fixture'})) {
+      const previous = process.env[key];
+      process.env[key] = value;
+      t.after(() => {
+        if (previous === undefined) delete process.env[key];
+        else process.env[key] = previous;
+      });
+    }
+    const endpoint = '/recruitment/settings';
+    const save = (data, status = 200) => request(endpoint, data, token, 'PUT', status);
+    db.prepare('UPDATE users SET reminder_email = ? WHERE id = ?').run('legacy@example.test', account);
+    assert.equal((await request(endpoint)).email, email);
+    const override = {email:'other@example.test', reminder_email:'old@example.test'};
+    const setting = await save({...override, silence_enabled:'0', remind_enabled:'0'});
+    assert.equal(setting.email, email);
+    assert.equal(auth.userById(account).email, email);
+    assert.equal(auth.userById(account).reminder_email, 'legacy@example.test');
+    await save({remind_time:'25:00'}, 400);
+    await save({silence_days:'-2'}, 400);
+    await request(endpoint+'/test-mail', override, null, 'POST', 400);
+    await request(endpoint+'/test-mail', override);
+    assert.equal(mailbox.length, 1);
+    assert.match(mailbox[0].subject, /测试来信/);
+
+    const co = await request('/recruitment/companies',{name:'青山 & 白云'});
+    const date = new Date().getFullYear()+2+'-03-20';
+    const job = await request('/recruitment/applications',{
+      company_id:co.id, position:'交互设计师', requirements:'<作品集>',
+      milestones:[{name:'面试', date:date+'T14:30'}],
+    });
+    const check = () => mailer.checkReminders(account);
+    const history = () => request(endpoint+'/reminders');
+    const schedule = () => db.prepare("SELECT * FROM reminders WHERE application_id = ? AND kind = 'milestone'").get(job.id);
+    assert.equal(schedule(), undefined);
+    await save({remind_enabled:'1', remind_value:'1', remind_unit:'day', remind_time:'00:00'});
+    const midnight = new Date(date+'T00:00:00');
+    midnight.setDate(midnight.getDate()-1);
+    assert.equal(schedule().remind_at, midnight.toISOString());
+    await save({remind_enabled:'0'});
+    assert.equal(schedule(), undefined);
+    await save({remind_enabled:'1', remind_unit:'hour', remind_value:'2'});
+    assert.equal(schedule().remind_at, new Date(date+'T12:30').toISOString());
+    db.prepare("UPDATE reminders SET remind_at = '2000-01-01' WHERE application_id = ?").run(job.id);
+    db.prepare('UPDATE applications SET updated_at = ? WHERE id = ?').run(new Date(Date.now()-8*86400000).toISOString(), job.id);
+    assert.equal((await check()).sent, 1);
+    assert.equal(schedule().sent, 1);
+    assert.match(mailbox[1].html, /14:30/);
+    assert.match(mailbox[1].html, /&lt;作品集&gt;/);
+    assert.match(mailbox[1].html, /青山 &amp; 白云/);
+    await save({silence_enabled:'1', silence_days:'7', remind_value:'3'});
+    assert.equal(schedule().sent, 1);
+    assert.equal((await check()).sent, 1);
+    assert.equal((await check()).sent, 0);
+    assert.match(mailbox[2].subject, /投递跟进/);
+    assert.equal(mailbox.length, 3);
+    for (const mail of mailbox) {
+      assert.equal(mail.to, email);
+      assert.equal(mail.from.name, '楠栖镇');
+      assert.match(mail.subject, /【求职事务所】/);
+      assert.match(mail.html, /楠栖镇 · 求职事务所/);
+      assert.match(mail.text, /求职事务所/);
+      assert.doesNotMatch(mail.html, /<作品集>/);
+      assert.doesNotMatch(mail.html + mail.text + mail.subject, /GOLD Workspace|秋招追踪/);
+    }
+    const records = (await history()).filter(r=>r.company===co.name);
+    assert.deepEqual(records.map(r=>r.kind), ['silence','milestone']);
+    assert.ok(records.every(r=>r.sent && !('email' in r)));
+    assert.deepEqual(await request(endpoint+'/reminders',undefined,second), []);
+    await save({silence_enabled:'0'});
+  });
+  await t.test('求职投递、节点、笔记与统计互通', async () => {
     const company = await request('/recruitment/companies',{name:'楠栖设计'});
     const job = await request('/recruitment/applications',{company_id:company.id,position:'设计师'});
     const url = '/recruitment/applications/'+job.id;

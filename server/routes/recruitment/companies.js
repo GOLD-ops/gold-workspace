@@ -169,7 +169,7 @@ router.get('/export/xlsx', async (req, res) => {
   );
   res.setHeader(
     'Content-Disposition',
-    `attachment; filename*=UTF-8''${encodeURIComponent(`秋招追踪器-${todayStr()}.xlsx`)}`
+    `attachment; filename*=UTF-8''${encodeURIComponent(`求职事务所-${todayStr()}.xlsx`)}`
   );
   try {
     await wb.xlsx.write(res);

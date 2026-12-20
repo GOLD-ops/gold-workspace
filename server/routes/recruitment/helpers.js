@@ -196,8 +196,8 @@ function computeRemindAtGlobal(nodeDate, rule) {
   if (Number.isNaN(day.getTime())) return '';
   const target = new Date(day.getTime() - value * 86400000);
   const time = String(rule.remind_time || '08:00');
-  const parts = time.split(':');
-  target.setHours(Number(parts[0]) || 8, Number(parts[1]) || 0, 0, 0);
+  const [hour, minute] = time.split(':').map(Number);
+  target.setHours(Number.isFinite(hour) ? hour : 8, Number.isFinite(minute) ? minute : 0, 0, 0);
   return target.toISOString();
 }
 
