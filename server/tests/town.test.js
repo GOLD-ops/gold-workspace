@@ -89,6 +89,29 @@ test('楠栖镇跨页面流程', async t => {
     const state = await request('/town/presence',{tab:'b',cells:[7849]},second);
     assert.deepEqual(state.others,[{id:account,name:'山风',avatar:'boy',cells:[7835]}]);
   });
+  await t.test('切换街区只同步同场景位置，名册及在线人数仍覆盖全镇', async () => {
+    const visit = (area, cell, who = token, status = 200) =>
+      request('/town/presence', {tab:who === token ? 'a' : 'b',area,cells:[cell]},who,'POST',status);
+    await visit('street',1786);
+    const town = await visit(undefined,7849,second);
+    assert.equal(town.online,2);
+    assert.deepEqual(town.others,[]);
+    assert.deepEqual(town.away,[{id:account,name:'山风'}]);
+    const street = await visit('street',6540,second);
+    assert.deepEqual(street.others,[{id:account,name:'山风',avatar:'boy',cells:[1786]}]);
+    assert.deepEqual(street.away,[]);
+    await visit('plaza',5650);
+    assert.deepEqual((await visit('market',5650,second)).others,[]);
+    for (const [area,cell] of [['town',1786],['unknown',7835],['street',10000],['market',-1],['plaza',2.5]]) {
+      await visit(area,cell,token,400);
+    }
+    assert.deepEqual((await visit('plaza',7341,second)).others[0].cells,[5650]);
+    await visit('world',11001);
+    const shared = await visit('world',4952,second);
+    assert.deepEqual(shared.others[0].cells,[11001]);
+    await visit('world',153*95,token,400);
+    assert.equal((await request('/town/count',undefined,null)).online,2);
+  });
   await t.test('小镇榜按游戏独立计分，游客只读，同分并列，保留个人最佳', async () => {
     const start = (id,who=token) => request('/town/games/'+id+'/start',{},who);
     const turn = (id,run,answer,who=token,status=200) => request('/town/games/'+id+'/turn',

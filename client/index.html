@@ -6,13 +6,17 @@
     const hour = new Date().getHours()
     const night = hour < 6 || hour >= 18
     document.documentElement.style.background = night ? '#253254' : '#a0dcf5'
-    const link = document.createElement('link')
-    link.rel = 'preload'
-    link.as = 'image'
-    link.type = 'image/webp'
-    link.fetchPriority = 'high'
-    link.href = night ? '/moonlight.webp' : '/goldvale.webp'
-    document.head.appendChild(link)
+    if (location.pathname === '/login' || new URLSearchParams(location.search).get('view') === 'classic') {
+      const link = document.createElement('link')
+      link.rel = 'preload'
+      link.as = 'image'
+      link.type = 'image/webp'
+      link.fetchPriority = 'high'
+      link.href = location.pathname === '/'
+        ? (night ? '/lanes/town-night.webp' : '/lanes/town-day.webp')
+        : (night ? '/moonlight.webp' : '/goldvale.webp')
+      document.head.appendChild(link)
+    }
   }
 </script></head>
 <body><div id="app"></div><script type="module" src="/src/main.js"></script></body>

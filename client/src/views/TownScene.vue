@@ -1,6 +1,7 @@
 <template>
-  <div class="town" :class="{fallback}">
-    <canvas ref="canvas" aria-label="楠栖镇地图，拖动或方向键移动视角，点击地面行走"/>
+  <div class="town" :class="{fallback}" :data-area="area" :data-mode="classic?'classic':'world'" :style="backdrop">
+    <canvas ref="canvas" :aria-label="districts[area]+'地图，点击地面或用方向键行走，拖动看风景'"/>
+    <div v-if="!ready" class="loading" role="status"><img src="/bells.svg" alt="">沿溪进镇…</div>
     <button class="population" @click="open('residents')" aria-label="居民名册">
       <span>居民 {{ total ?? '—' }}</span><small v-if="online!==null">在线 {{ online }}</small>
     </button>
@@ -9,26 +10,34 @@
       <span>{{ user.name }}</span>
       <i :style="{backgroundImage:'url('+(user.avatar==='host'?'/nanqi-traveler.webp':'/resident-'+user.avatar+'.svg')+')'}"></i>
     </div>
-    <header class="sky">
+    <header v-if="area==='town'" class="sky">
       <h1>{{ townName }}</h1>
-
     </header>
+    <Transition name="show-note">
+      <div v-if="notice" class="notice" role="status" :key="notice">{{notice}}</div>
+    </Transition>
     <button v-for="(place,i) in spots" :key="place.id" :ref="el=>pins[i]=el"
-      class="pin" :class="{activity:place.game}" :hidden="!fallback"
+      class="pin" :class="{activity:place.game,waypoint:place.to}" :hidden="!fallback"
       :style="fallback?{left:((i%2)*44+28)+'%',top:39+Math.floor(i/2)*10+'%'}:{}"
       :aria-label="place.name" @click="activate(place)">
-      <span v-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
+      <span v-if="place.to" class="glint"><i></i><span>{{place.name}}</span></span>
+      <span v-else-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
       <span v-else class="sign"><img :src="place.iconPath" alt=""/>{{ place.name }}</span>
     </button>
     <i v-for="n in 17" :key="n" class="petal" :style="{left:(n*37%99)+'%',top:34+(n*23%59)+'%',animationDelay:-n*.93+'s'}"></i>
     <nav class="dock" aria-label="小镇操作">
       <button class="control" @click="open('guide')"><img src="/town-map.svg" alt=""/>小镇指南</button>
-      <button class="control" @click="open('play')"><img src="/arcade.svg" alt=""/>游艺阁</button>
+      <button v-if="area==='town'" class="control" @click="open('play')"><img src="/arcade.svg" alt=""/>游艺阁</button>
+      <button v-if="area==='street'" class="control" @click="go('riverside')"><img src="/boat.svg" alt="">回溪畔</button>
+      <button v-else-if="area==='market'&&!classic" class="control" @click="go('town')"><img src="/cottage.svg" alt="">回主镇</button>
+      <button v-else-if="area==='market'" class="control" @click="go('plaza')"><img src="/flowers.svg" alt="">看广场</button>
+      <button v-else class="control" @click="go('market')"><img src="/lanes/stall.svg" alt="">逛集市</button>
+      <button v-if="isSquare(area)||(!classic&&area==='town')" class="control street-link" @click="go('street')"><img src="/bells.svg" alt="">风铃街</button>
       <button v-if="!fallback" class="control" @click="world?.home()" aria-label="视角复位" title="视角复位">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
       </button>
     </nav>
-    <dialog class="parchment" :class="{arcade:page==='play'}" ref="card" aria-labelledby="cardTitle" @click.self="card.close()" @close="page=''">
+    <dialog class="parchment" :class="{arcade:page==='play',guide:page==='guide'}" ref="card" aria-labelledby="cardTitle" @click.self="card.close()" @close="page=''">
       <article>
         <button class="close" aria-label="关闭" @click="card.close()">×</button>
         <template v-if="selected">
@@ -39,11 +48,24 @@
           <RouterLink class="control enter" :to="selected.path">进入{{ selected.name }}</RouterLink>
         </template>
         <template v-else-if="page==='guide'">
-          <img class="guide-icon" src="/town-map.svg" alt=""/><h2 id="cardTitle">小镇指南</h2>
-          <RouterLink class="row" v-for="tool in tools" :key="tool.id" :to="tool.path">
-            <img :src="tool.iconPath" alt=""/><span>{{ tool.name }}</span>
-          </RouterLink>
+          <h2 id="cardTitle">小镇指南</h2>
+          <div class="atlas">
+            <img src="/lanes/map.webp" alt="楠栖镇木桥右岸向南通往溪畔集市，向东通往风铃街">
+            <button v-for="id in ['town','street','market']" :key="id" :class="'to-'+id" :aria-label="'前往'+districts[id]" @click="jump(id)"></button>
+          </div>
+          <div class="destinations">
+            <button v-for="(label,id) in places" :key="id" :aria-current="area===id?'location':null" @click="jump(id)">{{ label }}</button>
+          </div>
+          <div class="tools">
+            <RouterLink class="row" v-for="tool in tools" :key="tool.id" :to="tool.path">
+              <img :src="tool.iconPath" alt=""/><span>{{ tool.name }}</span>
+            </RouterLink>
+          </div>
           <button v-if="admin" class="row" @click="card.close(); $emit('journey')">我的冒险手记</button>
+          <div class="mode-choice">
+            <span>{{classic?'经典地图':'拖动旋转 · 滚轮或双指缩放'}}</span>
+            <a :href="classic?'/?view=3d':'/?view=classic'">{{classic?'进入 3D 小镇':'切换经典地图'}}</a>
+          </div>
         </template>
         <template v-else-if="page==='residents'">
           <h2 id="cardTitle">居民名册</h2>
@@ -51,7 +73,7 @@
           <p v-if="!me">登录后，就能在镇上看到其他在线居民。</p>
           <div v-if="me" class="names">
             <span>{{ me.townName }}（我）</span>
-            <span v-for="user in neighbors" :key="user.id">{{ user.name }}</span>
+            <span v-for="user in [...neighbors,...away]" :key="user.id">{{ user.name }}</span>
           </div>
           <RouterLink v-else class="control enter" to="/login">登录或登记</RouterLink>
         </template>
@@ -62,33 +84,65 @@
 </template>
 
 <script setup>
-import { ref,inject,onMounted,onUnmounted,computed } from 'vue'
+import { ref,inject,onMounted,onUnmounted,computed,watch } from 'vue'
 import {useResidents} from './residents'
 import TownGames from './TownGames.vue'
 import { games } from './arcade'
 import { townName } from '../tools'
+import { laneArt,landscape } from './landscape'
+import { districts,exits,isSquare } from './destinations'
+import { areas } from './world/layout'
 const props=defineProps({tools:Array,admin:Boolean})
 defineEmits(['journey'])
 const night=inject('night')
 const canvas=ref(null),card=ref(null),fallback=ref(false),pins=[]
 const page=ref(''),selected=ref(null)
 const selectedGame=ref('')
-const activities=games.map(({id,title,u,v})=>({
-  id,name:title,u,v,door:[Math.max(10,u),Math.max(68,v+1)],game:true,iconPath:'/'+id+'.svg'
+const area=ref('town'),notice=ref('')
+const classic=ref(new URLSearchParams(location.search).get('view')==='classic'),ready=ref(false)
+const places=computed(()=>classic.value?districts:areas)
+const backdrop=computed(()=>({
+  '--town-art':'url("'+laneArt(classic.value?area.value:'town',night.value)+'"),var(--preview)',
+  '--preview':'url("'+landscape(night.value).preview+'")'
 }))
-const spots=computed(()=>[...props.tools,...activities])
-let world
-const {total,online,neighbors,me,visibility}=useResidents(()=>world)
+const activities=games.map(({id,title,u,v})=>({
+  id,name:title,u:id==='windows'?89:u,v:id==='windows'?56:v,
+  door:[Math.max(10,u),Math.max(68,v+1)],game:true,iconPath:'/'+id+'.svg'
+}))
+const spots=computed(()=>[
+  ...(area.value==='town'||!classic.value?[...props.tools,...activities]:[]),
+  ...(classic.value?exits[area.value].map(({to,label,at})=>({id:'road-'+to,to,name:label,u:at[0],v:at[1]})):[])
+])
+let world,noteTimer,disposed=false
+const onlineRoom=computed(()=>classic.value?area.value:'world')
+const {total,online,neighbors,away,me,visibility}=useResidents(()=>world,onlineRoom)
+function note(text){
+  notice.value=text
+  clearTimeout(noteTimer)
+  noteTimer=setTimeout(()=>notice.value='',1700)
+}
+function go(id){
+  if(world)world.go(id)
+  else if(fallback.value)area.value=id==='riverside'?'plaza':id
+}
+function jump(id){
+  card.value.close()
+  if(world)world.jump(id)
+  else if(fallback.value)area.value=id
+}
+watch(area,()=>world?.refresh(),{flush:'post'})
 const people=[]
 const peers=()=>neighbors.value.map((user,i)=>({user,el:people[i]}))
 function activate(place){
+  if(place.to)return go(place.to==='plaza'?'riverside':place.to)
   if(place==='pet')return open('play')
   const arrive=()=>{
     if(card.value.open)return
     if(place.game)open('play',null,place.id)
     else open('place',place)
   }
-  if(world)world.walk(...place.door,arrive)
+  if(world?.visit)world.visit(place,arrive)
+  else if(world)world.walk(...place.door,arrive)
   else arrive()
 }
 function open(id,place=null,game=''){
@@ -98,16 +152,29 @@ function open(id,place=null,game=''){
   if(!card.value.open)card.value.showModal()
 }
 onMounted(async()=>{
+  const init=async loader=>{
+    const {start}=await loader
+    if(disposed||!canvas.value)return
+    const avatar=me.value?.is_admin?'host':me.value?.avatar==='boy'?'boy':'girl'
+    world=start(canvas.value,props.tools,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,avatar,{area,note})
+  }
   try{
-    const {start}=await import('./explore')
-    if(canvas.value)world=start(canvas.value,props.tools,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,me.value?.is_admin?'host':me.value?.avatar==='boy'?'boy':'girl')
+    if(!classic.value){
+      try{await init(import('./world/start'))}
+      catch(error){
+        console.warn('已使用经典地图',error)
+        classic.value=true
+        note('当前设备已使用经典地图')
+      }
+    }
+    if(classic.value)await init(import('./explore'))
     if(world)visibility()
   }catch(error){
     console.warn('3D 地图不可用',error)
     fallback.value=true
-  }
+  }finally{ready.value=true}
 })
-onUnmounted(()=>world?.dispose())
+onUnmounted(()=>{disposed=true;clearTimeout(noteTimer);world?.dispose()})
 </script>
 <style scoped>
 .sky { position:absolute; z-index:1; top:6%; text-align:center; width:100%; pointer-events:none }
@@ -140,13 +207,27 @@ article p { line-height:1.7; color:#655448; font-size:15px }
 small { display:block; margin-top:4px; font-weight:400 }
 .town { position:relative; height:100svh; color:#36283d; overflow:hidden; background-color:#a0dcf5; background-image:var(--town-art); background-position:center; background-size:cover }
 .dark .town { background-color:#253254 }
+.town[data-mode="world"] { background-image:var(--preview) }
 .fallback { background-size:cover }
 .fallback .pin { display:block }
 canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
 canvas:active { cursor:grabbing }
 button { cursor:pointer; background:none; border:0; padding:0; color:inherit; font:inherit }
 .sky { top:3%; z-index:0; transition:opacity .24s }
-.exploring + .sky { opacity:0 }
+.exploring ~ .sky { opacity:0 }
+.dock { transition:opacity .18s }
+.loading { position:absolute; inset:0; display:flex; gap:10px; align-items:center; justify-content:center; background:#26183c52; backdrop-filter:blur(6px); color:#fff6cc; font-weight:900; letter-spacing:2px; text-shadow:0 2px #442635; pointer-events:none }
+.loading img { width:34px; animation:twinkle 1.4s ease infinite }
+.mode-choice { display:flex; align-items:center; justify-content:space-between; margin:16px 0 0; gap:8px; font-size:13px; color:#845338 }
+.mode-choice a { color:#176348; font-weight:800; text-underline-offset:4px }
+[data-mode="world"] .destinations { grid-template-columns:repeat(3,1fr) }
+[data-mode="world"] .exploring ~ .sky { visibility:hidden }
+@media(max-width:540px){
+ [data-mode="world"][data-area="town"] .dock button img { display:none }
+ [data-mode="world"] .dock .control { padding-inline:7px }
+ .mode-choice { font-size:11px }
+}
+.behind-dock ~ .dock:not(:hover,:focus-within) { opacity:.3 }
 h1 { font-size:clamp(42px,min(5vw,8svh),85px) }
 .sky p { margin:9px auto; font-size:14px; width:fit-content; background:#fff9e6dc; padding:5px 12px; border-radius:20px; color:#432f36; text-shadow:none }
 .dark .sky p { background:#22274ac9 }
@@ -206,4 +287,42 @@ article p { margin:18px 4px 22px; line-height:1.9 }
 .activity:is(:hover,:focus-visible) .stop span { visibility:visible }
 @media(max-width:650px){.stop { width:33px; height:33px } .stop img { width:20px; height:20px }}
 
+.notice,.glint span { pointer-events:none; color:#fff5d5; background:#352237eb; font-weight:800; border:2px solid #ffdf95; border-radius:9px; box-shadow:0 3px #39293990; white-space:nowrap }
+.notice { position:absolute; z-index:3; padding:8px 18px; top:5%; left:50%; transform:translateX(-50%); letter-spacing:1px }
+.show-note-enter-active,.show-note-leave-active {transition:opacity .23s, translate .23s}
+.show-note-enter-from,.show-note-leave-to {opacity:0;translate:0 -8px}
+.waypoint { width:44px; height:44px; transform:translate(-50%,-50%) }
+.glint { display:grid; place-items:center; position:relative }
+.glint i { width:19px; height:22px; display:block; background:#fffde1; clip-path:polygon(40% 0,60% 0,60% 22%,75% 22%,75% 39%,100% 39%,100% 58%,75% 58%,75% 76%,60% 76%,60% 100%,40% 100%,40% 76%,25% 76%,25% 58%,0 58%,0 39%,25% 39%,25% 22%,40% 22%); animation:twinkle 2s ease-in-out infinite }
+.glint::before { content:""; position:absolute; width:20px; height:20px; border-radius:50%; box-shadow:0 0 18px 6px #ffb527; background:#ffbd24bd }
+.glint span { position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); visibility:hidden; padding:5px 9px; font-size:13px }
+.waypoint:is(:hover,:focus-visible) .glint span,.fallback .glint span { visibility:visible }
+@keyframes twinkle { 50% { transform:scale(.65) rotate(12deg); opacity:.7 } }
+dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:contain }
+.guide article { padding:20px 22px 24px }
+.atlas { position:relative; border:2px solid #582f38; border-radius:6px; overflow:hidden }
+.atlas img { display:block; width:100%; aspect-ratio:1672/941 }
+.atlas button { position:absolute; border-radius:6px; min-height:32px; width:15%; height:11% }
+.atlas button:is(:hover,:focus-visible) { box-shadow:0 0 0 3px #ffec9b,inset 0 0 10px #ffd039 }
+.to-town { top:1%; left:19% }
+.to-street { top:4%; left:71% }
+.to-market { bottom:0; left:29% }
+.destinations,.tools { display:grid; gap:8px; grid-template-columns:repeat(2,1fr) }
+.destinations { grid-template-columns:repeat(4,1fr); padding:14px 0 18px; border-bottom:1px dashed #b57841; margin-bottom:12px }
+.destinations button { background:#fffaf0; border:2px solid #54363a; box-shadow:0 3px #654134; border-radius:6px; padding:8px 2px; font-weight:800 }
+.destinations button[aria-current],.destinations button:hover {background:#ffd45c}
+.tools .row { margin:0; padding:8px 12px; gap:8px }
+.tools img { width:26px }
+@media(max-width:620px){
+ .notice {top:14%}
+ .guide article {padding:23px 14px 20px}
+ .tools .row {padding:8px 6px; font-size:13px;gap:4px}
+ .destinations {gap:4px; font-size:12px}
+ .dock {bottom:max(3%,env(safe-area-inset-bottom));gap:5px}
+ .dock .control {font-size:12px;gap:4px;padding:0 7px 3px;min-height:40px}
+ .dock .control img {width:18px}
+ .dock .control:last-child {padding:0 9px 3px}
+}
+@media(max-width:357px){ .dock .control img {display:none} }
+@media(prefers-reduced-motion:reduce){ .show-note-enter-active,.show-note-leave-active {transition:none} }
 </style>

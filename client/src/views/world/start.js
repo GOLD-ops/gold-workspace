@@ -1,0 +1,307 @@
+import * as T from 'three'
+import { traveler } from '../village.js'
+import { district, areas, games, height, waypoints } from './layout.js'
+import { createRoutes } from './routes.js'
+import { trunks } from './grove.js'
+import { populate } from './village3d.js'
+
+const clamp=T.MathUtils.clamp
+const walking=new Set(['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
+const runSpeed=6.4
+const damp=(a,b,rate,dt)=>T.MathUtils.damp(a,b,rate,dt)
+
+export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{area,note}){
+  const lite=matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const gl=canvas.getContext('webgl2',{antialias:!lite,alpha:false})
+  if(!gl)throw Error('WebGL2 unavailable')
+  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:!lite})
+  renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.18:1.5))
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1,.22,220)
+  const village=populate(scene,lite),nav=createRoutes(trunks)
+  const actor=traveler(scene,()=>{dirty=true}),pos=actor.girl.position
+  actor.girl.scale.setScalar(.96)
+  pos.set(0,height(0,0),0)
+  const destination=new T.Mesh(new T.RingGeometry(.34,.42,34),new T.MeshBasicMaterial({color:0xfff0a5,side:T.DoubleSide,transparent:true,opacity:.9}))
+  destination.rotation.x=-Math.PI/2
+  destination.visible=false
+  scene.add(destination)
+  const keys=new Set(),touches=new Map(),peerPositions=new WeakMap()
+  const aim=new T.Vector3(0,4.9,0),target=new T.Vector3()
+  const ray=new T.Raycaster(),ndc=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,1,0),0)
+  let avatar=initialAvatar||'girl',dirty=true,route=[],arrive=null,drag=null
+  let yaw=0,pitch=.296,distance=29,desiredYaw=0,desiredPitch=pitch,desiredDistance=distance
+  let previousNight,frame,previousTime=0,lastRender=0,walkingNow=false,initialView=true
+  const events=new AbortController()
+  const on=(where,type,fn,options={})=>where.addEventListener(type,fn,{...options,signal:events.signal})
+  function resize(){
+    const width=canvas.clientWidth,h=canvas.clientHeight
+    if(!width||!h)return
+    cam.aspect=width/h
+    cam.fov=cam.aspect<.85?58:cam.aspect<1.38?50:44
+    cam.updateProjectionMatrix()
+    renderer.setSize(width,h,false)
+    dirty=true
+  }
+  resize()
+  const observer=new ResizeObserver(resize)
+  observer.observe(canvas)
+  function home(){
+    desiredYaw=Math.round(yaw/(Math.PI*2))*Math.PI*2
+    desiredPitch=area.value==='town' ? .296 : .56
+    desiredDistance=area.value==='town'?29:19
+    initialView=area.value==='town'
+    dirty=true
+  }
+  function orbit(dt){
+    const t=reduced?1:dt
+    yaw=damp(yaw,desiredYaw,19,t)
+    pitch=damp(pitch,desiredPitch,19,t)
+    distance=damp(distance,desiredDistance,9,t)
+    target.copy(pos)
+    target.y+=initialView?4.28:2.02
+    aim.lerp(target,1-Math.exp(-t*9))
+    cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(distance).add(aim)
+    cam.lookAt(aim)
+    cam.updateMatrixWorld()
+    canvas.classList.toggle('exploring',!initialView)
+  }
+  function follow(){
+    if(!initialView)return
+    initialView=false
+    desiredDistance=19.8
+    desiredPitch=.52
+  }
+  function stop(){
+    route=[]
+    arrive=null
+    destination.visible=false
+  }
+  function walk(x,z,callback){
+    follow()
+    stop()
+    route=nav.path([pos.x,pos.z],[x,z])
+    if(!route.length){note('这里走不到，换条路试试');return}
+    arrive=callback
+    const [u,v]=route.at(-1)
+    destination.position.set(u,height(u,v)+.065,v)
+    destination.visible=true
+    dirty=true
+  }
+  function go(id){
+    const spot=waypoints[id]
+    if(spot)walk(...spot,id==='town'?home:null)
+  }
+  function visit(place,done){
+    const end=games[place.id]||village.anchors[place.id]?.door
+    if(end)walk(...end,done)
+  }
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
+  function move(dt){
+    const dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')
+    const dz=held('KeyS','ArrowDown')-held('KeyW','ArrowUp')
+    const x=pos.x,z=pos.z
+    let step=runSpeed*dt
+    if(dx||dz){
+      const scale=step/Math.hypot(dx,dz)
+      const tx=(dx*Math.cos(yaw)+dz*Math.sin(yaw))*scale
+      const tz=(dz*Math.cos(yaw)-dx*Math.sin(yaw))*scale
+      if(nav.free(pos.x+tx,pos.z))pos.x+=tx
+      if(nav.free(pos.x,pos.z+tz))pos.z+=tz
+    }else{
+      while(route.length&&step>0){
+        const [u,v]=route[0],d=Math.hypot(u-pos.x,v-pos.z)
+        if(d<=step){pos.x=u;pos.z=v;step-=d;route.shift()}
+        else{pos.x+=(u-pos.x)*step/d;pos.z+=(v-pos.z)*step/d;step=0}
+      }
+    }
+    pos.y=height(pos.x,pos.z)
+    walkingNow=Math.hypot(x-pos.x,z-pos.z)>.0001
+    if(walkingNow)actor.girl.userData.heading=Math.atan2(pos.x-x,pos.z-z)-yaw
+    const here=district(pos.x,pos.z)
+    if(area.value!==here){
+      area.value=here
+      note(areas[here])
+    }
+    if(!route.length&&destination.visible){
+      const done=arrive
+      stop()
+      done?.()
+    }
+  }
+  function pick(e){
+    const rect=canvas.getBoundingClientRect()
+    ndc.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
+    ray.setFromCamera(ndc,cam)
+    const floor=ray.intersectObject(village.land,false)[0]
+    const obj=ray.intersectObjects(village.clickable,false).find(hit=>hit.distance<=distance*1.85&&hit.distance>distance*.42)
+    if(obj&&(!floor||obj.distance<floor.distance)){
+      const place=obj.object.userData.place
+      const tool=tools.find(it=>it.id===place.id)
+      if(tool)return activate(tool)
+      if(place.id==='sign')return go('street')
+      if(place.id==='arch')return go(area.value==='street'?'market':'street')
+      return walk(...place.door,()=>note(place.title))
+    }
+    const p=floor?.point||ray.ray.intersectPlane(plane,new T.Vector3())
+    if(p&&p.distanceTo(pos)<60)walk(p.x,p.z)
+  }
+  const pinch=()=>{
+    const [a,b]=touches.values()
+    return Math.hypot(b.x-a.x,b.y-a.y)
+  }
+  function zoom(value){
+    desiredDistance=clamp(value,7,33)
+    initialView=false
+    dirty=true
+  }
+  on(canvas,'wheel',e=>{e.preventDefault();zoom(desiredDistance*Math.exp(e.deltaY*.0012))},{passive:false})
+  on(canvas,'contextmenu',e=>e.preventDefault())
+  on(canvas,'pointerdown',e=>{
+    canvas.setPointerCapture(e.pointerId)
+    const x=e.clientX,y=e.clientY
+    touches.set(e.pointerId,{x,y})
+    if(touches.size===1)drag={x,y,yaw:desiredYaw,pitch:desiredPitch,moved:e.button!==0}
+    if(touches.size===2&&drag){drag.moved=true;drag.span=pinch();drag.dist=desiredDistance}
+  })
+  on(canvas,'pointermove',e=>{
+    if(!drag||!touches.has(e.pointerId))return
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(touches.size>=2)return zoom(drag.dist*drag.span/Math.max(2,pinch()))
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!drag.moved&&Math.hypot(dx,dy)<5)return
+    initialView=false
+    drag.moved=true
+    desiredYaw=drag.yaw-dx*.007
+    desiredPitch=clamp(drag.pitch+dy*.004,.23,1.14)
+    dirty=true
+  })
+  function release(e){
+    touches.delete(e.pointerId)
+    const click=drag&&!drag.moved&&e.type==='pointerup'
+    if(touches.size===1){
+      const [{x,y}]=touches.values()
+      drag={x,y,yaw:desiredYaw,pitch:desiredPitch,moved:true}
+    }else drag=null
+    if(click)pick(e)
+  }
+  on(canvas,'pointerup',release)
+  on(canvas,'pointercancel',release)
+  on(window,'blur',()=>{keys.clear();drag=null;touches.clear()})
+  on(window,'keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,[contenteditable]'))return
+    if(walking.has(e.code)){
+      e.preventDefault()
+      follow()
+      stop()
+      keys.add(e.code)
+    }
+  })
+  on(window,'keyup',e=>keys.delete(e.code))
+  const probe=new T.Vector3()
+  function project(p){
+    probe.copy(p).project(cam)
+    return [(1+probe.x)*canvas.clientWidth/2,(1-probe.y)*canvas.clientHeight/2,probe.z<1&&probe.z>0]
+  }
+  function labels(){
+    const width=canvas.clientWidth,height=canvas.clientHeight
+    const claimed=[]
+    for(const [el,place] of markers()){
+      if(!el)continue
+      const spot=games[place.id]
+      const p=spot?new T.Vector3(spot[0],.76,spot[1]):village.anchors[place.id]?.anchor
+      if(!p){el.hidden=true;continue}
+      const [screenX,y,facing]=project(p)
+      const margin=spot?21:width<650?59:68
+      const x=clamp(screenX,margin,width-margin)
+      const remote=p.distanceTo(pos)>(initialView?31:spot?15:22)
+      el.hidden=!facing||remote||screenX<0||screenX>width||y<55||y>height-64||
+        (spot&&Math.hypot(pos.x-spot[0],pos.z-spot[1])<1.38)||
+        (y<113&&(x<222||x>width-267))||
+        claimed.some(([a,b,r])=>Math.abs(b-y)<48&&Math.abs(a-x)<margin+r)
+      if(el.hidden)continue
+      el.style.left=x+'px'
+      el.style.top=y+'px'
+      claimed.push([x,y,margin])
+    }
+  }
+  function residents(now){
+    for(const {user,el} of peers()){
+      if(!el||!user.cells.length)continue
+      const next=user.cells.at(-1)
+      let state=peerPositions.get(el)
+      if(!state||state.cell!==next){
+        const [x,z]=nav.coords(next)
+        const end=new T.Vector3(x,height(x,z),z)
+        const origin=state?.pos||end
+        state={cell:next,at:now,origin,end,pos:origin.clone()}
+        peerPositions.set(el,state)
+      }
+      const t=reduced?1:Math.min(1,(now-state.at)/960)
+      state.pos.lerpVectors(state.origin,state.end,t)
+      const [x,y,inFront]=project(state.pos)
+      el.style.display=inFront&&state.pos.distanceTo(pos)<30?'':'none'
+      if(el.style.display==='none')continue
+      const size=(user.avatar==='host'?3.32:2.1)*canvas.clientHeight/(2*Math.tan(cam.fov*Math.PI/360)*state.pos.distanceTo(cam.position))
+      el.style.left=x+(state.pos.distanceTo(pos)<.6?size*.74:0)+'px'
+      el.style.top=y+'px'
+      el.style.setProperty('--size',size+'px')
+      const angle=Math.atan2(state.end.x-state.origin.x,state.end.z-state.origin.z)-yaw
+      const moving=t<1&&state.origin.distanceToSquared(state.end)>.01
+      const n=!moving?0:Math.abs(Math.sin(angle))>.4?1+Math.floor(now/168)%2:Math.cos(angle)<0?3:0
+      const sprite=el.querySelector('i')
+      sprite.style.backgroundPositionX=(n*100/3)+'%'
+      sprite.style.transform='scaleX('+(moving&&Math.sin(angle)<0?-1:1)+')'
+    }
+  }
+  function draw(now){
+    frame=requestAnimationFrame(draw)
+    const elapsed=now-lastRender
+    if(!dirty&&!keys.size&&!route.length&&elapsed<(reduced?90:42)&&Math.abs(desiredYaw-yaw)<.005)return
+    const dt=Math.min(.1,(now-previousTime)/1000)
+    previousTime=lastRender=now
+    dirty=false
+    if(night.value!==previousNight){
+      previousNight=night.value
+      village.illuminate(previousNight)
+    }
+    if(document.querySelector('dialog[open]'))keys.clear()
+    move(dt)
+    orbit(dt)
+    actor.pose(reduced?0:now,walkingNow,avatar)
+    village.update(reduced?0:now,cam,pos,canvas.width,canvas.height)
+    labels()
+    residents(now)
+    renderer.render(scene,cam)
+  }
+  orbit(1)
+  frame=requestAnimationFrame(draw)
+  return {
+    visit,walk,go,jump:go,home,
+    refresh(){dirty=true},
+    track(){return [nav.nearest(pos.x,pos.z)]},
+    setAvatar(id){avatar=id;dirty=true},
+    dispose(){
+      events.abort()
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      village.dispose()
+      actor.disposeActor()
+      const resources=new Set()
+      scene.traverse(obj=>{
+        if(obj.isInstancedMesh)resources.add(obj)
+        if(obj.geometry)resources.add(obj.geometry)
+        if(obj.material){
+          if(obj.material.map)resources.add(obj.material.map)
+          resources.add(obj.material)
+        }
+      })
+      for(const res of resources)res.dispose()
+      renderer.dispose()
+    }
+  }
+}
