@@ -61,13 +61,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, inject, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api'
 import { formatScore, practice } from './arcade'
 
 const props = defineProps({ game:Object, resident:Boolean, best:Number })
 const emit = defineEmits(['result','rank'])
 const { id, timed } = props.game
+const listeningForBells = inject('listeningForBells')
 const notes = ['宫','商','角','徵','羽']
 const colors = ['#ff9481','#ffc852','#86cfad','#85bff2','#cca2ea']
 const patterns = ['橙色菱花','蓝色圆月','粉色花瓣','绿色十字']
@@ -117,10 +118,12 @@ function visibility() {
   if (document.hidden && !idle.value) stop('挑战已中断')
 }
 onMounted(() => {
+  if (id === 'bells') listeningForBells.value = true
   window.addEventListener('keydown',keyboard)
   document.addEventListener('visibilitychange',visibility)
 })
 onBeforeUnmount(() => {
+  if (id === 'bells') listeningForBells.value = false
   serial++
   clear()
   audio?.close()

@@ -59,6 +59,7 @@ const byClock = computed(() => hour.value < 6 || hour.value >= 18)
 const night = computed(() => manual.value ?? byClock.value)
 watch(byClock, () => { manual.value = null })
 provide('night',night)
+provide('listeningForBells', ref(false))
 function toggleLight() {
   manual.value = night.value === byClock.value ? !night.value : null
 }
