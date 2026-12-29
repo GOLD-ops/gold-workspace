@@ -65,10 +65,8 @@
           <h2 id="cardTitle">小镇指南</h2>
           <div class="atlas">
             <img src="/lanes/map.webp" alt="楠栖镇木桥右岸向南通往溪畔集市，向东通往风铃街">
-            <button v-for="(label,id) in areas" :key="id" :class="'to-'+id" :aria-label="'前往'+label" @click="jump(id)"></button>
-          </div>
-          <div class="destinations">
-            <button v-for="(label,id) in areas" :key="id" :aria-current="area===id?'location':null" @click="jump(id)">{{ label }}</button>
+            <button v-for="(label,id) in areas" :key="id" :class="'to-'+id"
+              :aria-label="'前往'+label" :aria-current="area===id?'location':null" @click="jump(id)"></button>
           </div>
           <button v-if="admin" class="row" @click="card.close(); $emit('journey')">我的冒险手记</button>
         </template>
@@ -258,15 +256,16 @@ dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:cont
 .guide article { padding:20px 22px 24px }
 .atlas { position:relative; border:2px solid #582f38; border-radius:6px; overflow:hidden }
 .atlas img { display:block; width:100%; aspect-ratio:1672/941 }
-.atlas button { position:absolute; border-radius:6px; min-height:32px; width:15%; height:11% }
-.atlas button:is(:hover,:focus-visible) { box-shadow:0 0 0 3px #ffec9b,inset 0 0 10px #ffd039 }
-.to-town { top:1%; left:19% }
-.to-street { top:4%; left:71% }
-.to-market { bottom:0; left:29% }
-.destinations { display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-top:14px }
+.atlas button { position:absolute; translate:-50% 0; width:15%; height:10%; border-radius:6px }
+/* Keep the highlight on the painted sign, with extra room to tap around it. */
+.atlas button::before { content:''; position:absolute; inset:-6px -12px; min-height:50px }
+.atlas .to-market::before { top:auto }
+.atlas button[aria-current] { box-shadow:0 0 0 2px #ffd45c }
+.atlas button:is(:hover,:focus-visible,:active) { box-shadow:0 0 0 3px #ffec9b,inset 0 0 10px #ffd039 }
+.to-town { top:1%; left:26.6% }
+.to-street { top:4%; left:78.6% }
+.to-market { bottom:1%; left:37.5% }
 .guide .row { justify-content:center; margin:14px 0 0 }
-.destinations button { background:#fffaf0; border:2px solid #54363a; box-shadow:0 3px #654134; border-radius:6px; padding:8px 2px; font-weight:800 }
-.destinations button[aria-current],.destinations button:hover {background:#ffd45c}
 .tools { display:grid; gap:8px; grid-template-columns:repeat(2,1fr) }
 .tools .row { margin:0; padding:8px 12px; gap:8px }
 .tools img { width:26px }
@@ -274,7 +273,6 @@ dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:cont
  .notice {top:14%}
  .guide article {padding:23px 14px 20px}
  .tools .row {padding:8px 6px; font-size:13px;gap:4px}
- .destinations {gap:4px; font-size:12px}
  .dock {bottom:max(3%,env(safe-area-inset-bottom));gap:5px}
  .dock .control {font-size:12px;gap:4px;padding:0 7px 3px;min-height:40px}
  .dock .control img {width:18px}
