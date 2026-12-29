@@ -1,12 +1,54 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Scene, ShaderLib, Vector3 } from 'three'
-import { uprightDepth } from '../src/views/village.js'
+import { PerspectiveCamera, Scene, ShaderLib, Texture, TextureLoader, Vector3 } from 'three'
+import { traveler, uprightDepth, walkFrame } from '../src/views/village.js'
 import { createSightlines, followCamera, frameTown, maxZoom } from '../src/views/world/camera.js'
 import { populate } from '../src/views/world/village3d.js'
 import { height, houses, stalls, waypoints } from '../src/views/world/layout.js'
 
 const point=(x,y,z)=>new Vector3(x,y,z)
+
+test('居民在坡道和拱桥上转动镜头时，两只鞋都在地面以上，影子跟随坡度',t=>{
+  t.mock.method(TextureLoader.prototype,'load',()=>new Texture({}))
+  const actor=traveler(new Scene(),()=>{})
+  const scale=.96
+  actor.girl.scale.setScalar(scale)
+  for(const avatar of ['girl','boy']){
+    for(const [x,z] of [[10,0],[25.4,.15],[-3.6,0],[3.6,0]]){
+      actor.girl.position.set(x,height(x,z),z)
+      for(const yaw of [0,.8,Math.PI/2,Math.PI]){
+        actor.pose(0,avatar,yaw)
+        const figure=actor.girl.children.find(node=>node.isSprite&&node.visible)
+        const bottom=(4/120-figure.center.y)*figure.scale.y
+        const sole=height(x,z)+(figure.position.y+bottom)*scale
+        assert.ok(figure.material.depthTest)
+        assert.ok(sole-height(x,z)<.16)
+        for(const offset of [-.35,.35]){
+          const end=height(x+offset*scale*Math.cos(yaw),z-offset*scale*Math.sin(yaw))
+          assert.ok(sole>=end)
+        }
+      }
+      const shadow=actor.girl.children.find(node=>node.isMesh).geometry.attributes.position
+      for(let i=0;i<shadow.count;i++){
+        const floor=height(x+shadow.getX(i)*scale,z+shadow.getZ(i)*scale)
+        const gap=height(x,z)+shadow.getY(i)*scale-floor
+        assert.ok(gap>0&&gap<.025)
+      }
+    }
+  }
+  actor.disposeActor()
+})
+
+test('小楠左右行走依次经过两次迈步和交错，前后行走也会换脚，停下归位',()=>{
+  const cycle=angle=>Array.from({length:8},(_,i)=>walkFrame(.27*i+.01,angle,true))
+  const right=cycle(Math.PI/2)
+  assert.deepEqual(right.map(p=>p.frame),[8,9,10,11,12,13,14,15])
+  assert.deepEqual(cycle(-Math.PI/2),right.map(p=>({...p,direction:-1})))
+  assert.deepEqual(cycle(0).map(p=>p.frame),[0,0,1,1,2,2,3,3])
+  assert.deepEqual(cycle(Math.PI).map(p=>p.frame),[4,4,5,5,6,6,7,7])
+  assert.deepEqual(walkFrame(2.17,Math.PI/2,true),right[0])
+  assert.deepEqual(walkFrame(0,-Math.PI/2,true),{frame:0,direction:1})
+})
 
 test('人物只校正深度，头顶和脚底都落在门外的同一竖直平面上',()=>{
   const shader={vertexShader:ShaderLib.sprite.vertexShader}

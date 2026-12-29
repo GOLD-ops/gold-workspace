@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { siteLink } from './siteLink.js'
 
 // 旧版 HTML 笔记和 Markdown 预览共用一套输出规则。
 export function renderMarkdown(src) {
@@ -10,6 +11,12 @@ export function renderMarkdown(src) {
     ALLOWED_ATTR: ['href','title','align','class','disabled','checked','type','colspan','rowspan'],
   })
   for (const link of content.querySelectorAll('a[href]')) {
+    const href = link.getAttribute('href').trim()
+    const target = siteLink(href)
+    if (target !== href) {
+      link.setAttribute('href', target)
+      if (!link.childElementCount && link.textContent === href) link.textContent = target
+    }
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
   }

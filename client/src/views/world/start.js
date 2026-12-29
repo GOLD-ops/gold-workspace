@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { traveler } from '../village.js'
+import { traveler, walkFrame } from '../village.js'
+import { drawHost } from '../hostWalk.js'
 import { district, areas, games, height, waypoints } from './layout.js'
 import { createRoutes } from './routes.js'
 import { trunks } from './grove.js'
@@ -38,7 +39,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   let avatar=initialAvatar||'girl',dirty=true,route=[],arrive=null,drag=null
   let yaw=0,pitch=.296,distance=29,desiredYaw=0,desiredPitch=pitch,desiredDistance=distance
   let range=distance,panorama=false
-  let previousNight,frame,previousTime=0,lastRender=0,walkingNow=false,initialView=true
+  let previousNight,frame,previousTime=0,lastRender=0,walkDistance=0,initialView=true
   const events=new AbortController()
   const on=(where,type,fn,options={})=>where.addEventListener(type,fn,{...options,signal:events.signal})
   function resize(){
@@ -126,8 +127,9 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       }
     }
     pos.y=height(pos.x,pos.z)
-    walkingNow=Math.hypot(x-pos.x,z-pos.z)>.0001
-    if(walkingNow)actor.girl.userData.heading=Math.atan2(pos.x-x,pos.z-z)-yaw
+    const moved=Math.hypot(x-pos.x,z-pos.z)
+    walkDistance=moved>.0001?walkDistance+moved:0
+    if(walkDistance)actor.girl.userData.heading=Math.atan2(pos.x-x,pos.z-z)-yaw
     const here=district(pos.x,pos.z)
     if(area.value!==here){
       area.value=here
@@ -256,7 +258,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
         const [x,z]=nav.coords(next)
         const end=new T.Vector3(x,height(x,z),z)
         const origin=state?.pos||end
-        state={cell:next,at:now,origin,end,pos:origin.clone()}
+        state={cell:next,at:now,origin,end,pos:origin.clone(),length:origin.distanceTo(end)}
         peerPositions.set(el,state)
       }
       const t=reduced?1:Math.min(1,(now-state.at)/960)
@@ -270,11 +272,12 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       el.style.top=y+'px'
       el.style.setProperty('--size',size+'px')
       const angle=Math.atan2(state.end.x-state.origin.x,state.end.z-state.origin.z)-yaw
-      const moving=t<1&&state.origin.distanceToSquared(state.end)>.01
-      const n=!moving?0:Math.abs(Math.sin(angle))>.4?1+Math.floor(now/168)%2:Math.cos(angle)<0?3:0
-      const sprite=el.querySelector('i')
-      sprite.style.backgroundPositionX=(n*100/3)+'%'
-      sprite.style.transform='scaleX('+(moving&&Math.sin(angle)<0?-1:1)+')'
+      const host=user.avatar==='host'
+      const {frame,direction}=walkFrame(t<1?state.length*t:0,angle,host)
+      const sprite=el.querySelector(host?'canvas':'i')
+      if(host)drawHost(sprite,frame)
+      else sprite.style.backgroundPositionX=(frame*100/3)+'%'
+      sprite.style.transform='scaleX('+direction+')'
     }
   }
   function draw(now){
@@ -291,7 +294,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     if(document.querySelector('dialog[open]'))keys.clear()
     move(dt)
     orbit(dt)
-    actor.pose(reduced?0:now,walkingNow,avatar)
+    actor.pose(walkDistance,avatar,yaw,reduced)
     village.update(reduced?0:now,cam,range)
     labels()
     residents(now)

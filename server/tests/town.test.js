@@ -158,7 +158,7 @@ test('楠栖镇跨页面流程', async t => {
     assert.ok(ranks.me.mine && !ranks.top.some(row=>row.mine));
     assert.equal(ranks.me.name,'山风');
   });
-  await t.test('求职提醒只发注册邮箱，日程与跟进分别开关、记录且不重复发信', async t => {
+  function captureMail(t) {
     const mailbox = [];
     t.mock.method(require('nodemailer'), 'createTransport', () => ({
       sendMail: async mail => { mailbox.push(mail); },
@@ -171,6 +171,15 @@ test('楠栖镇跨页面流程', async t => {
         else process.env[key] = previous;
       });
     }
+    return mailbox;
+  }
+  function assertReminderLink(mail, tool, path) {
+    const url = 'https://goldsm.site/tools/' + path;
+    assert.ok(mail.html.includes('href="' + url + '"'));
+    assert.ok(mail.text.split('\n').includes('回' + tool + ' ' + url));
+  }
+  await t.test('求职提醒只发注册邮箱，日程与跟进分别开关、记录且不重复发信', async t => {
+    const mailbox = captureMail(t);
     const endpoint = '/recruitment/settings';
     const save = (data, status = 200) => request(endpoint, data, token, 'PUT', status);
     db.prepare('UPDATE users SET reminder_email = ? WHERE id = ?').run('legacy@example.test', account);
@@ -219,6 +228,7 @@ test('楠栖镇跨页面流程', async t => {
     assert.match(mailbox[2].subject, /投递跟进/);
     assert.equal(mailbox.length, 3);
     for (const mail of mailbox) {
+      assertReminderLink(mail, '求职事务所', 'recruitment');
       assert.equal(mail.to, email);
       assert.equal(mail.from.name, '楠栖镇');
       assert.match(mail.subject, /【求职事务所】/);
@@ -244,13 +254,18 @@ test('楠栖镇跨页面流程', async t => {
     await request(url+'/status',{status:'Offer'},token,'PATCH');
     assert.ok((await request('/recruitment/stats')).offers>=1);
   });
-  await t.test('两个居民合租，确认公约，分摊到分，登记物品和值日', async () => {
+  await t.test('两个居民合租，接收公约提醒，确认公约，分摊到分，登记物品和值日', async t => {
+    const mailbox = captureMail(t);
     const room = await request('/roomie/rooms',{name:'梧桐小筑'});
     await request('/roomie/rooms/join',{invite_code:room.invite_code},second);
     const members = await request('/roomie/roommates');
     const participants = members.map(m=>m.id);
     assert.equal(participants.length,2);
     const rule = await request('/roomie/rules',{title:'小屋公约',content:'随手关灯'});
+    await request('/roomie/email-preferences',{rules:true},second,'PUT');
+    assert.equal((await mailer.checkReminders(auth.userByToken(second).id)).sent,1);
+    assert.equal(mailbox.length,1);
+    assertReminderLink(mailbox[0], '暖灯合租屋', 'roomie');
     await request('/roomie/rules/'+rule.id+'/vote',{decision:'agree'},second);
     assert.equal((await request('/roomie/rules')).active.length,1);
     const cost = await request('/roomie/expenses',{amount:1001,title:'水费',payer_id:participants[0],participants});

@@ -227,6 +227,7 @@ import {
   todayStr,
 } from '../../api'
 import { confirmDialog } from '../../ui/confirm'
+import { siteLink } from '../../ui/siteLink.js'
 import SelectPicker from './SelectPicker.vue'
 
 const props = defineProps({ companies: { type: Array, default: () => [] } })
@@ -384,7 +385,7 @@ function applyCompany(c) {
   if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url)) {
     url = 'https://' + url
   }
-  window.open(url, '_blank', 'noopener')
+  window.open(siteLink(url), '_blank', 'noopener')
 }
 
 async function copyReferral(c) {

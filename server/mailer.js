@@ -179,7 +179,7 @@ function fmtDateTime(iso) {
 
 function sendReminder(to, { tool = '求职事务所', subject, title, note, rows, details = [] }) {
   const button = '回' + tool;
-  const url = 'http://goldsm.site/tools/' + (tool === '暖灯合租屋' ? 'roomie' : 'recruitment');
+  const url = 'https://goldsm.site/tools/' + (tool === '暖灯合租屋' ? 'roomie' : 'recruitment');
   const items = rows.filter(([, value]) => value);
   const sections = details.filter(([, value]) => value);
   const body = `

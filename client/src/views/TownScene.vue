@@ -25,7 +25,8 @@
     <div v-for="(user,i) in neighbors" :key="user.id" :ref="el=>people[i]=el"
       class="neighbor" :class="user.avatar">
       <span>{{ user.name }}</span>
-      <i :style="{backgroundImage:'url('+(user.avatar==='host'?'/nanqi-traveler.webp':'/resident-'+user.avatar+'.svg')+')'}"></i>
+      <canvas v-if="user.avatar==='host'" width="256" height="512" aria-hidden="true"></canvas>
+      <i v-else :style="{backgroundImage:'url(/resident-'+user.avatar+'.svg)'}"></i>
     </div>
     <header v-if="!unavailable&&area==='town'" class="sky">
       <h1>{{ townName }}</h1>
@@ -181,8 +182,8 @@ small { display:block; margin-top:4px; font-weight:400 }
 .unavailable { position:absolute; inset:0; display:flex; padding:85px 4% 35px; overflow:auto; background:#26183c52; backdrop-filter:blur(6px) }
 .unavailable article { width:min(100%,440px); margin:auto; box-sizing:border-box }
 .unavailable .enter { padding-inline:8px }
-canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
-canvas:active { cursor:grabbing }
+.town > canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
+.town > canvas:active { cursor:grabbing }
 .locator { position:absolute; transform:translate(-50%,calc(-100% - 6px)); padding:4px; border:2px solid #ffefc4; border-radius:50%; background:#402e40; pointer-events:none; filter:drop-shadow(0 2px 1px #28182c88) }
 .locator img { display:block; width:22px; image-rendering:pixelated }
 .locator::after { content:''; position:absolute; top:100%; left:50%; transform:translateX(-50%); width:12px; height:8px; background:#ffefc4; clip-path:polygon(0 0,100% 0,50% 100%) }
@@ -228,8 +229,9 @@ article p { margin:18px 4px 22px; line-height:1.9 }
 .population small::before { content:""; width:7px; height:7px; background:#45b27a; display:inline-block; margin-right:5px; border-radius:50% }
 .neighbor { position:absolute; transform:translate(-50%,-100%); display:flex; align-items:center; flex-direction:column; pointer-events:none; z-index:1 }
 .neighbor span,.names span { background:#fff9e6; font-size:13px; padding:3px 7px; border:2px solid #452b38; border-radius:9px; font-weight:bold; white-space:nowrap }
-.neighbor i { height:var(--size); aspect-ratio:2/3; background-size:400% 100%; image-rendering:pixelated; filter:drop-shadow(0 3px 2px #3a253861) }
-.neighbor.host i { aspect-ratio:1/2; image-rendering:auto }
+.neighbor i,.neighbor canvas { height:var(--size); filter:drop-shadow(0 3px 2px #3a253861) }
+.neighbor i { aspect-ratio:2/3; background-size:400% 100%; image-rendering:pixelated }
+.neighbor canvas { width:calc(var(--size) * .5) }
 .stats { text-align:center }
 .names { display:flex; flex-wrap:wrap; gap:5px; margin-top:15px }
 
