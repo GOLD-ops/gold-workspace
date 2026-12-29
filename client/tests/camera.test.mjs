@@ -1,0 +1,85 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Scene, Vector3 } from 'three'
+import { createSightlines, followCamera } from '../src/views/world/camera.js'
+import { populate } from '../src/views/world/village3d.js'
+import { height } from '../src/views/world/layout.js'
+
+const point=(x,y,z)=>new Vector3(x,y,z)
+
+test('视线只检查人物到镜头之间的物体，招牌可以排除自己的屋顶',()=>{
+  const sight=createSightlines()
+  sight.box(0,0,4,3,5,1,Math.PI/2,'house')
+  const eye=point(0,1,0),cam=point(0,2,8)
+  assert.ok(sight.blocked(eye,cam))
+  assert.ok(!sight.blocked(eye,cam,'house'))
+  assert.ok(!sight.blocked(eye,point(0,2,.8)))
+  assert.ok(!sight.blocked(eye,point(0,2,-8)))
+  assert.ok(!sight.blocked(point(2,1,0),point(2,2,8)))
+  sight.tree('pine',0,0,-4,1)
+  assert.ok(sight.blocked(eye,point(0,2,-8)))
+  assert.ok(!sight.blocked(eye,point(0,2,-1)))
+})
+
+test('绕过遮挡后平滑恢复原来的俯角和缩放，不改变朝向',()=>{
+  const sight=createSightlines()
+  sight.tree('pine',0,0,8,1)
+  const place=followCamera(sight)
+  const pos=point(0,0,0),aim=point(0,2,0),cam=new Vector3()
+  const turn=(yaw,t)=>place(cam,pos,aim,yaw,.4,20,t)
+  turn(0,2)
+  const high=cam.y
+  assert.ok(!sight.blocked(pos,cam))
+  turn(Math.PI/2,.04)
+  assert.ok(cam.y<high&&cam.y>2+20*Math.sin(.4))
+  assert.ok(Math.abs(cam.z)<1e-6)
+  for(let i=0;i<150;i++)turn(Math.PI/2,1/30)
+  assert.ok(cam.distanceTo(point(20*Math.cos(.4),2+20*Math.sin(.4),0))<1e-5)
+})
+
+test('实景中的树冠与屋顶保持完整，主桥保留原构图，贴近缩放不会进入模型',t=>{
+  const scene=new Scene()
+  const world=populate(scene,false)
+  t.after(()=>world.dispose())
+  const materials=new Set()
+  scene.traverse(node=>{
+    if(node.material?.isMeshLambertMaterial)materials.add(node.material)
+  })
+  assert.ok(materials.size>0)
+  for(const material of materials){
+    const shader={uniforms:{},fragmentShader:'#include <clipping_planes_fragment>'}
+    material.onBeforeCompile(shader)
+    assert.doesNotMatch(shader.fragmentShader,/focusPoint|\bdiscard\s*;/)
+  }
+  const {sight}=world
+  const place=followCamera(sight),cam=new Vector3()
+  function look(x,z,pitch,distance,yaw=0,dt=3,offset=2.02){
+    const actor=point(x,height(x,z),z)
+    const aim=actor.clone()
+    aim.y+=offset
+    place(cam,actor,aim,yaw,pitch,distance,dt)
+    assert.ok(cam.y>=sight.clearance(cam)-1e-6)
+    return actor
+  }
+  const bridge=look(0,0,.296,29,0,3,4.28)
+  assert.ok(cam.distanceTo(point(0,bridge.y+4.28+29*Math.sin(.296),29*Math.cos(.296)))<1e-5)
+  for(const [x,z,p,d] of [
+    [-12,4.5,.52,19.8], // 主桥西侧的绿树
+    [29.5,17,.52,19.8], // 花店门前的樱花树
+    [26,30,.4,33],[27,4,.45,24]
+  ]){
+    const actor=look(x,z,p,d)
+    actor.y+=1.06
+    assert.ok(!sight.blocked(actor,cam),x+','+z)
+  }
+  const underTree=look(9,12,.52,7)
+  assert.ok(cam.y>underTree.y+16,'树冠遮挡时仍可看见周围道路')
+  const open=look(0,0,.52,7)
+  assert.ok(Math.abs(cam.y-open.y-2.02-7*Math.sin(.52))<.01,'移出树荫后恢复用户缩放')
+  for(const [x,z] of [[9,12],[26,30],[27,4],[29.5,17],[22.3,18]]){
+    for(let i=0;i<36;i++){
+      look(x,z,.23,7,i*Math.PI/18,1/30)
+      assert.ok(!sight.blocked(cam,cam.clone().addScalar(.01)))
+    }
+  }
+})

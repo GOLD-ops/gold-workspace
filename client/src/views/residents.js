@@ -1,7 +1,7 @@
 import {ref,onMounted,onUnmounted,inject,watch} from 'vue'
 import {api,getToken} from '../api'
 
-export function useResidents(world,area){
+export function useResidents(world){
   const total=ref(null), online=ref(null), neighbors=ref([]), away=ref([]), me=inject('resident')
   const tab=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
   let timer, pending, stopped=false
@@ -12,11 +12,10 @@ export function useResidents(world,area){
     const timeout=setTimeout(()=>request.abort(),6500)
     try{
       const logged=!!getToken()&&!!world()
-      const here=area.value
       const state=logged
-        ? await api('/api/town/presence',{method:'POST',body:{tab,cells:world().track(),area:here},signal:request.signal})
+        ? await api('/api/town/presence',{method:'POST',body:{tab,cells:world().track(),area:'world'},signal:request.signal})
         : await api('/api/town/count',{signal:request.signal})
-      if(request.signal.aborted||area.value!==here)return
+      if(request.signal.aborted)return
       total.value=state.total
       online.value=state.online
       if(state.self){
@@ -52,13 +51,6 @@ export function useResidents(world,area){
     if(document.hidden)leave()
     else {clearTimeout(timer);sync()}
   }
-  watch(area,()=>{
-    neighbors.value=[]
-    away.value=[]
-    pending?.abort()
-    pending=null
-    visibility()
-  })
   watch(me,user=>{
     if(!user)return
     world()?.setAvatar(user.is_admin?'host':user.avatar)

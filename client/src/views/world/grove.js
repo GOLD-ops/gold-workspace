@@ -12,12 +12,13 @@ export const woodland=[
 ]
 export const trunks=woodland.map(([x,z,r])=>[x,z,r*.61])
 
-export function makeGrove(scene,lite){
+export function makeGrove(scene,lite,sight){
   const random=rng(137),batch=new Map()
   const transform=new T.Object3D()
   const prototypes=new Map()
   // Share geometry, materials and transforms across entire drifts of flowers.
   function plant(id,x,z,s=1,angle=random()*6.28,y=elevation(x,z)){
+    if(id==='pine'||id==='sakura'||id==='tree')sight.tree(id,x,y,z,s)
     const seed=Math.floor(random()*(id==='lily'?2:3))
     const key=id+seed
     if(!prototypes.has(key))prototypes.set(key,createFlora(id,seed))
@@ -36,12 +37,17 @@ export function makeGrove(scene,lite){
   for(const [x,z,s,id] of woodland)plant(id,x,z,s)
   for(let i=0;i<(lite?158:242);i++){
     const a=random()*Math.PI*2,q=1.04+random()*.59
-    const x=9+Math.cos(a)*39*q,z=8+Math.sin(a)*25.8*q
+    let x=9+Math.cos(a)*39*q,z=8+Math.sin(a)*25.8*q
     if(bank(x,z)<.5||Math.abs(x-10)<40&&Math.abs(z-8)<25)continue
+    // Leave room for the orbiting camera between the walkable boundary
+    // and the decorative forest. Keep the same planting on both banks.
+    if(Math.abs(x-10)-40>Math.abs(z-8)-25)x+=Math.sign(x-10)*7
+    else z+=Math.sign(z-8)*7
+    if(bank(x,z)<.5)continue
     plant(q>1.22||random()<.43?'pine':random()<.21?'sakura':'tree',x,z,.81+random()*.93)
   }
   for(let x=-26;x<48;x+=3.3){
-    const z=-17.5-random()*2.5
+    const z=-21.5-random()*2.5
     if(bank(x,z)>1)plant(random()<.24?'sakura':'tree',x,z,.81+random()*.58)
   }
   for(let z=-18;z<38;z+=.84){
@@ -79,6 +85,7 @@ export function makeGrove(scene,lite){
   }
   const elder=createFlora('elder')
   elder.position.set(9.3,0,16)
+  sight.tree('elder',elder.position.x,elder.position.y,elder.position.z,1)
   elder.traverse(obj=>{if(obj.isMesh)obj.castShadow=obj.receiveShadow=true})
   scene.add(elder)
   return elder

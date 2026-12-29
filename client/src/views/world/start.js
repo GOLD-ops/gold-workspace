@@ -4,13 +4,14 @@ import { district, areas, games, height, waypoints } from './layout.js'
 import { createRoutes } from './routes.js'
 import { trunks } from './grove.js'
 import { populate } from './village3d.js'
+import { followCamera } from './camera.js'
 
 const clamp=T.MathUtils.clamp
 const walking=new Set(['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
 const runSpeed=6.4
 const damp=(a,b,rate,dt)=>T.MathUtils.damp(a,b,rate,dt)
 
-export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{area,note}){
+export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{area,note,locator}){
   const lite=matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const gl=canvas.getContext('webgl2',{antialias:!lite,alpha:false})
@@ -23,6 +24,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   renderer.shadowMap.needsUpdate=true
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1,.22,220)
   const village=populate(scene,lite),nav=createRoutes(trunks)
+  const placeCamera=followCamera(village.sight)
   const actor=traveler(scene,()=>{dirty=true}),pos=actor.girl.position
   actor.girl.scale.setScalar(.96)
   pos.set(0,height(0,0),0)
@@ -65,7 +67,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     target.copy(pos)
     target.y+=initialView?4.28:2.02
     aim.lerp(target,1-Math.exp(-t*9))
-    cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(distance).add(aim)
+    placeCamera(cam.position,pos,aim,yaw,pitch,distance,t)
     cam.lookAt(aim)
     cam.updateMatrixWorld()
     canvas.classList.toggle('exploring',!initialView)
@@ -138,8 +140,8 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     ndc.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
     ray.setFromCamera(ndc,cam)
     const floor=ray.intersectObject(village.land,false)[0]
-    const obj=ray.intersectObjects(village.clickable,false).find(hit=>hit.distance<=distance*1.85&&hit.distance>distance*.42)
-    if(obj&&(!floor||obj.distance<floor.distance)){
+    const obj=ray.intersectObjects(village.clickable,false)[0]
+    if(obj&&obj.distance<=distance*1.85&&(!floor||obj.distance<floor.distance)){
       const place=obj.object.userData.place
       const tool=tools.find(it=>it.id===place.id)
       if(tool)return activate(tool)
@@ -202,13 +204,22 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     }
   })
   on(window,'keyup',e=>keys.delete(e.code))
-  const probe=new T.Vector3()
+  const probe=new T.Vector3(),head=new T.Vector3()
   function project(p){
     probe.copy(p).project(cam)
     return [(1+probe.x)*canvas.clientWidth/2,(1-probe.y)*canvas.clientHeight/2,probe.z<1&&probe.z>0]
   }
   function labels(){
     const width=canvas.clientWidth,height=canvas.clientHeight
+    // Directly beneath a canopy or arch there may be no clear view from
+    // above. Mark the spot without drawing the character through the model.
+    head.copy(pos).y+=avatar==='host'?1.68:1.06
+    locator.hidden=!village.sight.blocked(head,cam.position)
+    if(!locator.hidden){
+      const [x,y]=project(head)
+      locator.style.left=x+'px'
+      locator.style.top=y+'px'
+    }
     const claimed=[]
     for(const [el,place] of markers()){
       if(!el)continue
@@ -221,7 +232,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       const remote=p.distanceTo(pos)>(initialView?31:spot?15:22)
       el.hidden=!facing||remote||screenX<0||screenX>width||y<55||y>height-64||
         (spot&&Math.hypot(pos.x-spot[0],pos.z-spot[1])<1.38)||
-        (y<113&&(x<222||x>width-267))||
+        (y<113&&(x<222||x>width-267))||(!initialView&&village.sight.blocked(p,cam.position,place.id))||
         claimed.some(([a,b,r])=>Math.abs(b-y)<48&&Math.abs(a-x)<margin+r)
       if(el.hidden)continue
       el.style.left=x+'px'
@@ -244,7 +255,8 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       const t=reduced?1:Math.min(1,(now-state.at)/960)
       state.pos.lerpVectors(state.origin,state.end,t)
       const [x,y,inFront]=project(state.pos)
-      el.style.display=inFront&&state.pos.distanceTo(pos)<30?'':'none'
+      probe.copy(state.pos).y+=user.avatar==='host'?1.68:1.06
+      el.style.display=inFront&&state.pos.distanceTo(pos)<30&&!village.sight.blocked(probe,cam.position)?'':'none'
       if(el.style.display==='none')continue
       const size=(user.avatar==='host'?3.32:2.1)*canvas.clientHeight/(2*Math.tan(cam.fov*Math.PI/360)*state.pos.distanceTo(cam.position))
       el.style.left=x+(state.pos.distanceTo(pos)<.6?size*.74:0)+'px'
@@ -273,7 +285,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     move(dt)
     orbit(dt)
     actor.pose(reduced?0:now,walkingNow,avatar)
-    village.update(reduced?0:now,cam,pos,canvas.width,canvas.height)
+    village.update(reduced?0:now,cam)
     labels()
     residents(now)
     renderer.render(scene,cam)
@@ -281,7 +293,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   orbit(1)
   frame=requestAnimationFrame(draw)
   return {
-    visit,walk,go,jump:go,home,
+    visit,go,home,
     refresh(){dirty=true},
     track(){return [nav.nearest(pos.x,pos.z)]},
     setAvatar(id){avatar=id;dirty=true},

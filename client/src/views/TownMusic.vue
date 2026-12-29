@@ -1,12 +1,13 @@
 <template>
-  <button class="mode music" :title="(playing?'关闭':'播放')+'《风铃过桥》'" :aria-label="playing?'关闭音乐':'开启音乐'" :aria-pressed="playing" @click="toggle">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3 9v6h4l5 4V5L7 9Z"/>
-      <path v-if="playing" d="M16 8q4 4 0 8m3-11q6 7 0 14"/>
-      <path v-else d="m16 10 5 5m0-5-5 5"/>
+  <button type="button" class="mode music" :title="(playing?'关闭':'播放')+'《风铃过桥》'" :aria-label="playing?'关闭音乐':'开启音乐'" :aria-pressed="playing" @click="toggle">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3c2b41" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="#ffda74" d="M4 8.5h3L11.5 5a.9.9 0 0 1 1.5.7v12.6a.9.9 0 0 1-1.5.7L7 15.5H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 8.5Z"/>
+      <path d="M7 8.5v7" stroke-width="1.5"/>
+      <path v-if="playing" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>
+      <path v-else d="m16.5 9.5 5 5m0-5-5 5"/>
     </svg>
+    <audio ref="track" hidden preload="none" loop @error="stop"></audio>
   </button>
-  <audio ref="track" preload="none" loop @error="stop"></audio>
 </template>
 <script setup>
 import { ref, inject, onMounted, onBeforeUnmount, watch } from 'vue'

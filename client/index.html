@@ -6,15 +6,13 @@
     const hour = new Date().getHours()
     const night = hour < 6 || hour >= 18
     document.documentElement.style.background = night ? '#253254' : '#a0dcf5'
-    if (location.pathname === '/login' || new URLSearchParams(location.search).get('view') === 'classic') {
+    if (location.pathname === '/login') {
       const link = document.createElement('link')
       link.rel = 'preload'
       link.as = 'image'
       link.type = 'image/webp'
       link.fetchPriority = 'high'
-      link.href = location.pathname === '/'
-        ? (night ? '/lanes/town-night.webp' : '/lanes/town-day.webp')
-        : (night ? '/moonlight.webp' : '/goldvale.webp')
+      link.href = night ? '/moonlight.webp' : '/goldvale.webp'
       document.head.appendChild(link)
     }
   }

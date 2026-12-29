@@ -15,6 +15,8 @@ export function createRoutes(trees=[]){
     if(Math.abs(x)<4.65&&Math.abs(z)<=1.23){grid[k]=10;continue}
     if(bank(x,z)<.82||blocked(x,z))continue
     grid[k]=roadDistance(x,z)<0?10:14
+    // Prefer open paths around dense crowns, while keeping the shade walkable.
+    if(Math.hypot(x-9.3,z-16)<5.2||trees.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r*4.75)**2))grid[k]+=19
   }
   function free(x,z){
     return !!grid[cellAt(x,z)] && !blocked(x,z)

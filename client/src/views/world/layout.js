@@ -17,7 +17,7 @@ export const stalls=[
   ['stall3',18.2,21,-1.18,'今日鲜果'],
   ['stall4',12.9,26,Math.PI,'画里的小镇']
 ]
-export const waypoints={town:[0,0],market:[9,21],street:[29.5,17],plaza:[9,21],riverside:[9,21]}
+export const waypoints={town:[0,0],market:[9,21],street:[29.5,17]}
 export const areas={town:'楠栖镇',market:'溪畔集市',street:'风铃街'}
 export function district(x,z){
   if(x>23.1)return 'street'

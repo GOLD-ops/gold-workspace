@@ -25,8 +25,8 @@
             <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
             <RouterLink v-else-if="route.name !== 'login'" to="/login" class="nav-link login">登录</RouterLink>
             <RouterLink v-else to="/" class="nav-link login">回小镇</RouterLink>
-            <TownMusic/>
             <button class="mode town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight"></button>
+            <TownMusic/>
           </div>
       </div>
     </nav>
