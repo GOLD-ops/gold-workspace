@@ -70,13 +70,7 @@
           <div class="destinations">
             <button v-for="(label,id) in areas" :key="id" :aria-current="area===id?'location':null" @click="jump(id)">{{ label }}</button>
           </div>
-          <div class="tools">
-            <RouterLink class="row" v-for="tool in tools" :key="tool.id" :to="tool.path">
-              <img :src="tool.iconPath" alt=""/><span>{{ tool.name }}</span>
-            </RouterLink>
-          </div>
           <button v-if="admin" class="row" @click="card.close(); $emit('journey')">我的冒险手记</button>
-          <p class="gesture-hint">拖动旋转 · 滚轮或双指缩放</p>
         </template>
         <template v-else-if="page==='residents'">
           <h2 id="cardTitle">居民名册</h2>
@@ -198,7 +192,6 @@ button { cursor:pointer; background:none; border:0; padding:0; color:inherit; fo
 .exploring ~ .sky { opacity:0 }
 .loading { position:absolute; inset:0; display:flex; gap:10px; align-items:center; justify-content:center; background:#26183c52; backdrop-filter:blur(6px); color:#fff6cc; font-weight:900; letter-spacing:2px; text-shadow:0 2px #442635; pointer-events:none }
 .loading img { width:34px; animation:twinkle 1.4s ease infinite }
-.guide .gesture-hint { text-align:center; margin:16px 0 0; font-size:13px; color:#845338 }
 @media(max-width:540px){
  .town[data-area="town"] .dock button img { display:none }
 }
@@ -270,10 +263,11 @@ dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:cont
 .to-town { top:1%; left:19% }
 .to-street { top:4%; left:71% }
 .to-market { bottom:0; left:29% }
-.destinations,.tools { display:grid; gap:8px; grid-template-columns:repeat(2,1fr) }
-.destinations { grid-template-columns:repeat(3,1fr); padding:14px 0 18px; border-bottom:1px dashed #b57841; margin-bottom:12px }
+.destinations { display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-top:14px }
+.guide .row { justify-content:center; margin:14px 0 0 }
 .destinations button { background:#fffaf0; border:2px solid #54363a; box-shadow:0 3px #654134; border-radius:6px; padding:8px 2px; font-weight:800 }
 .destinations button[aria-current],.destinations button:hover {background:#ffd45c}
+.tools { display:grid; gap:8px; grid-template-columns:repeat(2,1fr) }
 .tools .row { margin:0; padding:8px 12px; gap:8px }
 .tools img { width:26px }
 @media(max-width:620px){
