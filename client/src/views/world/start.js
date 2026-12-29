@@ -4,7 +4,7 @@ import { district, areas, games, height, waypoints } from './layout.js'
 import { createRoutes } from './routes.js'
 import { trunks } from './grove.js'
 import { populate } from './village3d.js'
-import { followCamera } from './camera.js'
+import { followCamera, frameTown, maxZoom } from './camera.js'
 
 const clamp=T.MathUtils.clamp
 const walking=new Set(['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
@@ -22,7 +22,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
-  const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1,.22,220)
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1,.22,420)
   const village=populate(scene,lite),nav=createRoutes(trunks)
   const placeCamera=followCamera(village.sight)
   const actor=traveler(scene,()=>{dirty=true}),pos=actor.girl.position
@@ -33,10 +33,11 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   destination.visible=false
   scene.add(destination)
   const keys=new Set(),touches=new Map(),peerPositions=new WeakMap()
-  const aim=new T.Vector3(0,4.9,0),target=new T.Vector3()
+  const followPoint=new T.Vector3(0,4.9,0),aim=new T.Vector3(),target=new T.Vector3()
   const ray=new T.Raycaster(),ndc=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   let avatar=initialAvatar||'girl',dirty=true,route=[],arrive=null,drag=null
   let yaw=0,pitch=.296,distance=29,desiredYaw=0,desiredPitch=pitch,desiredDistance=distance
+  let range=distance,panorama=false
   let previousNight,frame,previousTime=0,lastRender=0,walkingNow=false,initialView=true
   const events=new AbortController()
   const on=(where,type,fn,options={})=>where.addEventListener(type,fn,{...options,signal:events.signal})
@@ -66,8 +67,11 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     distance=damp(distance,desiredDistance,9,t)
     target.copy(pos)
     target.y+=initialView?4.28:2.02
-    aim.lerp(target,1-Math.exp(-t*9))
-    placeCamera(cam.position,pos,aim,yaw,pitch,distance,t)
+    followPoint.lerp(target,1-Math.exp(-t*9))
+    const view=frameTown(aim.copy(followPoint),cam,yaw,pitch,distance)
+    range=view.distance
+    panorama=view.wide>.55
+    placeCamera(cam.position,pos,aim,yaw,view.pitch,range,t,view.wide)
     cam.lookAt(aim)
     cam.updateMatrixWorld()
     canvas.classList.toggle('exploring',!initialView)
@@ -141,7 +145,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     ray.setFromCamera(ndc,cam)
     const floor=ray.intersectObject(village.land,false)[0]
     const obj=ray.intersectObjects(village.clickable,false)[0]
-    if(obj&&obj.distance<=distance*1.85&&(!floor||obj.distance<floor.distance)){
+    if(obj&&obj.distance<=range*1.85&&(!floor||obj.distance<floor.distance)){
       const place=obj.object.userData.place
       const tool=tools.find(it=>it.id===place.id)
       if(tool)return activate(tool)
@@ -150,14 +154,14 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       return walk(...place.door,()=>note(place.title))
     }
     const p=floor?.point||ray.ray.intersectPlane(plane,new T.Vector3())
-    if(p&&p.distanceTo(pos)<60)walk(p.x,p.z)
+    if(p&&(p.distanceTo(pos)<60||(panorama&&floor)))walk(p.x,p.z)
   }
   const pinch=()=>{
     const [a,b]=touches.values()
     return Math.hypot(b.x-a.x,b.y-a.y)
   }
   function zoom(value){
-    desiredDistance=clamp(value,7,33)
+    desiredDistance=clamp(value,7,maxZoom)
     initialView=false
     dirty=true
   }
@@ -214,15 +218,18 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     // Directly beneath a canopy or arch there may be no clear view from
     // above. Mark the spot without drawing the character through the model.
     head.copy(pos).y+=avatar==='host'?1.68:1.06
-    locator.hidden=!village.sight.blocked(head,cam.position)
+    const obscured=village.sight.blocked(head,cam.position)
+    locator.hidden=!obscured&&!panorama
     if(!locator.hidden){
       const [x,y]=project(head)
       locator.style.left=x+'px'
-      locator.style.top=y+'px'
+      const size=(avatar==='host'?1.68:1.06)*height/(2*Math.tan(cam.fov*Math.PI/360)*pos.distanceTo(cam.position))
+      locator.style.top=(obscured?y:y-size)+'px'
     }
     const claimed=[]
     for(const [el,place] of markers()){
       if(!el)continue
+      if(panorama){el.hidden=true;continue}
       const spot=games[place.id]
       const p=spot?new T.Vector3(spot[0],.76,spot[1]):village.anchors[place.id]?.anchor
       if(!p){el.hidden=true;continue}
@@ -285,7 +292,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     move(dt)
     orbit(dt)
     actor.pose(reduced?0:now,walkingNow,avatar)
-    village.update(reduced?0:now,cam)
+    village.update(reduced?0:now,cam,range)
     labels()
     residents(now)
     renderer.render(scene,cam)

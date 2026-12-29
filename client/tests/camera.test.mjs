@@ -1,11 +1,65 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene, Vector3 } from 'three'
-import { createSightlines, followCamera } from '../src/views/world/camera.js'
+import { PerspectiveCamera, Scene, ShaderLib, Vector3 } from 'three'
+import { uprightDepth } from '../src/views/village.js'
+import { createSightlines, followCamera, frameTown, maxZoom } from '../src/views/world/camera.js'
 import { populate } from '../src/views/world/village3d.js'
-import { height } from '../src/views/world/layout.js'
+import { height, houses, stalls, waypoints } from '../src/views/world/layout.js'
 
 const point=(x,y,z)=>new Vector3(x,y,z)
+
+test('人物只校正深度，头顶和脚底都落在门外的同一竖直平面上',()=>{
+  const shader={vertexShader:ShaderLib.sprite.vertexShader}
+  uprightDepth(shader)
+  assert.match(shader.vertexShader,/gl_Position\.z \+= projectionMatrix\[3\]\.z \* rotatedPosition\.y \* up\.y \/ reach/)
+  assert.doesNotMatch(shader.vertexShader,/gl_Position\.[xyw]\s*[+\-*/]?=/)
+  for(const pitch of [.296,.52,1.12]){
+    const cam=new PerspectiveCamera(44,1.6,.22,420)
+    const foot=point(33,height(33,-1),-1),aim=foot.clone()
+    aim.y+=2.02
+    cam.position.copy(aim).add(point(0,7*Math.sin(pitch),7*Math.cos(pitch)))
+    cam.lookAt(aim)
+    cam.updateMatrixWorld()
+    const base=foot.clone().applyMatrix4(cam.matrixWorldInverse)
+    const up=point(0,1,0).transformDirection(cam.matrixWorldInverse)
+    const reach=base.y*up.z-base.z*up.y
+    for(const offset of [0,2,3.19]){
+      const vertex=base.clone()
+      vertex.y+=offset
+      vertex.applyMatrix4(cam.projectionMatrix)
+      vertex.z+=cam.projectionMatrix.elements[14]*offset*up.z/(reach*-base.z)
+      assert.ok(Math.abs(vertex.unproject(cam).z-foot.z)<1e-6)
+    }
+  }
+})
+
+test('近景仍跟随人物，最远处能同时看到三片街区、所有建筑和摊位',()=>{
+  const points=[
+    ...Object.values(waypoints).map(([x,z])=>point(x,height(x,z),z)),
+    ...houses.map(([,x,z])=>point(x,height(x,z)+8,z)),
+    ...stalls.map(([,x,z])=>point(x,height(x,z)+3,z))
+  ]
+  const actor=point(33,height(33,-1),-1)
+  for(const [aspect,fov] of [[16/9,44],[1,50],[390/844,58]]){
+    const cam=new PerspectiveCamera(fov,aspect,.22,420)
+    const place=followCamera(createSightlines())
+    const close=actor.clone()
+    assert.deepEqual(frameTown(close,cam,0,.52,29),{pitch:.52,distance:29,wide:0})
+    assert.deepEqual(close,actor)
+    for(let i=0;i<24;i++){
+      const yaw=i*Math.PI/12,aim=actor.clone()
+      const view=frameTown(aim,cam,yaw,.52,maxZoom)
+      place(cam.position,actor,aim,yaw,view.pitch,view.distance,1,view.wide)
+      cam.lookAt(aim)
+      cam.updateMatrixWorld()
+      for(const p of points){
+        const {x,y,z}=p.clone().project(cam)
+        assert.ok(Math.abs(x)<.95 && y>-.8 && y<.92 && z>0 && z<1,
+          '超出可见区域 '+[aspect,yaw,...p.toArray()])
+      }
+    }
+  }
+})
 
 test('视线只检查人物到镜头之间的物体，招牌可以排除自己的屋顶',()=>{
   const sight=createSightlines()
@@ -47,7 +101,7 @@ test('实景中的树冠与屋顶保持完整，主桥保留原构图，贴近�
   })
   assert.ok(materials.size>0)
   for(const material of materials){
-    const shader={uniforms:{},fragmentShader:'#include <clipping_planes_fragment>'}
+    const shader={uniforms:{},vertexShader:ShaderLib.lambert.vertexShader,fragmentShader:ShaderLib.lambert.fragmentShader}
     material.onBeforeCompile(shader)
     assert.doesNotMatch(shader.fragmentShader,/focusPoint|\bdiscard\s*;/)
   }

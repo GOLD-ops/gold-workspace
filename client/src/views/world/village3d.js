@@ -76,8 +76,8 @@ export function populate(scene,lite){
   })
   return {
     clickable,anchors,sight,land:terrain.land,
-    update(time,camera){
-      terrain.tick(time,camera)
+    update(time,camera,range){
+      terrain.tick(time,camera,range)
       boat.position.y=-.16+Math.sin(time*.0018)*.045
       boat.rotation.x=Math.sin(time*.0013)*.035
     },

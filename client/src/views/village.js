@@ -1,5 +1,20 @@
 import * as T from 'three'
 
+// Three's default billboard tilts backwards into the wall behind the feet.
+// Keep its screen size and UVs, but use the depth of the vertical plane
+// through the feet. Foreground geometry still wins the normal depth test.
+export function uprightDepth(shader){
+  shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>',`
+    vec2 foot = modelViewMatrix[3].yz;
+    vec2 up = viewMatrix[1].yz;
+    float forward = foot.x * up.y - foot.y * up.x;
+    // Bound the correction when looking almost straight down.
+    float reach = max(forward, max(0.01, -foot.y * 0.25));
+    gl_Position.z += projectionMatrix[3].z * rotatedPosition.y * up.y / reach;
+    #include <logdepthbuf_vertex>
+  `)
+}
+
 export function traveler(scene,refresh){
   const girl=new T.Group()
   const loader=new T.TextureLoader()
@@ -14,6 +29,7 @@ export function traveler(scene,refresh){
     map.colorSpace=T.SRGBColorSpace
     map.minFilter=T.LinearFilter
     const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.05}))
+    s.material.onBeforeCompile=uprightDepth
     s.scale.set(w,h,1)
     s.renderOrder=2
     girl.add(s)

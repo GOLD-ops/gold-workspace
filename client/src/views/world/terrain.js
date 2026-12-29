@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bank, elevation, roadDistance } from './layout.js'
+import { bank, elevation, river, roadDistance } from './layout.js'
 import { makeSpring } from './spring.js'
 
 export function rng(seed) {
@@ -50,6 +50,7 @@ function meadow(){
     }
   }
   const tex=new T.DataTexture(pixels,w,h)
+  tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping
   tex.colorSpace=T.SRGBColorSpace
   tex.magFilter=T.NearestFilter
   tex.minFilter=T.LinearMipmapLinearFilter
@@ -58,18 +59,34 @@ function meadow(){
   return tex
 }
 
+// The forest extends further east and west than along the stream.
+const valleyWidth=1.32
 function landscape(){
   const geo=new T.PlaneGeometry(128,96,256,192)
   geo.rotateX(-Math.PI/2)
   geo.translate(10,0,8)
   const {position,uv}=geo.attributes
+  const colors=new Float32Array(position.count*3)
   for(let i=0;i<position.count;i++){
-    const x=position.getX(i),z=position.getZ(i)
-    position.setY(i,elevation(x,z))
+    const side=position.getX(i)-10,edge=position.getZ(i)-8
+    // Extend the distant riverbanks under the hills without increasing the
+    // mesh density or moving any of the walkable ground.
+    const x=10+side+Math.sign(side)*22*T.MathUtils.smoothstep(Math.abs(side),44,64)
+    const z=8+edge+Math.sign(edge)*16*T.MathUtils.smoothstep(Math.abs(edge),36,48)
+    const radius=Math.hypot((x-10)/valleyWidth,z-8)
+    const rim=T.MathUtils.smoothstep(radius,39,62)
+    // Round off both ends of the stream inside the forest.
+    const shore=Math.abs(z-8)>39 ? T.MathUtils.smoothstep(Math.abs(z-8)+Math.min(5,.74*(x-river(z))**2),44,53) : 0
+    const y=elevation(x,z)-12*T.MathUtils.smoothstep(radius,56,64)+.92*shore
+    position.setXYZ(i,x,y,z)
     uv.setXY(i,(x+54)/128,(z+40)/96)
+    colors[i*3]=1-.73*rim
+    colors[i*3+1]=1-.48*rim
+    colors[i*3+2]=1+.42*rim
   }
+  geo.setAttribute('color',new T.BufferAttribute(colors,3))
   geo.computeVertexNormals()
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:meadow()}))
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:meadow(),vertexColors:true}))
   mesh.receiveShadow=true
   return mesh
 }
@@ -78,20 +95,36 @@ function ridge(scene,rand,r,base,color){
   const segments=156,points=[],colors=[],indices=[]
   const tint=new T.Color(color)
   for(let i=0;i<=segments;i++){
-    const a=i*Math.PI*2/segments
+    const a=(i%segments)*Math.PI*2/segments
+    const bend=3*Math.sin(a*5+r)+2*Math.sin(a*9-r)
     const rise=base*(.55+.4*Math.sin(a*7+r)**2+.27*Math.cos(a*14)**2+rand()*.18)
-    for(const [d,h,light] of [[-16,-3,.42],[-6,rise*.58,.72],[1,rise,1.13],[13,-2,.82]]){
-      points.push(8+Math.cos(a)*(r+d),h,7+Math.sin(a)*(r+d))
+    for(const [d,h,light] of [[-16,-3,.62],[-6,rise*.58,.82],[1,rise,1.13],[16,-2,.82]]){
+      const distance=r+d+bend
+      points.push(10+Math.cos(a)*distance*valleyWidth,h,8+Math.sin(a)*distance)
       colors.push(...tint.clone().multiplyScalar(light).toArray())
     }
     if(i===segments)continue
     for(let k=i*4;k<i*4+3;k++)indices.push(k,k+4,k+1,k+1,k+4,k+5)
   }
+  points.copyWithin(-12,0,12)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setIndex(indices)
-  const mountain=new T.Mesh(g,new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide}))
+  const material=new T.MeshLambertMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})
+  // Let the outer peaks fade into the sky on the near side of an aerial view too.
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>',`
+      #include <fog_vertex>
+      #ifdef USE_FOG
+        float radius = length((position.xz - vec2(10.,8.)) / vec2(${valleyWidth},1.));
+        float mist = smoothstep(49.,105.,radius);
+        float range = length(cameraPosition-vec3(10.,2.,8.));
+        vFogDepth = max(vFogDepth, range*smoothstep(36.,68.,range) + mist*78.);
+      #endif
+    `)
+  }
+  const mountain=new T.Mesh(g,material)
   scene.add(mountain)
 }
 
@@ -115,7 +148,8 @@ const skyShader=`
     vec3 col=mix(dawn,twilight,night);
     vec2 p=floor(ray.xz/max(.09,ray.y+.16)*120.)/65.;
     float c=gridNoise(p)+gridNoise(p*2.6)*.34+gridNoise(p*6.)*.09;
-    if(c>.86)col=mix(col,mix(vec3(.94,.97,1.),vec3(.067,.12,.31),night),c>.94?1.:.56);
+    if(c>.86)col=mix(col,mix(vec3(.94,.97,1.),vec3(.067,.12,.31),night),(c>.94?1.:.56)*smoothstep(-.18,0.,ray.y));
+    col=mix(col,mix(vec3(.328,.76,.974),vec3(.03,.065,.23),night),smoothstep(.12,.4,-ray.y));
     if(night>.5){
       vec2 stars=floor(ray.xz/(abs(ray.y)+.4)*220.);
       if(noise(stars)>.9987)col+=.64;
@@ -157,7 +191,7 @@ export function makeTerrain(scene,lite){
     vertexShader:'varying vec3 vDirection;void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:skyShader
   }))
-  const water=new T.Mesh(new T.PlaneGeometry(23,105),new T.ShaderMaterial({
+  const water=new T.Mesh(new T.PlaneGeometry(23,119),new T.ShaderMaterial({
     uniforms:{time,night},
     vertexShader:'varying vec2 world;void main(){world=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:waterShader
@@ -179,9 +213,13 @@ export function makeTerrain(scene,lite){
   const darkColors=[0x96b9ff,0xb4a3df,0x8fb2ff,0x304884]
   return {
     land,
-    tick(now,cam){
+    tick(now,cam,range=0){
       time.value=now*.001
       sky.position.copy(cam.position)
+      const extra=Math.max(0,range-33)
+      sky.scale.setScalar(1+extra/148)
+      scene.fog.near=34+extra
+      scene.fog.far=110+extra
     },
     illuminate(dark){
       night.value=dark?1:0

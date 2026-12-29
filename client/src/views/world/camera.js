@@ -1,5 +1,30 @@
 import { Box3, MathUtils, Ray, Sphere, Vector3 } from 'three'
 
+export const maxZoom=64
+const townCenter=new Vector3(10,2,9)
+
+// Keep close views locked to the traveler. Past the old zoom limit, frame the
+// whole town, allowing for the screen shape, camera rotation and bottom dock.
+export function frameTown(aim,cam,yaw,pitch,zoom){
+  const wide=MathUtils.smoothstep(zoom,32,maxZoom)
+  if(!wide)return {pitch,distance:zoom,wide}
+  aim.lerp(townCenter,wide)
+  pitch=MathUtils.lerp(pitch,.83+.22*pitch,wide)
+  const sx=Math.sin(yaw),cz=Math.cos(yaw),up=Math.sin(pitch),forward=Math.cos(pitch)
+  const tan=Math.tan(MathUtils.degToRad(cam.fov/2))
+  let fit=maxZoom
+  // Bounds relative to townCenter, from the river banks to the rooftops.
+  for(const x of [-38,38])for(const z of [-25,22])for(const y of [-2,7]){
+    const along=x*sx+z*cz
+    const width=Math.abs(x*cz-z*sx)
+    const height=y*forward-along*up
+    const depth=along*forward+y*up
+    const required=Math.max(width/(.94*cam.aspect),Math.abs(height)/(height<0 ? .79 : .91))
+    fit=Math.max(fit,depth+required/tan)
+  }
+  return {pitch,distance:MathUtils.lerp(zoom,Math.min(fit,210),wide),wide}
+}
+
 // Static collision shapes are shared by the follow camera and the DOM overlays.
 // In particular, test individual crowns, not the bounds of a whole forest batch.
 export function createSightlines(){
@@ -70,7 +95,7 @@ export function followCamera(sight){
   const foot=new Vector3(),eye=new Vector3(),candidate=new Vector3()
   const limit=1.21
   let lift=0,extraHeight=0
-  return function position(out,actor,aim,yaw,pitch,distance,dt){
+  return function position(out,actor,aim,yaw,pitch,distance,dt,wide=0){
     const x=Math.sin(yaw),z=Math.cos(yaw)
     function at(angle){
       const reach=distance*Math.cos(angle)
@@ -80,7 +105,7 @@ export function followCamera(sight){
     eye.copy(actor).y+=1.52
     const obstructed=angle=>sight.blocked(foot,at(angle))||sight.blocked(eye,candidate)
     let safe=pitch,covered=false
-    if(obstructed(pitch)){
+    if(wide<1&&obstructed(pitch)){
       // Stepping before refining also finds gaps below overhanging branches.
       do {safe=Math.min(safe+.10,limit)} while(safe<limit&&obstructed(safe))
       covered=obstructed(safe)
@@ -94,7 +119,8 @@ export function followCamera(sight){
         safe=Math.min(limit,safe+.065)
       }
     }
-    lift=MathUtils.damp(lift,safe-pitch,safe-pitch>lift?8:4,dt)
+    const correction=(safe-pitch)*(1-wide)
+    lift=MathUtils.damp(lift,correction,correction>lift?8:4,dt)
     out.copy(at(Math.min(limit,pitch+lift)))
     // At very close zoom under a canopy, keep the surrounding paths in view.
     const room=covered?Math.max(0,18-distance):0
