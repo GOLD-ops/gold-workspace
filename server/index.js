@@ -23,6 +23,7 @@ app.use(express.json({ limit: '10mb' }));
 // 用户认证
 app.use('/api/auth', authRouter);
 app.use('/api/town', require('./routes/town'));
+app.use('/api/shops', require('./routes/shops'));
 
 // 原有主页工具接口
 app.get('/api/tools', (req, res) => {

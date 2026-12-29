@@ -1,14 +1,17 @@
 // Metres. +X goes towards Windchime Lane, +Z follows the stream south.
 // Everything from picking and collision to the terrain mesh uses this atlas.
+export const storefronts=[
+  ['florist',27,11.4,0,'01 · 雨停以后'],
+  ['bookshop',38.5,19,-1.38,'02 · 末班车书房'],
+  ['tailor',42,6.5,-1.57,'03 · 松鼠裁缝铺'],
+  ['studio',33,-5,0,'04 · 晴空画室']
+]
 export const houses=[
   ['tang-poetry',-18,-9,0,'听雨书院'],
   ['recruitment',-7.5,-9.6,0,'求职事务所'],
   ['literature',7.7,-9.8,0,'星灯文献馆'],
   ['roomie',18.5,-8.6,0,'暖灯合租屋'],
-  ['florist',27,11.4,0,'01 · 雨停以后'],
-  ['bookshop',38.5,19,-1.38,'02 · 末班车书房'],
-  ['tailor',42,6.5,-1.57,'03 · 松鼠裁缝铺'],
-  ['studio',33,-5,0,'04 · 晴空画室']
+  ...storefronts
 ]
 export const stalls=[
   ['stall0',3.8,14,.63,'刚出炉的面包'],
@@ -24,7 +27,8 @@ export function district(x,z){
   return z>10.7?'market':'town'
 }
 export const games={boat:[-4.3,1.75],tea:[18.7,-1.4],windows:[14,-4],bells:[-21.5,-3.1],flowers:[-10,2.15],fire:[5.15,5.4]}
-export const poles=[['sign',6.35,2.15,0],['arch',22.3,17.9,Math.PI/2],['bench',9.3,16,0]]
+export const vacancy=['vacancy',26.5,20.3,Math.PI,'我也想开店']
+export const poles=[['sign',6.35,2.15,0],['arch',22.3,17.9,Math.PI/2],['bench',9.3,16,0],vacancy]
 export const lamps=[[-23,-1],[-12.6,-3.5],[-5,-3.1],[4.8,-3],[19.2,1.8],[6,8.3],[15,8.9],[2,24.5],[17.5,25.6],[25.2,20.3],[33.5,13],[31.1,6.2],[37.8,.6]]
 export const fences=[[-20,2.8],[-17,2.8],[-14,2.8],[-5,4.9],[16,3.2],[19,3.2],[22,3.2],[25,3.2],[4.8,27.7],[7.8,27.7],[10.8,27.7],[26,21.4],[29,21.4]]
 export const roads=[
@@ -81,6 +85,7 @@ export function obstacles(){
   }
   for(const [,x,z,a] of houses)box(x,z,4.48,3.44,a)
   for(const [,x,z,a] of stalls)box(x,z,2,1.54,a)
+  box(vacancy[1],vacancy[2],1.56,.73,vacancy[3])
   for(const [x,z] of lamps)box(x,z,.44)
   for(const [x,z] of fences)box(x,z,1.72,.41)
   box(22.3,15.3,.55);box(22.3,20.5,.55);box(poles[0][1]+.9,poles[0][2],1.28,.42)

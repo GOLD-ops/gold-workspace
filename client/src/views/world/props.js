@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { bridge, bench, lamp, fence, boat } from './props/carpentry.js'
-import { arch, sign } from './props/windchimes.js'
+import { arch, sign, vacancy } from './props/windchimes.js'
 import { stall } from './props/stalls.js'
 
-const builders = { bridge, arch, sign, bench, lamp, fence, boat }
+const builders = { bridge, arch, sign, vacancy, bench, lamp, fence, boat }
 const models = new Map()
 const ordinary = new T.MeshLambertMaterial({ vertexColors:true, flatShading:true })
 const luminous = new T.MeshLambertMaterial({ vertexColors:true, flatShading:true })

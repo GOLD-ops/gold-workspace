@@ -1,13 +1,15 @@
 // Run with node --test client/tests/world.test.mjs. No canvas or WebGL required.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { Scene, Vector3 } from 'three'
 import { builtinTools } from '../src/tools/index.js'
 import { games as arcade } from '../src/views/arcade.js'
-import { bank, district, fences, games, height, houses, lamps, obstacles, poles, river, stalls, waypoints } from '../src/views/world/layout.js'
+import { bank, district, fences, games, height, houses, lamps, obstacles, poles, river, roadDistance, stalls, vacancy, waypoints } from '../src/views/world/layout.js'
+import { directoryVisit, streetPlaces } from '../src/views/world/street.js'
 import { trunks } from '../src/views/world/grove.js'
 import { createRoutes } from '../src/views/world/routes.js'
 import { populate } from '../src/views/world/village3d.js'
+import { guideView, createGuide } from '../src/views/world/guide.js'
 
 const nav = createRoutes(trunks)
 const collision = obstacles()
@@ -15,6 +17,58 @@ for (const [x,z,r] of trunks) collision.box(x,z,r)
 const { town, market, street } = waypoints
 const snap = point => nav.coords(nav.nearest(...point))
 const bridge = (x,z) => Math.abs(x) <= 4.5 && Math.abs(z) <= 1.25
+
+test('指南与实景同向，地名指向行走终点，全部门面和摊位在画面内', () => {
+  const { camera, pins } = guideView()
+  const project = (x,y,z) => new Vector3(x,y,z).project(camera)
+  assert.ok(project(1,0,0).x > project(0,0,0).x)
+  assert.ok(project(0,0,1).y < project(0,0,0).y)
+  for (const [id,[x,z]] of Object.entries(waypoints)) {
+    const p = project(x,height(x,z),z)
+    assert.equal(parseFloat(pins[id].left), (1+p.x)*50)
+    assert.equal(parseFloat(pins[id].top), (1-p.y)*50)
+  }
+  for (const [id,x,z] of [...houses,...stalls,vacancy]) {
+    for (const y of [height(x,z),height(x,z)+9]) {
+      const p = project(x,y,z)
+      assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1 && Math.abs(p.z)<1,id)
+    }
+  }
+})
+
+test('指南按昼夜复用，截取失败后可重试并恢复主画面', async () => {
+  const scene = { fog:{near:34} }, player = {visible:true}, ring = {visible:true}
+  let dark=false, target=null, renders=0, disposed=0
+  const renderer = {
+    getRenderTarget:()=>target,
+    setRenderTarget:t=>{target=t},
+    render(){
+      assert.equal(player.visible,false)
+      assert.equal(ring.visible,false)
+      target.addEventListener('dispose',()=>disposed++)
+      if (++renders===1) throw Error('render failed')
+    },
+    async readRenderTargetPixelsAsync(){
+      assert.equal(target,null)
+      assert.ok(player.visible && ring.visible)
+      assert.equal(scene.fog.near,34)
+    }
+  }
+  const guide = createGuide(renderer,scene,player,ring,true,()=>dark)
+  await assert.rejects(guide.picture(),/render failed/)
+  assert.equal(target,null)
+  assert.ok(player.visible && ring.visible)
+  assert.equal(scene.fog.near,34)
+  const day = guide.picture()
+  assert.equal(guide.picture(),day)
+  await day
+  dark=true
+  assert.notEqual(await guide.picture(),await day)
+  dark=false
+  assert.equal(guide.picture(),day)
+  assert.equal(renders,3)
+  assert.equal(disposed,3)
+})
 
 function walk(start, goal, label) {
   assert.ok(nav.free(...start),label+' 起点')
@@ -40,7 +94,23 @@ function walk(start, goal, label) {
   return path
 }
 
-test('主镇四座建筑、街道四家店、集市五摊位的真实门口均可往返', t => {
+test('名录到店保留门面、店铺和体验模式，改道后同一门面不带上次选择', () => {
+  for(const [i,id] of ['florist','bookshop','tailor','studio'].entries()){
+    const door=String(i+1), shop=String(105+i)
+    const destination=directoryVisit({door,shop,tour:'visit'})
+    assert.equal(destination.id,id)
+    assert.deepEqual(destination.street,{door,shop,tour:'visit'})
+    assert.deepEqual(directoryVisit({door,shop}).street,{door,shop})
+    assert.deepEqual(directoryVisit({door}).street,{door})
+    assert.deepEqual(streetPlaces.find(p=>p.id===id).street,{door})
+  }
+  for(const query of [{},{door:'0'},{door:'5'},{door:['1','2']},{door:'1',shop:['1','2']},
+    {door:'2',shop:''},{door:'2',tour:'unknown'}])assert.equal(directoryVisit(query),undefined)
+  for(let i=0;i<5;i++)assert.deepEqual(streetPlaces.find(p=>p.id==='stall'+i).street,{stall:String(i+1)})
+  assert.deepEqual(streetPlaces.find(p=>p.id==='vacancy').street,{open:'1'})
+})
+
+test('主镇四座建筑、街道四家店、空铺和集市五摊位的真实门口均可往返', t => {
   const world = populate(new Scene(),true)
   t.after(() => world.dispose())
   for (const id of ['sign','arch']) {
@@ -50,7 +120,7 @@ test('主镇四座建筑、街道四家店、集市五摊位的真实门口均�
   assert.equal(buildings.length,4)
   assert.deepEqual(houses.map(([id])=>id).sort(),[...buildings,'florist','bookshop','tailor','studio'].sort())
   assert.equal(stalls.length,5)
-  for (const row of [...houses,...stalls]) {
+  for (const row of [...houses,...stalls,vacancy]) {
     const [id] = row
     const { door } = world.anchors[id]
     const area = stalls.includes(row) ? 'market' : buildings.includes(id) ? 'town' : 'street'
@@ -59,7 +129,15 @@ test('主镇四座建筑、街道四家店、集市五摊位的真实门口均�
     assert.ok(nav.free(...door),id)
     walk(town,door,id)
     walk(snap(door),town,id+' 返回主桥')
+    if(area==='street'){
+      walk(street,door,id+' 从风铃街前往')
+      for(const [stall] of stalls)walk(snap(world.anchors[stall].door),door,stall+' → '+id)
+    }
   }
+  const [,x,z]=vacancy
+  assert.ok(roadDistance(x,z)>1)
+  assert.ok(nav.clear([23,18],[29.5,17]),'空铺木牌不阻挡主路')
+  assert.ok(roadDistance(...world.anchors.vacancy.door)<0,'空铺门前落脚点在小路上')
 })
 
 test('游艺阁六个挑战的地图坐标可步行到达', () => {

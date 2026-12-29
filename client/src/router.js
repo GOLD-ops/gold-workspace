@@ -4,6 +4,7 @@ import AuthView from './views/AuthView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
+  { path: '/street', name: 'street', component: () => import('./views/shops/StreetView.vue') },
   { path: '/login', name: 'login', component: AuthView },
   {
     path: '/tools/recruitment',

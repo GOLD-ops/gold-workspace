@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Scene, ShaderLib, Texture, TextureLoader, Vector3 } from 'three'
+import { PerspectiveCamera, Raycaster, Scene, ShaderLib, Texture, TextureLoader, Vector3 } from 'three'
 import { traveler, uprightDepth, walkFrame } from '../src/views/village.js'
 import { createSightlines, followCamera, frameTown, maxZoom } from '../src/views/world/camera.js'
 import { populate } from '../src/views/world/village3d.js'
-import { height, houses, stalls, waypoints } from '../src/views/world/layout.js'
+import { height, houses, stalls, vacancy, waypoints } from '../src/views/world/layout.js'
 
 const point=(x,y,z)=>new Vector3(x,y,z)
 
@@ -79,7 +79,7 @@ test('近景仍跟随人物，最远处能同时看到三片街区、所有建�
   const points=[
     ...Object.values(waypoints).map(([x,z])=>point(x,height(x,z),z)),
     ...houses.map(([,x,z])=>point(x,height(x,z)+8,z)),
-    ...stalls.map(([,x,z])=>point(x,height(x,z)+3,z))
+    ...[...stalls,vacancy].map(([,x,z])=>point(x,height(x,z)+3,z))
   ]
   const actor=point(33,height(33,-1),-1)
   for(const [aspect,fov] of [[16/9,44],[1,50],[390/844,58]]){
@@ -100,6 +100,32 @@ test('近景仍跟随人物，最远处能同时看到三片街区、所有建�
           '超出可见区域 '+[aspect,yaw,...p.toArray()])
       }
     }
+  }
+})
+
+test('风铃街默认视角下，窄屏和桌面都看得见空铺标签且能点中木牌',t=>{
+  const scene=new Scene(),world=populate(scene,true)
+  t.after(()=>world.dispose())
+  scene.updateMatrixWorld(true)
+  const [x,z]=waypoints.street
+  const actor=point(x,height(x,z),z),aim=actor.clone()
+  aim.y+=2.02
+  const {anchor}=world.anchors.vacancy
+  const plaque=anchor.clone()
+  plaque.y=height(vacancy[1],vacancy[2])+1.38
+  for(const [width,h,fov] of [[390,844,58],[1440,900,44]]){
+    const cam=new PerspectiveCamera(fov,width/h,.22,420)
+    followCamera(world.sight)(cam.position,actor,aim,0,.52,19.8,1)
+    cam.lookAt(aim)
+    cam.updateMatrixWorld()
+    for(const target of [anchor,plaque]){
+      const p=target.clone().project(cam)
+      assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<.8&&p.z>0&&p.z<1)
+      assert.ok(!world.sight.blocked(target,cam.position,'vacancy'))
+    }
+    const ray=new Raycaster()
+    ray.setFromCamera(plaque.clone().project(cam),cam)
+    assert.equal(ray.intersectObjects(world.clickable,false)[0]?.object.userData.place.id,'vacancy')
   }
 })
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, chime, drum, gem, group, part, rod, solid, beam, ink, wood, gold, brass, leaf, sides } from './parts.js'
+import { box, chime, drum, gem, group, lantern, part, rod, solid, beam, ink, wood, gold, brass, leaf, sides, cream } from './parts.js'
 
 // Paint the three characters on the timber as pixel strokes. They use the
 // same opaque batching path as the rest of the woodwork, without a font atlas.
@@ -152,6 +152,29 @@ export function arch(g) {
   }
   for (let i=-1;i<=1;i++) chime(g,i*1.125,3.204,0,.923,.139+i*.056)
   canopy(g)
+}
+
+// The path and the camera face opposite sides of this little shop sign.
+export function vacancy(g) {
+  box(g,ink,0,1.38,0,1.85,1.35,.19)
+  box(g,wood[3],0,1.38,0,1.69,1.19,.24)
+  box(g,beam,0,2.33,0,2.68,.17,.45)
+  box(g,0x145d60,0,2.69,0,2.8,.15,.16)
+  for (const s of sides) {
+    const x=s*1.02
+    box(g,0xb59986,x,.2,0,.44,.4,.53)
+    box(g,wood[0],x,1.34,0,.21,2.1,.24)
+    box(g,brass,x,.48,0,.25,.12,.28)
+    lantern(g,x,2.26,s*.35,.79)
+    for(let i=-3;i<=3;i++) {
+      box(g,i%2 ? 0x21918b : 0x57c6aa,i*.39,2.52,s*.29,.39,.13,.69).rotation.x=s*.42
+    }
+    // A split awning and a bright plus on the hanging double-sided plaque.
+    box(g,0x225d54,0,1.35,s*.13,1.14,.84,.04)
+    for(let i=-2;i<=2;i++)box(g,i%2 ? cream : 0xe4694d,i*.25,1.77,s*.19,.25,.24,.14)
+    box(g,cream,0,1.29,s*.16,.46,.14,.04)
+    box(g,cream,0,1.29,s*.16,.14,.46,.04)
+  }
 }
 
 export function sign(g) {

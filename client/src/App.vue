@@ -19,11 +19,11 @@
       <div class="nav-content">
           <RouterLink to="/" class="logo" aria-label="返回小镇">
             <img src="/star.svg" alt="" class="logo-mark" />
-            <span v-if="route.name!=='home'">{{ townName }}</span>
+            <span v-if="route.name!=='home'">{{ route.name==='street'?'回小镇':townName }}</span>
           </RouterLink>
           <div class="nav-right">
             <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
-            <RouterLink v-else-if="route.name !== 'login'" to="/login" class="nav-link login">登录</RouterLink>
+            <RouterLink v-else-if="route.name !== 'login'" :to="loginLink" class="nav-link login">登录</RouterLink>
             <RouterLink v-else to="/" class="nav-link login">回小镇</RouterLink>
             <button class="mode town-light" :aria-label="night ? '切换白天' : '切换夜晚'" @click="toggleLight"></button>
             <TownMusic/>
@@ -67,6 +67,11 @@ const clock = setInterval(() => { hour.value = new Date().getHours() }, 15000)
 onUnmounted(() => clearInterval(clock))
 const route = useRoute()
 const router = useRouter()
+const loginLink = computed(() => {
+  if (route.name !== 'street') return '/login'
+  const redirect = route.query.open || route.query.page === 'start' ? '/street?open=1' : '/street'
+  return { path: '/login', query: { redirect } }
+})
 const user = ref(getStoredUser())
 provide('resident',user)
 const building = computed(() => builtinTools.find(tool => tool.id === route.name))
@@ -74,7 +79,7 @@ const isTool = computed(() => !!building.value)
 watch(() => route.path, () => {
   // 登录页的注册、找回密码共用一个路由，由页面按当前表单更新标题。
   if (route.name === 'login') return
-  document.title = isTool.value ? building.value.name + ' · ' + townName : townName
+  document.title = route.name === 'street' ? '风铃街 · ' + townName : isTool.value ? building.value.name + ' · ' + townName : townName
 }, { immediate: true })
 const townStyle = computed(() => {
   const { preview, path } = landscape(night.value)

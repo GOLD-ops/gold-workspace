@@ -6,13 +6,14 @@ import { createRoutes } from './routes.js'
 import { trunks } from './grove.js'
 import { populate } from './village3d.js'
 import { followCamera, frameTown, maxZoom } from './camera.js'
+import { createGuide } from './guide.js'
 
 const clamp=T.MathUtils.clamp
 const walking=new Set(['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
 const runSpeed=6.4
 const damp=(a,b,rate,dt)=>T.MathUtils.damp(a,b,rate,dt)
 
-export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{area,note,locator}){
+export function start(canvas,places,markers,activate,night,peers,initialAvatar,{area,note,locator}){
   const lite=matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const gl=canvas.getContext('webgl2',{antialias:!lite,alpha:false})
@@ -149,8 +150,8 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     const obj=ray.intersectObjects(village.clickable,false)[0]
     if(obj&&obj.distance<=range*1.85&&(!floor||obj.distance<floor.distance)){
       const place=obj.object.userData.place
-      const tool=tools.find(it=>it.id===place.id)
-      if(tool)return activate(tool)
+      const entrance=places.find(it=>it.id===place.id)
+      if(entrance)return activate(entrance)
       if(place.id==='sign')return go('street')
       if(place.id==='arch')return go(area.value==='street'?'market':'street')
       return walk(...place.door,()=>note(place.title))
@@ -231,7 +232,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     const claimed=[]
     for(const [el,place] of markers()){
       if(!el)continue
-      if(panorama){el.hidden=true;continue}
+      if(panorama||(place.area&&place.area!==area.value)){el.hidden=true;continue}
       const spot=games[place.id]
       const p=spot?new T.Vector3(spot[0],.76,spot[1]):village.anchors[place.id]?.anchor
       if(!p){el.hidden=true;continue}
@@ -280,6 +281,13 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
       sprite.style.transform='scaleX('+direction+')'
     }
   }
+  function syncLight(){
+    if(night.value!==previousNight){
+      previousNight=night.value
+      village.illuminate(previousNight)
+    }
+    return previousNight
+  }
   function draw(now){
     frame=requestAnimationFrame(draw)
     const elapsed=now-lastRender
@@ -287,10 +295,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
     const dt=Math.min(.1,(now-previousTime)/1000)
     previousTime=lastRender=now
     dirty=false
-    if(night.value!==previousNight){
-      previousNight=night.value
-      village.illuminate(previousNight)
-    }
+    syncLight()
     if(document.querySelector('dialog[open]'))keys.clear()
     move(dt)
     orbit(dt)
@@ -304,6 +309,7 @@ export function start(canvas,tools,markers,activate,night,peers,initialAvatar,{a
   frame=requestAnimationFrame(draw)
   return {
     visit,go,home,
+    guide:createGuide(renderer,scene,actor.girl,destination,lite,syncLight),
     refresh(){dirty=true},
     track(){return [nav.nearest(pos.x,pos.z)]},
     setAvatar(id){avatar=id;dirty=true},

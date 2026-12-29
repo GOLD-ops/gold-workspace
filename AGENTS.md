@@ -19,12 +19,12 @@ git ls-remote --heads origin master
 
 ## 开发与验收
 
-- 先复现或写下可验证的验收条件。只改本次涉及的模块。保留四条工具地址和旧书院跳转。居民开店与付费规则仍在设计阶段。
+- 先复现或写下可验证的验收条件。只改本次涉及的模块。保留四条工具地址和旧书院跳转。居民首店免费，开张由管理员审核、店主翻牌。暂不接入支付。
 - 开发尽量使用 Node.js 24。隔离测试数据，预览不使用真实邮件、真实用户资料或线上凭据。不把生产配置复制到云端开发目录。
 - 执行相关检查并说明范围。交付前通常运行以下三项，任何未运行或失败的项目单独标出。
 
 ```sh
-node --test client/tests/camera.test.mjs client/tests/world.test.mjs
+node --test client/tests/*.test.mjs
 npm --prefix server test
 npm run build
 ```

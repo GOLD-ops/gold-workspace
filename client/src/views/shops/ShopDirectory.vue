@@ -1,0 +1,83 @@
+<template>
+  <section class="folio catalog">
+    <div class="bar">
+      <h2>{{ filter==='market'?(h.market.weekend?'周末主题集市':'溪畔集市'):'沿街小店' }}</h2>
+      <div class="actions">
+        <button v-for="[key,title] in filters" :key="key" class="link" :aria-pressed="filter===key" @click="filter=key">{{ title }}</button>
+      </div>
+      <input v-model.trim="term" type="search" aria-label="查找店铺" placeholder="搜店名、店主或门牌" maxlength="40">
+      <button class="btn primary" @click="start">{{ h.mine?'打理小店':'我也想开店' }}</button>
+    </div>
+    <p v-if="filter==='market'" class="hint">{{ h.market.weekend?'本期主题 · '+h.market.theme+'。':'周末主题 · '+h.market.theme+'。' }}五个摊位按整点轮换，所有营业店铺都有机会。</p>
+    <div v-if="visible.length" class="shop-grid">
+      <article v-for="s in visible" :key="s.id">
+        <button class="front" @click="h.go('shop',s.id)">
+          <ShopScene :design="s.design" :night="night" open compact/>
+          <span class="door-id">{{ filter==='market'?'摊位 '+(h.market.picks.indexOf(s)+1):'0'+s.door+' 号' }}</span>
+          <span class="caption"><strong>{{s.design.name}}</strong><small>{{ s.owner }} · {{ s.credit?'已署名':s.design.activity==='vote'?'来投票':s.design.activity==='name'?'取名中':'作品展' }}</small>
+            <span class="feature">{{ s.credit?.title||s.design.title }}{{s.credit?' · '+s.credit.author+' 取名':''}}</span>
+          </span>
+        </button>
+        <div class="shop-links">
+          <RouterLink :to="{path:'/',query:{door:s.door,shop:s.id,tour:h.demo?(h.owner?'owner':'visit'):'off'}}">步行到店</RouterLink>
+          <button v-if="s.role" class="link" @click="h.go('edit',s.id)">装修</button>
+          <button v-else-if="h.demo&&h.owner" class="link" @click="h.go('shop',s.id)">看看</button>
+          <button v-else class="link" :aria-label="(s.favorite?'取消收藏':'收藏')+s.design.name" :aria-pressed="s.favorite" @click="favorite(s)">{{s.favorite?'★ 已收藏':'☆ 收藏'}}</button>
+        </div>
+      </article>
+    </div>
+    <div v-else class="empty">
+      <img src="/lanes/stall.svg" alt=""><h3>{{ term?'没有匹配的小店':filter==='favorites'?'还没有收藏营业中的小店':'等第一位店主翻开木牌' }}</h3>
+      <button v-if="term||filter!=='all'" class="link" @click="term='';filter='all'">查看全部店铺</button>
+      <button v-else class="btn" @click="h.switchMode('visit','shop',101)">到示范花铺看看</button>
+    </div>
+    <div v-if="h.demo" class="actions reset-row"><button class="link" @click="reset">重新体验示范街</button></div>
+  </section>
+</template>
+<script setup>
+import {ref,computed,inject} from 'vue'
+import {useRoute,useRouter} from 'vue-router'
+import {useStreet} from './street'
+import {resetTour} from './tour'
+import ShopScene from './ShopScene.vue'
+const h=useStreet(),night=inject('night'),router=useRouter(),route=useRoute()
+const term=ref(''),filter=ref(h.page==='market'?'market':'all')
+const filters=[['all','全部'],['favorites','收藏'],['market','溪畔集市']]
+const visible=computed(()=>(filter.value==='market'?h.market.picks:h.directory).filter(s=>
+ (filter.value!=='favorites'||s.favorite)&&[s.design.name,s.owner,'0'+s.door+'号'].some(t=>t.includes(term.value))))
+function start(){
+  if(h.demo&&!h.owner)return h.switchMode(route.query.tour==='visit'?'owner':'off','start',null,{open:1})
+  return h.go('start')
+}
+function reset(){
+  if(window.confirm('清除此浏览器中的示范店铺修改、信件和纪念卡？居民街区不受影响。')){
+    resetTour()
+    h.load()
+  }
+}
+function favorite(s){
+ if(!h.state.me)return router.push(h.login)
+ if(s.role)return h.toast('自己的店可以在「我的小店」找到')
+ return h.run('favorite',{shopId:s.id,value:!s.favorite})
+}
+</script>
+<style scoped>
+.catalog .bar { padding-bottom:18px;border-bottom:2px dashed #ce955f }
+.catalog input {width:200px;min-width:0}
+.shop-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:19px;margin-top:20px}
+.shop-grid article {min-width:0;background:#fffbeb;border:2px solid var(--edge);border-radius:8px;box-shadow:0 4px #ae6f41;overflow:hidden;transition:translate .15s}
+.shop-grid article:focus-within,.shop-grid article:hover{translate:0 -3px}
+.front{display:block;width:100%;padding:0;position:relative;overflow:hidden;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.front :deep(canvas){display:block}
+.door-id{position:absolute;top:7px;left:7px;line-height:1.5;background:#442636de;color:#fff3d5;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:bold}
+.caption{display:grid;text-align:left;padding:10px 13px 8px;gap:4px;border-top:2px solid var(--edge)}
+.caption strong{font-size:17px;overflow-wrap:anywhere}
+.caption small{font-weight:bold;color:#815237}
+.feature{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;color:var(--tea)}
+.reset-row{justify-content:center;margin-top:14px;font-size:13px}
+.shop-links{border-top:1px dashed #dcac6d;display:flex;justify-content:space-between;padding:2px 11px;align-items:center;font-size:14px}
+.shop-links a{color:#226452;text-decoration:none;font-weight:700}
+@media(max-width:980px){.shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:750px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 9px}.catalog input{flex:1 1 130px}.caption{padding:7px}.caption strong{font-size:15px}.caption small,.shop-links,.shop-links button{font-size:12px}.shop-links{padding:1px 6px}.catalog h2{font-size:18px}}
+@media(max-width:355px){.shop-grid{grid-template-columns:1fr}}
+</style>

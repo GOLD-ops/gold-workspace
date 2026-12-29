@@ -9,6 +9,7 @@
             <img :src="tool.iconPath" alt=""/><span>{{ tool.name }}</span>
           </RouterLink>
           <button class="row" @click="open('play')"><img src="/arcade.svg" alt="">游艺阁</button>
+          <RouterLink class="row" :to="{path:'/street',query:directoryVisit(route.query)?.street}"><img src="/bells.svg" alt="">风铃街</RouterLink>
           <button class="control enter" @click="retry">重新进镇</button>
         </div>
         <button v-if="admin" class="row" @click="$emit('journey')">我的冒险手记</button>
@@ -35,7 +36,7 @@
       <div v-if="notice" class="notice" role="status" :key="notice">{{notice}}</div>
     </Transition>
     <button v-for="(place,i) in spots" :key="place.id" :ref="el=>pins[i]=el"
-      class="pin" :class="{activity:place.game}" hidden
+      class="pin" :class="{activity:place.game,shop:place.street,vacancy:place.street?.open}" hidden
       :aria-label="place.name" @click="activate(place)">
       <span v-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
       <span v-else class="sign"><img :src="place.iconPath" alt=""/>{{ place.name }}</span>
@@ -47,7 +48,8 @@
       <button v-if="area==='street'" class="control" @click="world.go('market')"><img src="/boat.svg" alt="">回溪畔</button>
       <button v-else-if="area==='market'" class="control" @click="world.go('town')"><img src="/cottage.svg" alt="">回主镇</button>
       <button v-else class="control" @click="world.go('market')"><img src="/lanes/stall.svg" alt="">逛集市</button>
-      <button v-if="area!=='street'" class="control" @click="world.go('street')"><img src="/bells.svg" alt="">风铃街</button>
+      <button v-if="area!=='street'" class="control" title="前往风铃街逛店" @click="world.go('street')"><img src="/bells.svg" alt="">风铃街</button>
+      <RouterLink v-else class="control directory" to="/street"><img src="/bells.svg" alt="">店铺名录</RouterLink>
       <button class="control" @click="world.home()" aria-label="视角复位" title="视角复位">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
       </button>
@@ -65,9 +67,13 @@
         <template v-else-if="page==='guide'">
           <h2 id="cardTitle">小镇指南</h2>
           <div class="atlas">
-            <img src="/lanes/map.webp" alt="楠栖镇木桥右岸向南通往溪畔集市，向东通往风铃街">
-            <button v-for="(label,id) in areas" :key="id" :class="'to-'+id"
-              :aria-label="'前往'+label" :aria-current="area===id?'location':null" @click="jump(id)"></button>
+            <canvas ref="atlas" :width="world.guide.width" :height="world.guide.height" role="img"
+              aria-label="楠栖镇俯瞰图，从木桥右岸向南到溪畔集市，向东到风铃街"/>
+            <span v-if="guideStatus" class="guide-status" role="status">{{ guideStatus }}</span>
+            <button v-for="(label,id) in areas" :key="id" :class="'to-'+id" :style="world.guide.pins[id]"
+              :aria-label="'前往'+label" :aria-current="area===id?'location':null" @click="jump(id)">
+              <span><img v-if="area===id" src="/star.svg" alt="">{{ label }}</span>
+            </button>
           </div>
           <button v-if="admin" class="row" @click="card.close(); $emit('journey')">我的冒险手记</button>
         </template>
@@ -88,15 +94,18 @@
 </template>
 
 <script setup>
-import { ref,inject,onMounted,onUnmounted,computed } from 'vue'
+import { ref,inject,onMounted,onUnmounted,computed,watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {useResidents} from './residents'
 import TownGames from './TownGames.vue'
 import { games } from './arcade'
 import { townName } from '../tools'
 import { landscape } from './landscape'
 import { areas } from './world/layout'
+import { directoryVisit, streetPlaces } from './world/street'
 const props=defineProps({tools:Array,admin:Boolean})
 defineEmits(['journey'])
+const router=useRouter(),route=useRoute()
 const night=inject('night')
 const canvas=ref(null),card=ref(null),unavailable=ref(''),pins=[]
 const page=ref(''),selected=ref(null)
@@ -104,9 +113,10 @@ const selectedGame=ref('')
 const area=ref('town'),notice=ref('')
 const ready=ref(false)
 const locator=ref(null)
+const atlas=ref(null),guideStatus=ref('')
 const backdrop=computed(()=>({backgroundImage:'url("'+landscape(night.value).preview+'")'}))
 const activities=games.map(({id,title})=>({id,name:title,game:true,iconPath:'/'+id+'.svg'}))
-const spots=computed(()=>unavailable.value?[]:[...props.tools,...activities])
+const spots=computed(()=>unavailable.value?[]:[...props.tools,...activities,...streetPlaces])
 let world,noteTimer,disposed=false
 const {total,online,neighbors,away,me,visibility}=useResidents(()=>world)
 function note(text){
@@ -115,6 +125,23 @@ function note(text){
   noteTimer=setTimeout(()=>notice.value='',1700)
 }
 function retry(){location.reload()}
+watch([atlas,night],async ([el],_,onCleanup)=>{
+  if(!el)return
+  let active=true
+  onCleanup(()=>{active=false})
+  guideStatus.value='正在绘制小镇…'
+  try{
+    const pixels=await world.guide.picture()
+    if(!active)return
+    el.getContext('2d').putImageData(new ImageData(pixels,el.width,el.height),0,0)
+    guideStatus.value=''
+  }catch(error){
+    if(!active)return
+    console.warn('指南俯瞰图不可用',error)
+    el.getContext('2d')?.clearRect(0,0,el.width,el.height)
+    guideStatus.value='暂时无法显示地图，仍可点击地名前往。'
+  }
+})
 function jump(id){
   card.value.close()
   world.go(id)
@@ -124,7 +151,8 @@ const peers=()=>neighbors.value.map((user,i)=>({user,el:people[i]}))
 function activate(place){
   world.visit(place,()=>{
     if(card.value.open)return
-    if(place.game)open('play',null,place.id)
+    if(place.street)router.push({path:'/street',query:place.street})
+    else if(place.game)open('play',null,place.id)
     else open('place',place)
   })
 }
@@ -139,8 +167,17 @@ onMounted(async()=>{
     const {start}=await import('./world/start')
     if(disposed||!canvas.value)return
     const avatar=me.value?.is_admin?'host':me.value?.avatar==='boy'?'boy':'girl'
-    world=start(canvas.value,props.tools,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,avatar,{area,note,locator:locator.value})
+    world=start(canvas.value,spots.value,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,avatar,{area,note,locator:locator.value})
     visibility()
+    // Consume the walking instruction once so Back won't send the visitor
+    // straight into the shop again. Changing destination cancels this visit.
+    if(route.query.door!==undefined){
+      const {door,shop,tour,...query}=route.query
+      const target=directoryVisit({door,shop,tour})
+      router.replace({path:'/',query,hash:route.hash})
+      if(target)activate(target)
+      else note('门牌已失效，请从风铃街名录重新选择')
+    }
   }catch(error){
     console.warn('3D 地图不可用',error)
     unavailable.value=error?.message==='WebGL2 unavailable'
@@ -182,6 +219,7 @@ small { display:block; margin-top:4px; font-weight:400 }
 .unavailable { position:absolute; inset:0; display:flex; padding:85px 4% 35px; overflow:auto; background:#26183c52; backdrop-filter:blur(6px) }
 .unavailable article { width:min(100%,440px); margin:auto; box-sizing:border-box }
 .unavailable .enter { padding-inline:8px }
+.tools .enter { grid-column:1/-1 }
 .town > canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab }
 .town > canvas:active { cursor:grabbing }
 .locator { position:absolute; transform:translate(-50%,calc(-100% - 6px)); padding:4px; border:2px solid #ffefc4; border-radius:50%; background:#402e40; pointer-events:none; filter:drop-shadow(0 2px 1px #28182c88) }
@@ -197,6 +235,10 @@ button { cursor:pointer; background:none; border:0; padding:0; color:inherit; fo
 .pin { position:absolute; transform:translate(-50%,-100%) }
 .sign { position:relative; font-size:clamp(13px,1.13vw,20px); padding:8px 12px 11px; transition:translate .18s }
 .sign:hover,.control:hover { background:#ffe385; translate:0 -3px }
+.shop .sign { font-size:13px; padding:6px 8px 9px; gap:4px }
+.shop .sign img { width:17px }
+.vacancy .sign,.dock .directory { background:#ffd45c }
+.dock .directory { text-decoration:none; color:inherit }
 .dock .control { font-size:15px; font-weight:bold }
 .dock img { width:23px }
 .view { margin:-26px -20px 0; height:145px; background-image:var(--town-art); background-repeat:no-repeat; background-size:417% auto; border-bottom:3px solid #764638 }
@@ -254,19 +296,37 @@ article p { margin:18px 4px 22px; line-height:1.9 }
 .show-note-enter-active,.show-note-leave-active {transition:opacity .23s, translate .23s}
 .show-note-enter-from,.show-note-leave-to {opacity:0;translate:0 -8px}
 @keyframes twinkle { 50% { transform:scale(.65) rotate(12deg); opacity:.7 } }
-dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:contain }
+dialog.guide { width:min(790px,max(330px,132dvh - 87px)); max-width:calc(100vw - 24px); max-height:90dvh; overscroll-behavior:contain }
 .guide article { padding:20px 22px 24px }
-.atlas { position:relative; border:2px solid #582f38; border-radius:6px; overflow:hidden }
-.atlas img { display:block; width:100%; aspect-ratio:1672/941 }
-.atlas button { position:absolute; translate:-50% 0; width:15%; height:10%; border-radius:6px }
-/* Keep the highlight on the painted sign, with extra room to tap around it. */
-.atlas button::before { content:''; position:absolute; inset:-6px -12px; min-height:50px }
-.atlas .to-market::before { top:auto }
-.atlas button[aria-current] { box-shadow:0 0 0 2px #ffd45c }
-.atlas button:is(:hover,:focus-visible,:active) { box-shadow:0 0 0 3px #ffec9b,inset 0 0 10px #ffd039 }
-.to-town { top:1%; left:26.6% }
-.to-street { top:4%; left:78.6% }
-.to-market { bottom:1%; left:37.5% }
+.atlas { position:relative; container-type:inline-size; border:2px solid #582f38; border-radius:6px; overflow:hidden; background:#e7d6a4 }
+/* WebGL reads rows starting at the bottom. Only the bitmap needs flipping. */
+.atlas canvas { width:100%; height:auto; transform:scaleY(-1); cursor:default; touch-action:auto }
+.guide-status { position:absolute; top:12%; left:0; width:100%; text-align:center; font-size:14px }
+.atlas button {
+  --tag:#fff5d9; --line:7.4cqw; --shift:0px;
+  position:absolute; translate:calc(-50% + var(--shift)) 0; padding:var(--line) 0 0;
+  font-size:clamp(12px,2.65cqw,19px); line-height:1.3; font-weight:900; color:#462633; white-space:nowrap;
+}
+/* Keep the pin on its waypoint and angle the sign away from the stalls. */
+.atlas .to-town { --line:10cqw; --shift:-10cqw }
+.atlas .to-market { --line:8.5cqw; --shift:-4cqw }
+@container (max-width:330px) {
+  .atlas .to-market { --line:5.5cqw; --shift:-6cqw }
+}
+.atlas button::before,.atlas button::after { content:''; position:absolute; left:calc(50% - var(--shift)); top:0; background:var(--tag); border:2px solid #462633 }
+.atlas button::before {
+  width:3px; height:var(--line); translate:-50% 0; transform-origin:top;
+  transform:skewX(atan2(var(--shift),var(--line)));
+}
+.atlas button::after { width:.62em; height:.62em; translate:-50% -50%; border-radius:50%; box-shadow:0 0 0 2px #fff9dcaa }
+.atlas button span {
+  position:relative; display:flex; align-items:center; gap:.25em; border:2px solid #462633; border-radius:7px;
+  padding:.26em .58em .38em; background:var(--tag); box-shadow:inset 0 -3px #b876343b,0 2px #462633,0 4px 6px #381c3455;
+}
+.atlas button span::after { content:''; position:absolute; inset:-5px -2px; min-height:42px }
+.atlas button img { width:1.08em }
+.atlas button[aria-current] { --tag:#ffd45c }
+.atlas button:is(:hover,:focus-visible,:active) span { box-shadow:0 0 0 3px #fff9d1,0 0 0 5px #562c35 }
 .guide .row { justify-content:center; margin:14px 0 0 }
 .tools { display:grid; gap:8px; grid-template-columns:repeat(2,1fr) }
 .tools .row { margin:0; padding:8px 12px; gap:8px }
@@ -281,5 +341,6 @@ dialog.guide { width:min(92vw,610px); max-height:90dvh; overscroll-behavior:cont
  .dock .control:last-child {padding:0 9px 3px}
 }
 @media(max-width:357px){ .dock .control img {display:none} }
+@media(max-width:420px){ .shop .sign { font-size:12px } }
 @media(prefers-reduced-motion:reduce){ .show-note-enter-active,.show-note-leave-active {transition:none} }
 </style>

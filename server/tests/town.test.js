@@ -25,7 +25,7 @@ test('楠栖镇跨页面流程', async t => {
   const mailer = require(path.join(dir,'mailer'));
   const app = express();
   app.use(express.json());
-  for (const name of ['auth','town','recruitment','roomie','literature']) {
+  for (const name of ['auth','town','recruitment','roomie','literature','shops']) {
     const route = require(path.join(dir,'routes',name));
     app.use('/'+name, ...(name === 'roomie' ? [auth.requireAuth] : []), route);
   }
@@ -158,6 +158,8 @@ test('楠栖镇跨页面流程', async t => {
     assert.ok(ranks.me.mine && !ranks.top.some(row=>row.mine));
     assert.equal(ranks.me.name,'山风');
   });
+  await require('./shops')({ t, db, auth, request, token, second });
+
   function captureMail(t) {
     const mailbox = [];
     t.mock.method(require('nodemailer'), 'createTransport', () => ({

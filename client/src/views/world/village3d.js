@@ -4,7 +4,7 @@ import {createProp} from './props.js'
 import {makeGrove} from './grove.js'
 import {makeTerrain} from './terrain.js'
 import {createSightlines} from './camera.js'
-import {elevation,houses,stalls,poles,lamps,fences,localToWorld} from './layout.js'
+import {elevation,houses,storefronts,stalls,poles,lamps,fences,localToWorld} from './layout.js'
 
 export function populate(scene,lite){
   const terrain=makeTerrain(scene,lite)
@@ -37,13 +37,14 @@ export function populate(scene,lite){
     const obj=put(house?createBuilding(id):createProp(id),row)
     if(id==='bench')continue
     const isStall=stalls.includes(row)
-    const door=localToWorld(row,obj.userData.doorX||0,isStall?2:4)
+    const door=localToWorld(row,obj.userData.doorX||0,isStall||id==='vacancy'?2:4)
     const roof=id==='literature'?8.85:id==='tang-poetry'?7.75:7.35
     const y=obj.position.y
     if(house){
       sight.box(x,y,z,4.18,4.8,3.13,a,id)
       sight.box(x,y+4.8,z,3.48,roof-5,2.56,a,id)
     }else if(isStall)sight.box(x,y,z,1.79,3.28,1.19,a,id)
+    else if(id==='vacancy')sight.box(x,y,z,1.38,2.75,.54,a,id)
     else if(id==='arch'){
       sight.box(x,y+3.12,z,2.86,.94,.48,a,id)
       for(const side of [-1,1]){
@@ -51,7 +52,12 @@ export function populate(scene,lite){
         sight.box(u,y,v,.22,3.2,.22,a,id)
       }
     }else if(id==='sign')sight.box(x+.88,y,z,1.12,2.64,.17,a,id)
-    const info={id,title,door,anchor:new T.Vector3(x,obj.position.y+(house?roof:isStall?3.55:3.2),z)}
+    // Windchime Lane is narrow. Put shop labels over the door instead of
+    // the ridge, which is often out of view at the street waypoint.
+    const anchor=storefronts.includes(row)
+      ? new T.Vector3(door[0],y+3.6,door[1])
+      : new T.Vector3(x,y+(house?roof:isStall?3.55:3.2),z)
+    const info={id,title,door,anchor}
     anchors[id]=info
     obj.traverse(p=>{if(p.isMesh){p.userData.place=info;clickable.push(p)}})
     if(house||isStall)lampGlow(...door,house?7:4)
