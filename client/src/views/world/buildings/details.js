@@ -124,10 +124,10 @@ export function pot(p,petals=0) {
   }
 }
 
-export function awning(p,w,tint,n=9) {
+export function awning(p,w,tint,n=9,pattern='stripe') {
   const size=w/n
   for(let i=0;i<n;i++) {
-    const x=-w/2+(i+.5)*size, c=i%2?0xfff2d3:tint
+    const x=-w/2+(i+.5)*size, c=i%2&&pattern==='stripe'?0xfff2d3:tint
     p.at(x,-.214,.377,0,.517).box(0,0,0,size,.092,.896,c)
     p.box(x,-.526,.755,size-.004,.206,.088,c)
     p.box(x,-.65,.755,size*.78,.076,.085,c)
@@ -162,6 +162,25 @@ export function bookIcon(p,s=1) {
   p.box(0,-.022,.133,.036*s,.784*s,.025,0xc6873d)
 }
 export function emblem(p,name) {
+  if(name==='game'){
+    p.box(0,.103,0,.963,.56,.186,ivory)
+    p.box(.123,-.051,.126,.139,.053,.057,wood)
+    for(const s of both){
+      p.at(s*.445,-.058,.008,0,0,s*.31).box(0,0,0,.328,.809,.187,ivory)
+      disc(p,.371+s*.091,.109+s*.099,.104,.097,s<0?0xf55c71:0x288aca)
+    }
+    p.box(-.347,.094,.109,.122,.362,.063,0x452965)
+    p.box(-.347,.094,.111,.362,.122,.063,0x452965)
+  }
+  if(name==='software'){
+    p.box(0,-.402,0,.188,.322,.118,edge)
+    p.box(0,-.528,.034,.729,.117,.188,wood)
+    p.box(0,.066,0,1.297,.894,.15,edge)
+    p.box(0,.112,.083,1.126,.641,.094,0x245b75)
+    for(const s of both) p.beam([-.216,.101,.149],[-.414,.101+s*.178,.149],.099,.071,0x9df6fc)
+    p.box(.213,-.063,.149,.389,.08,.081,ivory)
+    disc(p,0,-.294,.099,.05,gold,.042,8)
+  }
   if(name==='bookshop' || name==='literature') bookIcon(p)
   if(name==='recruitment') {
     p.box(0,0,0,1.92,1.225,.18,edge)
@@ -191,7 +210,7 @@ export function emblem(p,name) {
   }
 }
 
-const numerals=['75557','26227','71747','71717','55711']
+const numerals=['75557','26227','71747','71717','55711','74717','74757','71111','75757']
 export function numberPlate(p,n) {
   p.box(0,0,0,.583,.424,.068,0x37316e)
   p.box(0,0,.046,.526,.361,.039,0xfff4db)

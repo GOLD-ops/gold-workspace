@@ -1,5 +1,5 @@
 import { OrthographicCamera, SRGBColorSpace, Vector3, WebGLRenderTarget } from 'three'
-import { height, waypoints } from './layout.js'
+import { height, waypoints, storefronts } from './layout.js'
 
 const aspect = 3 / 2
 
@@ -10,16 +10,17 @@ export function guideView() {
   camera.position.set(10, 24, 24.5)
   camera.lookAt(10, 0, 6.5)
   camera.updateMatrixWorld()
-  const pins = {}
-  for (const [id, [x, z]] of Object.entries(waypoints)) {
+  function pin(x,z) {
     const p = new Vector3(x, height(x, z), z).project(camera)
-    pins[id] = { left: (1 + p.x) * 50 + '%', top: (1 - p.y) * 50 + '%' }
+    return { left: (1 + p.x) * 50 + '%', top: (1 - p.y) * 50 + '%' }
   }
-  return { camera, pins }
+  const pins = Object.fromEntries(Object.entries(waypoints).map(([id, point])=>[id, pin(...point)]))
+  const plots = Object.fromEntries(storefronts.map(([id,x,z])=>[id,pin(x,z)]))
+  return { camera, pins, plots }
 }
 
 export function createGuide(renderer, scene, traveler, destination, lite, syncLight) {
-  const { camera, pins } = guideView()
+  const { camera, pins, plots } = guideView()
   const width = lite ? 900 : 1320, height = width / aspect
   const cache = new Map()
 
@@ -64,5 +65,5 @@ export function createGuide(renderer, scene, traveler, destination, lite, syncLi
     }
     return cache.get(dark)
   }
-  return { width, height, pins, picture }
+  return { width, height, pins, plots, picture, invalidate: () => cache.clear() }
 }

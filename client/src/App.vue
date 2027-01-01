@@ -15,12 +15,13 @@
         <RouterLink v-else class="town-login" :to="{ path:'/login', query:{ redirect:route.fullPath } }">登录</RouterLink>
       </div>
     </header>
-    <nav v-else class="navbar">
+    <nav v-else class="navbar" :class="{shopping:route.name==='street'}">
       <div class="nav-content">
-          <RouterLink to="/" class="logo" aria-label="返回小镇">
+          <RouterLink v-if="route.name!=='street'" to="/" class="logo" aria-label="返回小镇">
             <img src="/star.svg" alt="" class="logo-mark" />
-            <span v-if="route.name!=='home'">{{ route.name==='street'?'回小镇':townName }}</span>
+            <span v-if="route.name!=='home'">{{ townName }}</span>
           </RouterLink>
+          <span v-else class="street-mark"><img src="/bells.svg" alt="">风铃街</span>
           <div class="nav-right">
             <ResidentMenu v-if="user" :user="user" @logout="logout" @saved="refreshUser"/>
             <RouterLink v-else-if="route.name !== 'login'" :to="loginLink" class="nav-link login">登录</RouterLink>
@@ -33,7 +34,12 @@
 
     <!-- 路由视图：主页 / 各工具页面 -->
     <main class="main">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <KeepAlive v-if="route.name==='home'||route.name==='street'" include="HomeView">
+          <component :is="Component"/>
+        </KeepAlive>
+        <component v-else :is="Component"/>
+      </router-view>
     </main>
 
     <!-- 全局确认弹窗 -->
@@ -69,11 +75,14 @@ const route = useRoute()
 const router = useRouter()
 const loginLink = computed(() => {
   if (route.name !== 'street') return '/login'
-  const redirect = route.query.open || route.query.page === 'start' ? '/street?open=1' : '/street'
+  const opening = route.query.open || route.query.page === 'start'
+  const resident = route.query.tour === 'off' || (route.query.shop && !route.query.tour)
+  const redirect = opening ? '/street?open=1' : resident ? route.fullPath : '/street'
   return { path: '/login', query: { redirect } }
 })
 const user = ref(getStoredUser())
 provide('resident',user)
+provide('townSession',{cached:false})
 const building = computed(() => builtinTools.find(tool => tool.id === route.name))
 const isTool = computed(() => !!building.value)
 watch(() => route.path, () => {
@@ -185,6 +194,11 @@ watch(() => route.path, refreshUser)
  .workshop .mode { width:34px; padding:0 }
  .workshop .nav-user { display:block; max-width:55px; overflow:hidden; line-height:30px; white-space:nowrap }
 }
+.workshop .shopping .nav-content {padding:12px 3%;padding-right:calc(3% + 55px)}
+.street-mark {display:flex;font-size:20px;font-weight:900;color:#fff6ce;letter-spacing:3px;gap:8px;align-items:center;text-shadow:0 2px #392735,2px 0 #392735,-2px 0 #392735,0 -2px #392735}
+.street-mark img {width:30px;filter:drop-shadow(0 2px #392735)}
+@media(max-width:650px){.workshop .shopping .nav-content {padding-right:calc(3% + 44px)}.street-mark{font-size:17px;letter-spacing:1px;gap:4px}.street-mark img{width:21px}}
+@media(max-width:370px){.street-mark img{display:none}}
 </style>
 
 <style>

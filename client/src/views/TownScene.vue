@@ -41,6 +41,18 @@
       <span v-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
       <span v-else class="sign"><img :src="place.iconPath" alt=""/>{{ place.name }}</span>
     </button>
+    <div v-if="area==='street'&&!unavailable" class="street-banner">
+      <img src="/bells.svg" alt="">{{ tour==='off'?'风铃街':'风铃街 · 示范街' }}
+    </div>
+    <aside v-if="preview&&!page" class="threshold" aria-live="polite">
+      <div class="shop-blurb">
+        <strong>{{ preview.name }}</strong>
+        <span>{{ preview.shop.design.title }}</span>
+        <small>{{ preview.shop.design.url?preview.shop.design.category+' · '+preview.shop.design.pricing:'作品展示' }}</small>
+      </div>
+      <button class="step-in" @click="openDoor(preview)">进店看看</button>
+      <button class="dismiss" @click="near(null)" aria-label="收起店铺介绍">×</button>
+    </aside>
     <i v-for="n in 17" :key="n" class="petal" :style="{left:(n*37%99)+'%',top:34+(n*23%59)+'%',animationDelay:-n*.93+'s'}"></i>
     <nav v-if="ready&&!unavailable" class="dock" aria-label="小镇操作">
       <button class="control" @click="open('guide')"><img src="/town-map.svg" alt=""/>小镇指南</button>
@@ -49,7 +61,7 @@
       <button v-else-if="area==='market'" class="control" @click="world.go('town')"><img src="/cottage.svg" alt="">回主镇</button>
       <button v-else class="control" @click="world.go('market')"><img src="/lanes/stall.svg" alt="">逛集市</button>
       <button v-if="area!=='street'" class="control" title="前往风铃街逛店" @click="world.go('street')"><img src="/bells.svg" alt="">风铃街</button>
-      <RouterLink v-else class="control directory" to="/street"><img src="/bells.svg" alt="">店铺名录</RouterLink>
+      <RouterLink v-else class="control directory" :to="directory"><img src="/bells.svg" alt="">店铺名录</RouterLink>
       <button class="control" @click="world.home()" aria-label="视角复位" title="视角复位">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>
       </button>
@@ -66,14 +78,31 @@
         </template>
         <template v-else-if="page==='guide'">
           <h2 id="cardTitle">小镇指南</h2>
-          <div class="atlas">
+          <div class="map-tabs">
+            <button :aria-pressed="!focusGuide" @click="focusGuide=false">全镇</button>
+            <button :aria-pressed="focusGuide" @click="focusGuide=true">风铃街门牌</button>
+          </div>
+          <div :class="{'plot-guide':focusGuide}">
+          <div :class="{zoomed:focusGuide}" class="atlas">
+            <div class="projection">
             <canvas ref="atlas" :width="world.guide.width" :height="world.guide.height" role="img"
               aria-label="楠栖镇俯瞰图，从木桥右岸向南到溪畔集市，向东到风铃街"/>
             <span v-if="guideStatus" class="guide-status" role="status">{{ guideStatus }}</span>
-            <button v-for="(label,id) in areas" :key="id" :class="'to-'+id" :style="world.guide.pins[id]"
+            <template v-if="focusGuide">
+              <button v-for="place in mapShops" :key="place.id" class="plot" :style="world.guide.plots[place.id]"
+                :aria-label="'定位'+place.name" @click="locate(place)">{{ place.street.door }}</button>
+            </template>
+            <button v-for="(label,id) in areas" v-show="!focusGuide" :key="id" :class="'to-'+id" :style="world.guide.pins[id]"
               :aria-label="'前往'+label" :aria-current="area===id?'location':null" @click="jump(id)">
               <span><img v-if="area===id" src="/star.svg" alt="">{{ label }}</span>
             </button>
+            </div>
+          </div>
+          <section v-if="focusGuide" class="plot-list">
+            <strong>{{ tour==='off'?'风铃街 · 点击店名定位':'本机示范街 · 点击店名定位' }}</strong>
+            <button v-for="p in mapShops" :key="p.id" @click="locate(p)">{{p.name}}</button>
+            <button v-if="!mapShops.length" @click="jump('street')">还没有营业店铺，去风铃街看看</button>
+          </section>
           </div>
           <button v-if="admin" class="row" @click="card.close(); $emit('journey')">我的冒险手记</button>
         </template>
@@ -94,7 +123,7 @@
 </template>
 
 <script setup>
-import { ref,inject,onMounted,onUnmounted,computed,watch } from 'vue'
+import { ref,shallowRef,inject,onActivated,onDeactivated,onMounted,onUnmounted,computed,watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {useResidents} from './residents'
 import TownGames from './TownGames.vue'
@@ -102,11 +131,12 @@ import { games } from './arcade'
 import { townName } from '../tools'
 import { landscape } from './landscape'
 import { areas } from './world/layout'
-import { directoryVisit, streetPlaces } from './world/street'
+import { directoryVisit, matchesPlot, streetFor } from './world/street'
+import { tourState } from './shops/tour'
 const props=defineProps({tools:Array,admin:Boolean})
 defineEmits(['journey'])
 const router=useRouter(),route=useRoute()
-const night=inject('night')
+const night=inject('night'), session=inject('townSession')
 const canvas=ref(null),card=ref(null),unavailable=ref(''),pins=[]
 const page=ref(''),selected=ref(null)
 const selectedGame=ref('')
@@ -116,16 +146,74 @@ const locator=ref(null)
 const atlas=ref(null),guideStatus=ref('')
 const backdrop=computed(()=>({backgroundImage:'url("'+landscape(night.value).preview+'")'}))
 const activities=games.map(({id,title})=>({id,name:title,game:true,iconPath:'/'+id+'.svg'}))
-const spots=computed(()=>unavailable.value?[]:[...props.tools,...activities,...streetPlaces])
+const shops=shallowRef([]),tour=ref('off'),nearby=ref(null)
+const doors=computed(()=>streetFor(shops.value,tour.value))
+const spots=computed(()=>unavailable.value?[]:[...props.tools,...activities,...doors.value])
+const preview=computed(()=>doors.value.find(p=>p.id===nearby.value&&p.shop))
+const directory=computed(()=>({path:'/street',query:{tour:tour.value}}))
+const mapShops=computed(()=>doors.value.filter(p=>p.shop))
+const focusGuide=ref(false)
+const near=id=>{nearby.value=id}
+let hidden=false,loadId=0,mode
+async function refreshShops(){
+  const n=++loadId
+  const q=route.query
+  if(['owner','visit','off'].includes(q.tour))mode=q.tour
+  let result=[]
+  if(!mode||mode==='off'){
+    const controller=new AbortController()
+    const timeout=setTimeout(()=>controller.abort(),5000)
+    try{
+      // Use the public directory only. No studio drafts or credentials on the map.
+      const response=await fetch('/api/shops',{credentials:'omit',signal:controller.signal})
+      if(!response.ok)throw Error()
+      result=(await response.json()).shops
+      if(!Array.isArray(result))throw Error()
+    }catch{
+      if(n===loadId&&!hidden&&!disposed)note('暂时读不到店铺，稍后可从名录重试')
+      return
+    }finally{clearTimeout(timeout)}
+  }
+  if(n!==loadId||disposed)return
+  const demo=mode==='visit'||mode==='owner'||(!mode&&!result.length&&!q.shop)
+  tour.value=demo?(mode==='owner'?'owner':'visit'):'off'
+  shops.value=demo?tourState(mode==='owner').shops:result
+  world?.setShops(shops.value)
+}
+function openDoor(place){
+  router.push({path:'/street',query:place.street})
+}
+function locate(place){
+  if(card.value?.open)card.value.close()
+  world.focus(place)
+  near(place.id)
+}
+function consumeVisit(){
+  if(!world||hidden||route.name!=='home')return
+  const {door,shop,tour:kind,locate:pin,...query}=route.query
+  if(door===undefined&&pin===undefined)return
+  const target=directoryVisit({door,shop,tour:kind})
+  router.replace({path:'/',query,hash:route.hash})
+  if(pin==='street'){world.focusStreet();return}
+  const occupant=target&&matchesPlot(shops.value,target)
+  if(!occupant){
+    world.focusStreet()
+    note('店铺已搬迁或歇业，可到名录查看')
+    return
+  }
+  const place=doors.value.find(p=>p.id===target.id)
+  if(pin)locate(place)
+  else world.visit(place,()=>openDoor(place))
+}
 let world,noteTimer,disposed=false
-const {total,online,neighbors,away,me,visibility}=useResidents(()=>world)
+const {total,online,neighbors,away,me,visibility,pause}=useResidents(()=>world)
 function note(text){
   notice.value=text
   clearTimeout(noteTimer)
   noteTimer=setTimeout(()=>notice.value='',1700)
 }
 function retry(){location.reload()}
-watch([atlas,night],async ([el],_,onCleanup)=>{
+watch([atlas,night,shops],async ([el],_,onCleanup)=>{
   if(!el)return
   let active=true
   onCleanup(()=>{active=false})
@@ -151,32 +239,35 @@ const peers=()=>neighbors.value.map((user,i)=>({user,el:people[i]}))
 function activate(place){
   world.visit(place,()=>{
     if(card.value.open)return
-    if(place.street)router.push({path:'/street',query:place.street})
+    if(place.shop)near(place.id)
+    else if(place.street)openDoor(place)
     else if(place.game)open('play',null,place.id)
     else open('place',place)
   })
 }
 function open(id,place=null,game=''){
+  focusGuide.value=false
   selectedGame.value=game
   page.value=id
   selected.value=place
   if(!card.value.open)card.value.showModal()
 }
 onMounted(async()=>{
+  session.cached=true
   try{
+    // Walking around the main town doesn't depend on the directory API.
+    // A direct visit does need the occupant before choosing a destination.
+    const directoryReady=refreshShops()
     const {start}=await import('./world/start')
+    if(route.query.door!==undefined)await directoryReady
     if(disposed||!canvas.value)return
     const avatar=me.value?.is_admin?'host':me.value?.avatar==='boy'?'boy':'girl'
-    world=start(canvas.value,spots.value,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,avatar,{area,note,locator:locator.value})
-    visibility()
-    // Consume the walking instruction once so Back won't send the visitor
-    // straight into the shop again. Changing destination cancels this visit.
-    if(route.query.door!==undefined){
-      const {door,shop,tour,...query}=route.query
-      const target=directoryVisit({door,shop,tour})
-      router.replace({path:'/',query,hash:route.hash})
-      if(target)activate(target)
-      else note('门牌已失效，请从风铃街名录重新选择')
+    world=start(canvas.value,()=>spots.value,()=>spots.value.map((p,i)=>[pins[i],p]),activate,night,peers,avatar,
+      {area,note,locator:locator.value,near,shops:shops.value})
+    if(hidden)world.pause(true)
+    else{
+      visibility()
+      consumeVisit()
     }
   }catch(error){
     console.warn('3D 地图不可用',error)
@@ -185,7 +276,22 @@ onMounted(async()=>{
       : '3D 地图加载失败，请检查网络后重试。'
   }finally{ready.value=true}
 })
-onUnmounted(()=>{disposed=true;clearTimeout(noteTimer);world?.dispose()})
+onDeactivated(()=>{
+  hidden=true
+  world?.pause(true)
+  pause(true)
+  clearTimeout(noteTimer)
+  notice.value=''
+})
+onActivated(async()=>{
+  if(!hidden)return
+  hidden=false
+  world?.pause(false)
+  pause(false)
+  await refreshShops()
+  consumeVisit()
+})
+onUnmounted(()=>{session.cached=false;disposed=true;clearTimeout(noteTimer);world?.dispose()})
 </script>
 <style scoped>
 .sky { position:absolute; top:3%; width:100%; text-align:center; pointer-events:none; transition:opacity .24s }
@@ -343,4 +449,30 @@ dialog.guide { width:min(790px,max(330px,132dvh - 87px)); max-width:calc(100vw -
 @media(max-width:357px){ .dock .control img {display:none} }
 @media(max-width:420px){ .shop .sign { font-size:12px } }
 @media(prefers-reduced-motion:reduce){ .show-note-enter-active,.show-note-leave-active {transition:none} }
+.street-banner,.threshold {position:absolute;z-index:3;display:flex;align-items:center;color:#442c36;background:#fff6d9;border:2px solid #462637;box-shadow:inset 0 -3px #dbac6f,0 3px #432634,0 6px 10px #32253038;border-radius:9px}
+.street-banner {top:clamp(14px,2vw,32px);left:50%;transform:translateX(-50%);padding:7px 14px 10px;gap:8px;font-size:15px;font-weight:bold;white-space:nowrap;pointer-events:none}
+.street-banner img {width:21px}
+.threshold {bottom:calc(4% + 62px);left:3%;padding:12px 10px 15px 16px;gap:10px;width:min(390px,94%)}
+.shop-blurb {display:grid;gap:4px;flex:1;min-width:0}
+.shop-blurb :is(strong,span) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-blurb span {font-size:14px}
+.shop-blurb small {font-size:12px;font-weight:bold;color:#27604d;margin:0}
+.step-in {color:#fff9d8;padding:10px 13px 11px;background:#26624c;border:2px solid #3b3030;box-shadow:0 3px #422938;font-weight:800;border-radius:6px}
+.dismiss {width:29px;height:36px;font-size:23px;align-self:flex-start}
+.map-tabs {display:flex;justify-content:center;gap:8px;margin-bottom:12px}
+.map-tabs button,.plot-list button {font-size:14px;font-weight:bold;border:2px solid #804a33;border-radius:6px;padding:7px 13px;box-shadow:0 2px #ae7646;background:#fff8df}
+.map-tabs button[aria-pressed=true],.plot-list button:hover {background:#ffda72}
+.plot-guide {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(180px,1fr);gap:18px;align-items:center}
+.plot-list {display:grid;gap:8px;font-size:14px}
+.plot-list button {text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projection {position:relative}
+.atlas.zoomed {aspect-ratio:1;width:100%}
+.zoomed .projection {position:absolute;width:215%;left:-115%;top:-21%}
+.atlas .plot {color:#fff6cb;display:grid;place-items:center;translate:-50% -50%;width:clamp(32px,10cqw,43px);aspect-ratio:1;border:2px solid #3f2937;border-radius:50%;background:#225d4c;box-shadow:inset 0 0 0 2px #ffe097,0 3px #432635;padding:0;font-size:17px}
+.atlas .plot:is(:hover,:focus-visible) {background:#ffd66b;color:#422638}
+.atlas .plot::before,.atlas .plot::after{display:none}
+.shop .sign{max-width:190px;overflow-wrap:anywhere}
+@media(max-width:890px){.street-banner{top:72px;font-size:12px;padding:4px 10px 7px;gap:4px}.street-banner img {width:17px}}
+@media(max-width:620px){.plot-guide{display:flex;flex-direction:column;gap:12px}.plot-list{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.plot-list strong{grid-column:1/-1;text-align:center}.plot-list button{font-size:13px;padding:7px}.threshold{padding:9px 6px 12px 11px;gap:6px}.step-in{font-size:14px}.shop-blurb strong{font-size:14px}}
+@media(max-height:535px){.threshold{width:min(300px,60%);padding:5px 6px 10px 10px}.shop-blurb small,.street-banner{display:none}}
 </style>

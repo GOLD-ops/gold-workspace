@@ -3,12 +3,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api'
 import { tourState, tourAction } from './tour'
 import { marketAt } from './catalog'
+import { shopLocation } from '../world/street'
 
 const streetKey = Symbol('windchime')
 export const useStreet=()=>inject(streetKey)
 
 export function provideStreet(){
   const route=useRoute(), router=useRouter()
+  const session=inject('townSession')
   const state=ref(null),demo=ref(false),owner=ref(false)
   const loading=ref(true),error=ref(''),notice=ref(''),pending=ref(false)
   const now=ref(Date.now())
@@ -33,15 +35,39 @@ export function provideStreet(){
   const studio=computed(()=>state.value?.studios.find(s=>s.id===id.value))
   const mine=computed(()=>state.value?.studios.find(s=>s.role==='owner'))
   const login=computed(()=>({path:'/login',query:{redirect:page.value==='start'?'/street?open=1':(demo.value?'/street':route.fullPath)}}))
+  const tour=()=>demo.value?(owner.value?'owner':'visit'):'off'
+  function locate(s,walk=false){
+    return router.replace(shopLocation(s,tour(),walk))
+  }
+  function close(){
+    // From the map the entire street occupies one history entry. A shared
+    // shop URL has no previous canvas, so exit at the published door.
+    if(session.cached&&history.state?.back?.split(/[?#]/)[0]==='/')return router.back()
+    if(current.value)return locate(current.value)
+    return router.replace({path:'/',query:{locate:'street',tour:tour()}})
+  }
+  async function share(s){
+    const path=router.resolve({path:'/street',query:{shop:s.id,...(demo.value?{tour:'visit'}:{})}}).href
+    const url=new URL(path,location.origin).href
+    try{
+      if(navigator.share){
+        await navigator.share({title:s.design.name,url})
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      toast('店铺链接已复制')
+    }catch(error){
+      if(error.name!=='AbortError')window.prompt('复制店铺链接',url)
+    }
+  }
   function go(page='directory',shop,extra={}){
     const query={page, ...extra}
     if(shop)query.shop=String(shop)
-    if(demo.value)query.tour=owner.value?'owner':'visit'
-    else query.tour='off'
-    return router.push({path:'/street',query})
+    query.tour=tour()
+    return router.replace({path:'/street',query})
   }
   function switchMode(tour, page='directory', shop, extra={}){
-    return router.push({path:'/street',query:{tour,page,shop:shop?String(shop):undefined,...extra}})
+    return router.replace({path:'/street',query:{tour,page,shop:shop?String(shop):undefined,...extra}})
   }
   async function load(){
     const n=++sequence
@@ -89,7 +115,7 @@ export function provideStreet(){
   }
   watch(()=>route.fullPath,()=>{if(route.name==='street')load()},{immediate:true})
   const street=reactive({state,demo,owner,current,studio,mine,page,id,directory,market,notice,error,pending,loading,login,
-    go,load,switchMode,run,act,toast})
+    go,load,switchMode,run,act,toast,locate,close,share})
   provide(streetKey,street)
   return street
 }

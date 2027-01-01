@@ -15,8 +15,10 @@ router.use((req, res, next) => {
 
 const snapshot = db.transaction(state)
 const change = db.transaction((user, body) => {
-  act(user, body)
-  return state(user)
+  const createdShopId = act(user, body)
+  const result = state(user)
+  if (body.action === 'create') result.createdShopId = createdShopId
+  return result
 })
 
 router.get('/', (req, res) => res.json(snapshot(req.user)))

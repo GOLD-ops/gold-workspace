@@ -4,11 +4,12 @@ import {elevation,bank,river,roadDistance,houses,stalls,obstacles} from './layou
 import {rng} from './terrain.js'
 
 export const woodland=[
-  [-24,-7,1.36,'sakura'],[-12.9,-10,.96,'tree'],[13.2,-11,1.13,'sakura'],[24,-7.4,1.27,'tree'],
+  [-24,-7,1.36,'sakura'],[-12.9,-10,.96,'tree'],[13.2,-11,1.13,'sakura'],[23.1,-6.1,.84,'tree'],
   [-24,3,1.16,'tree'],[-18,7,1.1,'sakura'],[-12,11,1.1,'tree'],[-9.3,15,.85,'sakura'],
-  [17.4,7,.86,'tree'],[23.7,6.3,.98,'sakura'],[29,-5.1,1.1,'tree'],
-  [39.7,-1,.9,'sakura'],[31,23.5,.85,'sakura'],[20.4,27,.83,'tree'],[4,29,.89,'tree'],
-  [47,13,1.1,'tree'],[39,27,1.18,'tree'],[14.3,30,1,'sakura']
+  [17.4,7,.86,'tree'],[22.9,8.8,.77,'sakura'],[33.5,-12,.84,'tree'],
+  [38.5,-12.4,.78,'sakura'],[20.4,27,.83,'tree'],[4,29,.89,'tree'],
+  [47.3,17.5,1.1,'tree'],[38.8,29,.89,'sakura'],[14.3,30,1,'sakura'],
+  [23,28.4,.96,'sakura'],[-24.8,15.2,.9,'sakura'],[-12.6,28.5,1.12,'tree']
 ]
 export const trunks=woodland.map(([x,z,r])=>[x,z,r*.61])
 
@@ -73,7 +74,7 @@ export function makeGrove(scene,lite,sight){
   for(const [x,z,s] of woodland){
     for(let i=0;i<4;i++)plant('shrub',x+Math.cos(i*1.4)*s,z+Math.sin(i*1.4)*s,.78+random()*.2)
   }
-  for(const [x,z] of [[-20,-4.7],[-6,-5.4],[5,-5.8],[9,-5.8],[20,-4.5],[23,14],[26,14.8],[21.5,14.6],[22,21.2],[4.3,22.8]]){
+  for(const [x,z] of [[-20,-4.7],[-6,-5.4],[5,-5.8],[9,-5.8],[20,-4.5],[23,14],[25.9,14],[21.5,14.6],[26,21.2],[-21.8,21.7],[-18.1,22.4],[22,21.2],[4.3,22.8]]){
     for(let i=0;i<3;i++)plant('shrub',x+i*.63-.63,z+random()*.33,.64+random()*.34)
   }
   for(const [example,items] of batch){

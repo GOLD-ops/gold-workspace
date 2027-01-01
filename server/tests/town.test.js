@@ -30,6 +30,9 @@ test('楠栖镇跨页面流程', async t => {
     app.use('/'+name, ...(name === 'roomie' ? [auth.requireAuth] : []), route);
   }
   const server = app.listen(0,'127.0.0.1');
+  // The isolated server and test client share an event loop. Creating several
+  // fixtures synchronously should not expire an idle connection on a busy CI host.
+  server.keepAliveTimeout = 60_000;
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
     db.close();

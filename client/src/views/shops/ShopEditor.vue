@@ -31,7 +31,7 @@
           <button v-for="(label,key) in furniture" :key="key" class="btn" :aria-pressed="selected===key" @click="focus(key)">{{d.furniture[key]===-1?'+ ':''}}{{label}}</button>
         </div>
       </div>
-      <div class="stack details">
+      <div class="stack details" ref="details">
         <div class="actions tabs">
           <button v-for="(label,key) in inside?interiors:exteriors" :key="key" class="link" :aria-pressed="selected===key" @click="focus(key)">{{label}}</button>
         </div>
@@ -40,7 +40,32 @@
           <button v-if="d.furniture[selected]!==-1" class="link" @click="d.furniture[selected]=-1">收起家具</button>
           <small v-else>点发光空位放下家具</small>
         </div>
-        <template v-if="selected==='sign'">
+        <template v-if="selected==='product'">
+          <div class="product-fields">
+            <label>店名<input v-model="d.name" maxlength="12" placeholder="风铃工具铺"></label>
+            <label>产品名<input v-model="d.title" maxlength="24" placeholder="产品或作品名"></label>
+          </div>
+          <label>一句话介绍<textarea v-model="d.description" maxlength="300" rows="2" placeholder="这个产品能帮访客做什么？"></textarea></label>
+          <div>
+            <label>产品链接<input v-model="d.url" type="url" inputmode="url" maxlength="2048" placeholder="https://" :aria-invalid="!!d.url&&!destination" spellcheck="false" autocapitalize="none"></label>
+            <small v-if="destination">访客会在新标签页打开 <bdi>{{destination.host}}</bdi></small>
+            <small v-else-if="d.url" class="warning">请填写以 https:// 开头的公开网址</small>
+            <small v-else>只想展示作品？链接留空即可。</small>
+          </div>
+          <div class="product-fields">
+            <label>产品分类<select v-model="d.category" aria-label="产品分类">
+              <option v-for="item in categories" :key="item">{{item}}</option>
+            </select></label>
+            <label>收费方式<select v-model="d.pricing" aria-label="收费方式">
+              <option v-for="item in prices" :key="item">{{item}}</option>
+            </select></label>
+          </div>
+          <div class="actions">
+            <button class="link" @click="focus('window')">更换橱窗图</button>
+            <button v-if="studio.role==='owner'" class="btn primary" @click="focus('door')">准备开张 ›</button>
+          </div>
+        </template>
+        <template v-else-if="selected==='sign'">
           <label>店名<input v-model="d.name" maxlength="12" placeholder="雨停以后"></label>
           <strong>招牌样式</strong>
           <div class="actions"><button v-for="(label,key) in signs" :key="key" class="btn" :aria-pressed="d.sign===key" @click="d.sign=key">{{label}}</button></div>
@@ -79,6 +104,7 @@
         <template v-else-if="selected==='door'">
           <h3>{{studio.hidden?'已下架':studio.open?'营业中':studio.published?'打烊中':'筹备中'}}</h3>
           <p v-if="studio.reason" class="warning">{{studio.reason}}</p>
+          <ProductDestination :design="studio.review==='pending'||studio.review==='approved'?studio.snapshot:d"/>
           <p v-if="studio.role!=='owner'">草稿已与店主共享。只有店主能送审和发布。</p>
           <template v-else-if="studio.review==='approved'">
             <p>{{ h.demo?'演示审核已通过':'审核已通过' }}。翻牌后将公开审核版「{{studio.snapshot.name}}」，后续修改仍保留在草稿。</p>
@@ -90,7 +116,7 @@
             <button class="btn" @click="refresh">查看审核结果</button>
           </template>
           <template v-else>
-            <p>预览橱窗与活动，审核通过后再亲手翻牌。{{studio.open?'装修期间仍展示原来的版本。':''}}</p>
+            <p>确认店名、产品与链接。审核通过后，回来翻牌开张。{{studio.open?'装修期间仍展示原来的版本。':''}}</p>
             <button class="btn" @click="preview=clone(d)">以访客身份看看</button>
             <button class="btn primary" :disabled="h.pending" @click="submit">{{h.demo?'提交演示审核':'提交开张审核'}}</button>
           </template>
@@ -105,11 +131,12 @@
   </section>
 </template>
 <script setup>
-import { computed, inject, ref, watch, onUnmounted } from 'vue'
+import { computed, inject, ref, watch, onUnmounted, nextTick } from 'vue'
 import {onBeforeRouteLeave,onBeforeRouteUpdate} from 'vue-router'
 import { useStreet } from './street'
-import { artworks,colors,templates,furniture,clone,validateWindow } from './catalog'
+import { artworks,colors,templates,furniture,clone,validateWindow,categories,prices,productURL } from './catalog'
 import ShopScene from './ShopScene.vue'
+import ProductDestination from './ProductDestination.vue'
 import ShopVisit from './ShopVisit.vue'
 import ArtSprite from './ArtSprite.vue'
 import PixelPainter from './PixelPainter.vue'
@@ -120,17 +147,22 @@ function changeArt(art){
   d.value.art=art
   painter.value.close()
 }
-const d=ref(clone(studio.value.draft)),inside=ref(false),moon=ref(inject('night').value)
-const preview=ref(null),selected=ref(studio.value.review?'door':'sign'),history=ref([])
+// Old drafts predate product metadata. Keep them editable without writing until the first change.
+function forEditor(design){return {url:'',category:'其他',pricing:'免费',...clone(design)}}
+const d=ref(forEditor(studio.value.draft)),inside=ref(false),moon=ref(inject('night').value)
+const preview=ref(null),selected=ref(['approved','pending'].includes(studio.value.review)?'door':'product'),history=ref([])
+const destination=computed(()=>productURL(d.value.url))
+const details=ref(null)
 const signs={wood:'原木',cream:'奶油',dark:'深木'},plants={tulip:'郁金香',daisy:'雏菊',fern:'蕨叶'}
 const swatches={rose:'#e78481',sage:'#6d9973',blue:'#668cba',honey:'#eeb44d'}
-const exteriors={sign:'招牌',awning:'雨棚',window:'橱窗',plant:'花箱',door:'木牌'}
+const exteriors={product:'产品',sign:'招牌',awning:'雨棚',window:'橱窗',plant:'花箱',door:'木牌'}
 const interiors={display:'作品',board:'活动',curtain:'窗帘',counter:'柜台'}
 function focus(key){
-  if(key==='door'||['sign','awning','window'].includes(key))inside.value=false
+  if(['door','sign','awning','window','product'].includes(key))inside.value=false
   if(['display','board','curtain'].includes(key))inside.value=true
   if(key==='counter')return studio.value.role==='owner'?h.go('ledger',studio.value.id):h.toast('只有店主可以查看手账')
   selected.value=key
+  if(key==='door')nextTick(()=>details.value?.scrollIntoView({block:'nearest'}))
 }
 function part(key){focus(key==='door'&&inside.value?'sign':key)}
 function place(slot){
@@ -154,7 +186,7 @@ function undo(){
   restoring=false
 }
 function restore(){
-  d.value=clone(studio.value.previous||studio.value.published)
+  d.value=forEditor(studio.value.previous||studio.value.published)
   h.toast('已恢复到草稿，营业中的版本不变')
 }
 async function flush(){
@@ -191,7 +223,10 @@ function reload(){
 async function refresh(){if(await flush())h.load()}
 async function submit(){
  const message=validateWindow(d.value)
- if(message)return h.toast(message)
+ if(message){
+   focus(!d.value.name.trim()||!d.value.title.trim()||d.value.url&&(!destination.value||!d.value.description.trim())?'product':'board')
+   return h.toast(message)
+ }
  if(await flush())await h.run('submit',{revision:studio.value.revision},h.demo?'演示审核已通过':'已送审')
 }
 async function publish(){
@@ -201,6 +236,10 @@ async function publish(){
 }
 </script>
 <style scoped>
+.product-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.product-fields select{height:44px}
+.details{scroll-margin-top:90px}
+.details input[aria-invalid=true]{border-color:#a8372a}
 .scene-menu,.objects{margin-top:14px}
 .scene-menu span{font-size:13px;color:#73462f}
 .objects{border-top:2px dashed #dbac6f;padding-top:14px}
@@ -211,4 +250,5 @@ async function publish(){
 .pixel-paper::backdrop{background:#25162b99}
 .btn i{width:13px;height:13px;display:inline-block;border:1px solid #522c32;border-radius:50%}
 .flip{font-size:18px;min-height:52px}
+@media(max-width:360px){.product-fields{grid-template-columns:minmax(0,1fr)}}
 </style>

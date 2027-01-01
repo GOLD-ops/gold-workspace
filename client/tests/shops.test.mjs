@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { templates, floorPlan, marketAt, validateWindow } from '../src/views/shops/catalog.js'
+import { templates, floorPlan, marketAt, validateWindow, productURL } from '../src/views/shops/catalog.js'
 import { isPixelArt, paintArt } from '../src/views/shops/shopPixels.js'
-import { tourState, tourAction, resetTour } from '../src/views/shops/tour.js'
+import { tourState, tourAction, resetTour, sampleProduct } from '../src/views/shops/tour.js'
+import { directoryVisit, matchesPlot, shopLocation, streetFor } from '../src/views/world/street.js'
 
 test('三个铺面共用经营规则，投票需要有效选项，家具没有重叠', () => {
   assert.equal(Object.keys(templates).length,3)
@@ -100,4 +101,48 @@ test('示范花铺的采纳记录、装修改动与来信分开保留，不改�
   assert.deepEqual(tourState(false).cards,[card])
   resetTour()
   assert.deepEqual([...local],[['tk_user','resident']])
+})
+
+test('产品送审只接受公开 HTTPS 域名并要求简介，普通作品可不填链接',()=>{
+  const d={...floorPlan('studio'),name:'修图室',title:'裁剪图片'}
+  assert.equal(d.activity,'none')
+  assert.equal(validateWindow(d),'')
+  for(const url of ['http://example.org','https://localhost','https://127.1','https://192.168.1.1',
+    'https://[::1]/','https://demo.local','https://user@example.org','https://@example.org',
+    'https://example.org/\u202Epath','javascript:alert(1)','//example.org','https:///example.org']){
+    assert.equal(productURL(url),null,url)
+    assert.ok(validateWindow({...d,url,description:'裁剪'}))
+  }
+  d.url='https://Example.org:443/app?mode=1#open'
+  assert.equal(productURL(d.url).href,'https://example.org/app?mode=1#open')
+  assert.ok(validateWindow(d))
+  assert.equal(validateWindow({...d,description:'裁剪'}),'')
+  for(const key of Object.keys(templates)){
+    const sample=sampleProduct(key)
+    assert.equal(sample.template,key)
+    assert.equal(sample.activity,'none')
+    assert.ok(productURL(sample.url))
+    assert.equal(validateWindow(sample),'')
+  }
+})
+
+test('八个独立门牌在名录、定位、步行中一致，空铺和替换的店主不会收到旧店访客',()=>{
+  const {shops}=tourState(false)
+  const street=streetFor(shops,'visit')
+  assert.equal(street.filter(p=>p.shop).length,8)
+  assert.equal(new Set(street.map(p=>p.id)).size,street.length)
+  for(const [i,s] of shops.entries()){
+    assert.equal(s.door,i+1)
+    const located=shopLocation(s,'visit')
+    assert.equal(located.query.locate,'1')
+    const walk=shopLocation(s,'visit',true)
+    assert.equal(walk.query.locate,undefined)
+    const target=directoryVisit(walk.query)
+    assert.deepEqual(street.find(p=>p.id===target.id).street,target.street)
+    assert.equal(matchesPlot(shops,target),s)
+    assert.equal(matchesPlot([{...s,id:999}],target),undefined)
+    assert.equal(matchesPlot([{...s,door:9}],target),undefined)
+  }
+  assert.equal(streetFor([]).some(p=>p.shop),false)
+  assert.deepEqual(street.find(p=>p.street.open).street,{open:'1'})
 })

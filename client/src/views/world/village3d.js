@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {createBuilding} from './buildings.js'
+import {gardenPlot, homesSign, fountain} from './square.js'
 import {createProp} from './props.js'
 import {makeGrove} from './grove.js'
 import {makeTerrain} from './terrain.js'
 import {createSightlines} from './camera.js'
-import {elevation,houses,storefronts,stalls,poles,lamps,fences,localToWorld} from './layout.js'
+import {elevation,houses,storefronts,shopScale,plaza,stalls,poles,lamps,fences,localToWorld} from './layout.js'
 
-export function populate(scene,lite){
+export function populate(scene,lite,shops=[]){
   const terrain=makeTerrain(scene,lite)
   const clickable=[],anchors={},windows=new Set(),sight=createSightlines()
   const lights=new T.Group()
@@ -22,6 +23,7 @@ export function populate(scene,lite){
     m.position.set(x,elevation(x,z)+h,z)
     m.rotation.x=-Math.PI/2
     lights.add(m)
+    return m
   }
   function put(obj,row,raise=0){
     const [,x,z,a]=row
@@ -31,19 +33,25 @@ export function populate(scene,lite){
     scene.add(obj)
     return obj
   }
+  function mark(obj,info){
+    anchors[info.id]=info
+    obj.traverse(p=>{if(p.isMesh){p.userData.place=info;clickable.push(p)}})
+  }
   for(const row of [...houses,...stalls,...poles]){
+    if(storefronts.includes(row))continue
     const [id,x,z,a,title]=row
     const house=houses.includes(row)
-    const obj=put(house?createBuilding(id):createProp(id),row)
+    const obj=put(house?createBuilding(id):id==='homes'?homesSign():createProp(id),row)
     if(id==='bench')continue
     const isStall=stalls.includes(row)
-    const door=localToWorld(row,obj.userData.doorX||0,isStall||id==='vacancy'?2:4)
+    const door=localToWorld(row,obj.userData.doorX||0,isStall||id==='vacancy'||id==='homes'?2:4)
     const roof=id==='literature'?8.85:id==='tang-poetry'?7.75:7.35
     const y=obj.position.y
     if(house){
       sight.box(x,y,z,4.18,4.8,3.13,a,id)
       sight.box(x,y+4.8,z,3.48,roof-5,2.56,a,id)
     }else if(isStall)sight.box(x,y,z,1.79,3.28,1.19,a,id)
+    else if(id==='homes')sight.box(x,y,z,1.48,2.92,.32,a,id)
     else if(id==='vacancy')sight.box(x,y,z,1.38,2.75,.54,a,id)
     else if(id==='arch'){
       sight.box(x,y+3.12,z,2.86,.94,.48,a,id)
@@ -52,16 +60,64 @@ export function populate(scene,lite){
         sight.box(u,y,v,.22,3.2,.22,a,id)
       }
     }else if(id==='sign')sight.box(x+.88,y,z,1.12,2.64,.17,a,id)
-    // Windchime Lane is narrow. Put shop labels over the door instead of
-    // the ridge, which is often out of view at the street waypoint.
-    const anchor=storefronts.includes(row)
-      ? new T.Vector3(door[0],y+3.6,door[1])
-      : new T.Vector3(x,y+(house?roof:isStall?3.55:3.2),z)
-    const info={id,title,door,anchor}
-    anchors[id]=info
-    obj.traverse(p=>{if(p.isMesh){p.userData.place=info;clickable.push(p)}})
+    const anchor=new T.Vector3(x,y+(house?roof:isStall?3.55:3.2),z)
+    mark(obj,{id,title,door,anchor})
     if(house||isStall)lampGlow(...door,house?7:4)
   }
+  const [cx,cz]=plaza
+  put(fountain(),['fountain',cx,cz,0])
+  sight.box(cx,0,cz,1.81,.69,1.81)
+  sight.box(cx,.69,cz,.93,.92,.93)
+  sight.box(cx,1.61,cz,.33,1.08,.33)
+  lampGlow(cx,cz,6)
+  const plots=new Map()
+  function release(id,plot){
+    scene.remove(plot.obj)
+    lights.remove(plot.light)
+    sight.removePlace(id)
+    for(let i=clickable.length-1;i>=0;i--){
+      if(clickable[i].userData.place.id===id)clickable.splice(i,1)
+    }
+    plot.obj.traverse(p=>{
+      if(!p.isMesh)return
+      p.geometry.dispose()
+      // Architectural and glass materials are shared by all cottages.
+      if(p.name==='shop-inscription'){
+        p.material.map.dispose()
+        p.material.dispose()
+      }
+    })
+  }
+  function setShops(list){
+    let changed=false
+    storefronts.forEach((row,index)=>{
+      const [id,x,z,yaw]=row
+      const shop=list.find(s=>s.door===index+1)
+      const d=shop?.design
+      const key=d?JSON.stringify([shop.id,d.name,d.template,d.art,d.awning,d.sign,d.pattern,d.plant,d.category]):null
+      const before=plots.get(id)
+      if(before?.key===key)return
+      if(before)release(id,before)
+      const obj=put(shop?createBuilding(id,shop):gardenPlot(id,index),row)
+      obj.scale.setScalar(shopScale)
+      const door=localToWorld(row,(obj.userData.doorX||0)*shopScale,4*shopScale)
+      const y=obj.position.y,anchor=new T.Vector3(door[0],y+5.3,door[1])
+      const info={id,title:d?.name||row[4],door,yaw,anchor,garden:!shop}
+      if(shop){
+        sight.box(x,y,z,4.18*shopScale,4.8*shopScale,3.13*shopScale,yaw,id)
+        sight.box(x,y+4.8*shopScale,z,3.48*shopScale,2.55*shopScale,2.56*shopScale,yaw,id)
+        mark(obj,info)
+      }else{
+        sight.box(x,y,z,3.8*shopScale,1.27*shopScale,2.76*shopScale,yaw,id)
+        anchors[id]=info
+      }
+      const light=shop?lampGlow(...door,6):lampGlow(x,z,4,.91)
+      plots.set(id,{obj,key,light})
+      changed=true
+    })
+    return changed
+  }
+  setShops(shops)
   const bridge=createProp('bridge')
   bridge.traverse(p=>{if(p.isMesh)p.castShadow=p.receiveShadow=true})
   scene.add(bridge)
@@ -81,7 +137,7 @@ export function populate(scene,lite){
     if(obj.isMesh&&obj.material.userData.lit)windows.add(obj.material)
   })
   return {
-    clickable,anchors,sight,land:terrain.land,
+    clickable,anchors,sight,setShops,land:terrain.land,
     update(time,camera,range){
       terrain.tick(time,camera,range)
       boat.position.y=-.16+Math.sin(time*.0018)*.045

@@ -4,7 +4,9 @@ import { PerspectiveCamera, Raycaster, Scene, ShaderLib, Texture, TextureLoader,
 import { traveler, uprightDepth, walkFrame } from '../src/views/village.js'
 import { createSightlines, followCamera, frameTown, maxZoom } from '../src/views/world/camera.js'
 import { populate } from '../src/views/world/village3d.js'
-import { height, houses, stalls, vacancy, waypoints } from '../src/views/world/layout.js'
+import { height, houses, stalls, storefronts, vacancy, waypoints } from '../src/views/world/layout.js'
+import { createRoutes } from '../src/views/world/routes.js'
+import { trunks } from '../src/views/world/grove.js'
 
 const point=(x,y,z)=>new Vector3(x,y,z)
 
@@ -104,7 +106,7 @@ test('近景仍跟随人物，最远处能同时看到三片街区、所有建�
 })
 
 test('风铃街默认视角下，窄屏和桌面都看得见空铺标签且能点中木牌',t=>{
-  const scene=new Scene(),world=populate(scene,true)
+  const scene=new Scene(),world=populate(scene,true,storefronts.map((_,n)=>({ door:n+1,id:101+n,design:{name:'门面'+n,template:'garden'} })))
   t.after(()=>world.dispose())
   scene.updateMatrixWorld(true)
   const [x,z]=waypoints.street
@@ -126,6 +128,45 @@ test('风铃街默认视角下，窄屏和桌面都看得见空铺标签且能�
     const ray=new Raycaster()
     ray.setFromCamera(plaque.clone().project(cam),cam)
     assert.equal(ray.intersectObjects(world.clickable,false)[0]?.object.userData.place.id,'vacancy')
+  }
+})
+
+test('定位到八处门牌时，手机和桌面均可看见标签并点进本店',t=>{
+  // Keep the real nameplate geometry, and inspect the text painted onto it.
+  const previous=globalThis.document
+  globalThis.document={createElement(){
+    const canvas={getContext:()=>({fillRect(){},fillText(text){canvas.text=text}})}
+    return canvas
+  }}
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  const scene=new Scene(),world=populate(scene,true)
+  const nav=createRoutes(trunks),ray=new Raycaster()
+  t.after(()=>world.dispose())
+  for(const template of ['garden','library','studio']){
+    world.setShops(storefronts.map((_,i)=>({door:i+1,id:101+i,design:{name:'门面'+i,template}})))
+    scene.updateMatrixWorld(true)
+    for(const [i,[id]] of storefronts.entries()){
+      const {anchor,door,yaw}=world.anchors[id]
+      const [x,z]=nav.coords(nav.nearest(...door))
+      const actor=point(x,height(x,z),z),aim=actor.clone()
+      aim.y+=2.02
+      const sign=scene.getObjectByName(id).getObjectByName('shop-inscription')
+      assert.equal(sign.material.map.image.text,'门面'+i)
+      const plaque=sign.getWorldPosition(new Vector3())
+      for(const [aspect,fov,distance] of [[390/844,58,18],[1.6,44,15]]){
+        const cam=new PerspectiveCamera(fov,aspect,.22,420)
+        followCamera(world.sight)(cam.position,actor,aim,yaw,.58,distance,1)
+        cam.lookAt(aim)
+        cam.updateMatrixWorld()
+        const label=anchor.clone().project(cam)
+        assert.ok(Math.abs(label.x)<.8&&Math.abs(label.y)<.8&&label.z>0&&label.z<1,id)
+        assert.ok(!world.sight.blocked(anchor,cam.position,id),id)
+        ray.setFromCamera(plaque.clone().project(cam),cam)
+        const hit=ray.intersectObjects(world.clickable,false)[0]?.object
+        assert.equal(hit?.userData.place.id,id)
+        assert.equal(hit?.name,'shop-inscription')
+      }
+    }
   }
 })
 

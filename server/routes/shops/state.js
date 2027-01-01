@@ -47,7 +47,7 @@ function state(user) {
     const owner = nameOf(row.owner_id)
     const role = row.owner_id === id ? 'owner' : me && row.partner_id === id ? 'partner' : null
     const shared = {
-      id: row.id, owner, role, door: row.slot ? (row.slot - 1) % 4 + 1 : null, edition: row.edition,
+      id: row.id, owner, role, door: row.slot, edition: row.edition,
       capacity: row.capacity, remaining: Math.max(0, row.capacity - pending.get(row.id).n),
     }
     const published = JSON.parse(row.published)

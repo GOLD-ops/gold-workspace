@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 
 // Uses the isolated database and loopback HTTP fixture from town.test.js.
 module.exports = async function shops({ t, auth, request, token, second }) {
+  await require('./shopUpgrade')(t)
   const account = (name, admin = false) => auth.createSession(
     auth.createUser(name, 'test-only', admin, name + '@example.test', 'girl', name))
   const admin = account('reviewer', true)
@@ -46,7 +47,7 @@ module.exports = async function shops({ t, auth, request, token, second }) {
     assert.deepEqual(draft.draft, design)
     assert.equal(draft.door, null)
     assert.equal((await read(second)).studios.length, 0)
-    await act(token, 'create', { design }, 409)
+    assert.equal((await read(token)).studios.length, 1)
     await act(second, 'save', { revision: 1, design }, 403)
     await act(token, 'submit', { revision: 1 })
     await act(token, 'publish', {}, 409)
@@ -285,22 +286,100 @@ module.exports = async function shops({ t, auth, request, token, second }) {
     assert.equal((await studio()).hidden, false)
   })
 
-  await t.test('四门八店不超额，满额未开店保留审批，释放名额时竞争重开也不超额', async () => {
+  await t.test('产品链接只在通过审核并发布后公开，不接受非 HTTPS、内网地址或账号凭据', async () => {
+    const product = { ...design, category:'学习效率', pricing:'部分收费', activity:'none' }
+    const revision = (await studio()).revision
+    for (const fields of [{ category:'未知' }, { pricing:'收费' }, { url:[] }, { url:'a'.repeat(2049) }]) {
+      await act(token, 'save', { revision, design: { ...product, ...fields } }, 400)
+    }
+    const before = await visit()
+    for (const url of ['https://', 'ftp://example.com', 'http://example.com', '//example.com',
+      'javascript:alert(1)', 'https://user:pw@example.com', 'https://@example.com', 'https://127.1/',
+      'https://[::1]', 'https://10.0.0.1', 'https://0x7f000001', 'https://localhost',
+      'https://studio.local', 'https://a.internal', 'https://printer.lan', 'https://studio.localhost',
+      'https://bad label.example.com', 'https://a.example.com\\test', 'https://a.example.com/\u202eexe']) {
+      const draft = (await save({ ...product, url })).studios[0]
+      await act(token, 'submit', { revision: draft.revision }, 400)
+    }
+    assert.deepEqual(await visit(), before)
+    const invalid = (await save({ ...product, url:'https://example.org', description:'' })).studios[0]
+    await act(token, 'submit', { revision:invalid.revision }, 400)
+    const approved = 'https://example.org/read?lang=zh#home'
+    const next = 'https://example.net/draft'
+    const submitted = (await save({ ...product, url:' HTTPS://EXAMPLE.ORG:443/read?lang=zh#home ' })).studios[0]
+    await act(token, 'submit', { revision:submitted.revision })
+    await save({ ...product, url:next })
+    assert.equal((await read(admin)).reviews[0].design.url, approved)
+    assert.deepEqual(await visit(), before)
+    await act(admin, 'review', { revision:submitted.revision, approve:true, design:{ url:next } })
+    await act(token, 'publish', { design:{ url:next } })
+    const first = await visit()
+    assert.equal(first.design.url, approved)
+    assert.equal(first.design.category, product.category)
+    assert.equal(first.design.pricing, product.pricing)
+    assert.equal((await studio()).draft.url, next)
+    await act(token, 'publish', {}, 409)
+    await act(token, 'close')
+    await act(token, 'reopen')
+    assert.equal((await visit()).design.url, approved)
+    const newer = (await studio()).revision
+    await act(token, 'submit', { revision:newer })
+    await act(admin, 'review', { revision:submitted.revision, approve:true }, 409)
+    await act(admin, 'review', { revision:newer, approve:false, reason:'确认新链接' })
+    await act(token, 'publish', {}, 409)
+    assert.equal((await visit()).design.url, approved)
+    await update({ ...product, url:'' })
+    assert.equal((await visit()).design.url, undefined)
+    assert.doesNotMatch(JSON.stringify(await read(null)), /example\.(net|org)/)
+  })
+
+  await t.test('一人多店使用独立门牌，按店铺校验合伙人和私信权限', async () => {
     const first = shopId
-    for (let i = 0; i < 8; i++) {
-      const who = account('owner' + i)
-      shopId = (await act(who, 'create', { design })).studios[0].id
+    const other = await act(token, 'create', { design:{ ...design, name:'第二间店' } })
+    const next = other.createdShopId
+    assert.notEqual(first, next)
+    assert.equal(other.studios.find(s => s.id === next).draft.name, '第二间店')
+    assert.equal(other.studios.find(s => s.id === next).door, null)
+    assert.equal(other.studios.filter(s => s.role === 'owner').length, 2)
+    const code = (await act(token, 'invite')).studios.find(s => s.id === first).invite
+    await act(partner, 'join', { code })
+    await act(partner, 'save', { shopId:next, revision:1, design }, 403)
+    assert.equal((await read(partner)).studios.length, 1)
+    await act(token, 'submit', { shopId:next, revision:1 })
+    await act(admin, 'review', { shopId:next, revision:1, approve:true })
+    await act(token, 'close')
+    await act(token, 'publish', { shopId:next })
+    await act(token, 'reopen')
+    assert.deepEqual((await read(null)).shops.map(s=>[s.id,s.door]), [[first,1],[next,2]])
+    const message = await act(second, 'send', { shopId:next, kind:'message', text:'第二家店的问题' })
+    const id = message.inbox[0].id
+    await act(token, 'reply', { id, text:'在第一家店回信' }, 404)
+    await act(token, 'reply', { shopId:next, id, text:'第二家店的回复' })
+    assert.doesNotMatch(JSON.stringify(await read(partner)), /第二家店的/)
+    assert.equal((await read(second)).inbox[0].reply, '第二家店的回复')
+    await act(token, 'revoke')
+  })
+
+  await t.test('八个门牌不重复，打烊保留原址，已通过审核的候选店在下架释放空位后方可营业', async () => {
+    const first = shopId
+    const owners = [account('ownerA'),account('ownerB')]
+    for (let i = 0; i < 7; i++) {
+      const who = owners[i % owners.length]
+      shopId = (await act(who, 'create', { design })).createdShopId
       await act(who, 'submit', { revision: 1 })
       await act(admin, 'review', { revision: 1, approve: true })
-      if (i < 7) await act(who, 'publish')
+      if (i < 6) await act(who, 'publish')
       else {
         await act(who, 'publish', {}, 409)
-        assert.equal((await read(who)).studios[0].review, 'approved')
+        assert.equal((await read(who)).studios.find(s => s.id === shopId).review, 'approved')
         await act(token, 'close', { shopId: first })
+        await act(who, 'publish', {}, 409)
+        await act(token, 'reopen', { shopId: first })
+        await act(admin, 'hide', { shopId:first, reason:'下架释放位置' })
         await act(who, 'publish')
-        await act(token, 'reopen', { shopId: first }, 409)
+        await act(token, 'reopen', { shopId: first }, 403)
       }
     }
-    assert.deepEqual((await read(null)).shops.map(s => s.door), [1, 2, 3, 4, 1, 2, 3, 4])
+    assert.deepEqual((await read(null)).shops.map(s => s.door), [1, 2, 3, 4, 5, 6, 7, 8])
   })
 }

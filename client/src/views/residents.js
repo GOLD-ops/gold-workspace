@@ -4,9 +4,9 @@ import {api,getToken} from '../api'
 export function useResidents(world){
   const total=ref(null), online=ref(null), neighbors=ref([]), away=ref([]), me=inject('resident')
   const tab=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
-  let timer, pending, stopped=false
+  let timer, pending, stopped=false, paused=false
   const sync=async()=>{
-    if(stopped||document.hidden||pending)return
+    if(stopped||paused||document.hidden||pending)return
     pending=new AbortController()
     const request=pending
     const timeout=setTimeout(()=>request.abort(),6500)
@@ -35,7 +35,7 @@ export function useResidents(world){
       clearTimeout(timeout)
       if(pending===request){
         pending=null
-        if(!stopped&&!document.hidden)timer=setTimeout(sync,getToken()?1100:18000)
+        if(!stopped&&!paused&&!document.hidden)timer=setTimeout(sync,getToken()?1100:18000)
       }
     }
   }
@@ -47,7 +47,14 @@ export function useResidents(world){
     away.value=[]
     if(getToken() && world())api('/api/town/leave',{method:'POST',body:{tab},keepalive:true}).catch(()=>{})
   }
+  function pause(value){
+    if(paused===value)return
+    paused=value
+    if(value)leave()
+    else visibility()
+  }
   function visibility(){
+    if(paused)return
     if(document.hidden)leave()
     else {clearTimeout(timer);sync()}
   }
@@ -66,7 +73,7 @@ export function useResidents(world){
     stopped=true
     document.removeEventListener('visibilitychange',visibility)
     window.removeEventListener('pagehide',leave)
-    leave()
+    if(!paused)leave()
   })
-  return {total,online,neighbors,away,me,visibility}
+  return {pause,total,online,neighbors,away,me,visibility}
 }

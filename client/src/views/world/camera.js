@@ -86,7 +86,10 @@ export function createSightlines(){
     }
     return top
   }
-  return {box,tree,blocked,clearance}
+  function removePlace(id){
+    for(let i=boxes.length-1;i>=0;i--)if(boxes[i].id===id)boxes.splice(i,1)
+  }
+  return {box,tree,blocked,clearance,removePlace}
 }
 
 // Keep the user's yaw, zoom and preferred elevation independent of avoidance.

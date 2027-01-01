@@ -3,7 +3,8 @@
     <div class="bar">
       <h2>{{ studio.draft.name || '我的小店' }} · 手账</h2>
       <div class="actions">
-        <button class="btn" @click="h.go('edit',studio.id)">装修小店</button>
+        <button class="link" @click="h.go('start')">我的小店</button>
+        <button class="btn" @click="h.go('edit',studio.id)">编辑小店</button>
         <button v-if="studio.open" class="btn" @click="h.go('shop',studio.id)">查看橱窗</button>
       </div>
     </div>
@@ -17,7 +18,7 @@
           <span>{{m.author}} · {{kinds[m.kind]}} <small>{{m.accepted?'已采纳':m.reply?'已回信':m.stale?'已结束':''}}</small></span>
           <strong>{{m.text}}</strong>
         </button>
-        <p v-if="!letters.length" class="hint">还没有新来信。客人的留言、咨询与取名投稿会寄到这里。</p>
+        <p v-if="!letters.length" class="hint">还没有来信。客人的产品反馈、留言和咨询会送到这里。</p>
       </aside>
       <article v-if="chosen" class="stack">
         <span class="kicker">{{chosen.author}} 的{{kinds[chosen.kind]}}</span>
@@ -40,7 +41,7 @@
       </article>
       <article v-else class="empty">
         <ArtSprite :art="studio.draft.art"/>
-        <p>把第一封信留给下一位客人。</p>
+        <p>有新反馈时，点左侧来信就能回复。</p>
         <button v-if="h.demo&&studio.open" class="btn primary" @click="h.switchMode('visit','shop',101)">让阿梨来逛店</button>
       </article>
     </div>
@@ -71,7 +72,7 @@
       </div>
       <div class="stack">
         <h3>营业木牌</h3>
-        <p>{{studio.open?'离线时也会正常营业。打烊后，名录、旧链接和推荐都不再展示作品。':studio.hidden?'已被下架，请修改后重新送审。':studio.published?'小店已打烊，重新开张将展示上一次发布的版本。':'装修好后，到门前点击木牌送审。'}}</p>
+        <p>{{studio.open?'离线时也会正常营业。打烊后保留门牌，店铺暂停展示。':studio.hidden?'已被下架，请修改后重新送审。':studio.published?'小店已打烊，重新开张将展示上一次发布的版本。':'装修好后，到门前点击木牌送审。'}}</p>
         <button v-if="studio.open" class="btn" @click="closeShop">挂牌打烊</button>
         <button v-else-if="studio.published&&!studio.hidden" class="btn primary" @click="h.run('reopen',{},'小店重新开张了')">重新开张</button>
         <button v-else class="btn primary" @click="h.go('edit',studio.id)">前往装修台</button>
@@ -98,7 +99,7 @@ import {computed,ref} from 'vue'
 import {useStreet} from './street'
 import ArtSprite from './ArtSprite.vue'
 const h=useStreet(),studio=computed(()=>h.studio),live=computed(()=>h.directory.find(s=>s.id===h.id))
-const kinds={name:'取名投稿',message:'留言',inquiry:'定制咨询'}
+const kinds={name:'取名投稿',message:'反馈与留言',inquiry:'定制咨询'}
 const metrics={visitors:'来访居民',returning:'再次光顾',participants:'参与共创',favorites:'新增收藏',inquiries:'定制咨询'}
 const pages={inbox:'处理来信',settings:'经营设置',stats:'经营小结',team:'合伙人'}
 const previous=ref(false)
@@ -117,7 +118,7 @@ async function updateCapacity(value){
   if(await h.run('capacity',{value},'服务铃已更新'))capacity.value=value
 }
 function closeShop(){
- if(window.confirm(h.demo?'确定打烊？访客将暂时无法进店。':'打烊会释放门牌。重新开张需要空位，门牌可能会变化。确定打烊？'))h.run('close',{},'已打烊')
+ if(window.confirm(h.demo?'确定打烊？访客将暂时无法进店。':'打烊会保留门牌，访客将暂时无法进店。确定打烊？'))h.run('close',{},'已打烊')
 }
 function revoke(){
  if(window.confirm('确认收回副钥匙？旧合伙码及合伙人的编辑权限将失效。'))h.run('revoke',{},'已收回副钥匙')

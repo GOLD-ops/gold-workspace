@@ -8,25 +8,53 @@ const examples = [
   ['末班车书房','迟墨','library','book','开往山谷的列车','女孩收到了二十年后寄来的车票。翻到这一页，我想把决定权交给你。','下一站，在哪里停靠？',['萤火森林','海边灯塔']],
   ['松鼠裁缝铺','松子','studio','cat','小猫的第一件雨衣','一件开着小耳朵的雨衣，留给怕下雨的小猫。','哪种颜色更适合它？',['杏黄','湖蓝']],
   ['晴空画室','云雀','studio','sunset','桥边暮色','沿着溪水一直走，夜色就会追上来。','给这幅风景起个名字'],
-  ['四季小笺','南枝','library','bouquet','花期手记','每年春天我都从这一页开始记录。','给这本手记起个书名'],
-  ['山间游戏屋','深川','garden','cat','猫咪探险日记','一只胆小的猫成为主角。下一关，它会先去哪里？','帮我决定下一关',['山顶','溪谷']],
-  ['灯下工坊','晚晴','library','book','手工装订小册','摊开一张纸，横竖各折两次，裁开中间两格，再沿折痕收拢。','这本小册子叫什么好？'],
-  ['夕照相馆','拾光','studio','sunset','收集日落','我收集了七张日落，挑一张印成明信片。','下一次想看哪里的日落？',['老桥','风铃街']]
+  ['轻图工坊','示范选品','studio','sunset','Squoosh 图片压缩','对比原图与压缩效果，调整图片大小与格式。这里展示的是公开工具。'],
+  ['白板小屋','示范选品','garden','cat','Excalidraw 手绘白板','用手绘风图形记录灵感、绘制流程图，或邀请朋友一起画。'],
+  ['灯下慢读','小镇导览','library','book','听雨书院','打开小镇的公共书院，选一本书，收藏今天喜欢的诗。'],
+  ['面试手记','小镇导览','studio','bouquet','求职事务所','前往小镇的公共事务所，记录投递进度、面试时间和复盘。']
+]
+const products=[
+  ['https://squoosh.app/','实用工具','免费'],
+  ['https://excalidraw.com/','创意设计','部分收费'],
+  ['https://goldsm.site/tools/poem','学习效率','免费'],
+  ['https://goldsm.site/tools/recruitment','学习效率','免费']
 ]
 
 function initial(){
   const shops=examples.map(([name,owner,template,art,title,description,prompt,options],i)=>{
     const design={...floorPlan(template),name,art,title,description,prompt,activity:options?'vote':'name',options:options||['','']}
+    if(i>=4){
+      const [url,category,pricing]=products[i-4]
+      Object.assign(design,{url,category,pricing,activity:'none',prompt:''})
+    }
     if(i>2)design.awning=['blue','rose','sage','honey'][i%4]
-    return {id:101+i,door:i%4+1,owner,design,credit:null,favorite:false,votes:[0,0],myVote:null,capacity:3,remaining:3,edition:1}
+    return {id:101+i,door:i+1,owner,design,credit:null,favorite:false,votes:[0,0],myVote:null,capacity:3,remaining:3,edition:1}
   })
   return { shops, inbox:[],cards:[], studio:{id:101,door:1,owner:'小禾',role:'owner',open:true,capacity:3,
     draft:clone(shops[0].design),published:clone(shops[0].design),previous:null,revision:1,review:null} }
 }
+// The owner walkthrough starts with a usable product, while the original
+// visitor walkthrough and its local postcards remain available at door 01.
+export function sampleProduct(template){
+  const sample=initial().shops.find(s=>s.design.url&&s.design.template===template)
+  const name={garden:'小禾的画园',studio:'小禾修图室',library:'小禾书屋'}[template]
+  return {...sample.design,name}
+}
 let temporary
 function read(){
   if(temporary)return clone(temporary)
-  try{const value=JSON.parse(localStorage.getItem(key));if(value?.studio?.draft&&value.shops?.length)return value}catch{}
+  try{const value=JSON.parse(localStorage.getItem(key));if(value?.studio?.draft&&value.shops?.length===8){
+    // Preserve previously collected cards and the owner's edited shop.
+    const fresh=initial().shops
+    for(const [i,shop] of value.shops.entries()){
+      shop.door=i+1
+      if(i>=4&&!shop.design.url){
+        const oldWork=value.inbox.some(letter=>letter.shopId===shop.id)||shop.favorite||shop.myVote!=null
+        if(!oldWork)value.shops[i]=fresh[i]
+      }
+    }
+    return value
+  }}catch{}
   return initial()
 }
 function write(state){
@@ -89,7 +117,7 @@ export function tourAction(owner,a){
       st.snapshot=null
       st.review=null
       st.open=true
-      if(['art','title','activity','prompt','options'].some(k=>JSON.stringify(st.published[k])!==JSON.stringify(shop.design[k]))){
+      if(['art','title','url','activity','prompt','options'].some(k=>JSON.stringify(st.published[k])!==JSON.stringify(shop.design[k]))){
         shop.edition++;shop.credit=null;shop.myVote=null;shop.votes=[0,0]
         for(const item of s.inbox)if(item.shopId===shop.id&&item.kind==='name')item.stale=true
       }

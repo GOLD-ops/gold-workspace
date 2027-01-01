@@ -4,17 +4,18 @@ const { check, text, design } = require('./check')
 const interact = require('./interact')
 
 function address(shop) {
-  const busy = new Set(db.prepare('SELECT slot FROM shops WHERE open = 1 AND id != ?')
-    .all(shop.id).map(row => row.slot))
-  if (shop.slot && !busy.has(shop.slot)) return shop.slot
+  // A temporary closure keeps the address. Drafts and approved but unpublished
+  // products take no space. Moderation frees the door for another resident.
+  if (shop.slot) return shop.slot
+  const busy = new Set(db.prepare('SELECT slot FROM shops WHERE slot IS NOT NULL').pluck().all())
   for (let slot = 1; slot <= 8; slot++) if (!busy.has(slot)) return slot
   check(false, 409, '八间门面已满，已保留你的店铺，请有空位时再来')
 }
 
 function activity(version) {
   if (!version) return null
-  const { art, title, activity, prompt, options } = JSON.parse(version)
-  return JSON.stringify([art, title, activity, prompt, options])
+  const { art, title, activity, prompt, options, url } = JSON.parse(version)
+  return JSON.stringify([art, title, activity, prompt, options, url])
 }
 
 function publish(shop) {
@@ -83,9 +84,9 @@ const ownerActions = new Set(['submit', 'publish', 'close', 'reopen', 'capacity'
 function act(user, body) {
   const { action, shopId } = body
   if (action === 'create') {
-    check(!db.prepare('SELECT id FROM shops WHERE owner_id = ?').get(user.id), 409, '你已经有一家小店了')
-    db.prepare('INSERT INTO shops(owner_id, draft) VALUES (?, ?)').run(user.id, JSON.stringify(design(body.design)))
-    return
+    const draft = JSON.stringify(design(body.design))
+    const created = db.prepare('INSERT INTO shops(owner_id, draft) VALUES (?, ?)').run(user.id, draft)
+    return created.lastInsertRowid
   }
   check(Number.isSafeInteger(shopId) && shopId > 0, 400, '请选择一家小店')
   const shop = db.prepare('SELECT * FROM shops WHERE id = ?').get(shopId)
@@ -111,7 +112,7 @@ function act(user, body) {
     if (action === 'review') return review(shop, body)
     check(shop.open, 409, '店铺未营业')
     // Withdraw even an already approved snapshot, so neither reopen nor publish bypasses review.
-    db.prepare(`UPDATE shops SET hidden = 1, open = 0, reason = ?, review = 'rejected',
+    db.prepare(`UPDATE shops SET hidden = 1, open = 0, slot = NULL, reason = ?, review = 'rejected',
       revision = revision + 1, snapshot = NULL, review_revision = NULL WHERE id = ?`)
       .run(text(body.reason, '下架原因', 200, true), shop.id)
   } else {

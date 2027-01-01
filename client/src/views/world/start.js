@@ -13,7 +13,7 @@ const walking=new Set(['KeyA','KeyD','KeyS','KeyW','ArrowLeft','ArrowRight','Arr
 const runSpeed=6.4
 const damp=(a,b,rate,dt)=>T.MathUtils.damp(a,b,rate,dt)
 
-export function start(canvas,places,markers,activate,night,peers,initialAvatar,{area,note,locator}){
+export function start(canvas,places,markers,activate,night,peers,initialAvatar,{area,note,locator,shops=[],near}){
   const lite=matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const gl=canvas.getContext('webgl2',{antialias:!lite,alpha:false})
@@ -25,7 +25,7 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1,.22,420)
-  const village=populate(scene,lite),nav=createRoutes(trunks)
+  const village=populate(scene,lite,shops),nav=createRoutes(trunks)
   const placeCamera=followCamera(village.sight)
   const actor=traveler(scene,()=>{dirty=true}),pos=actor.girl.position
   actor.girl.scale.setScalar(.96)
@@ -41,6 +41,7 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
   let yaw=0,pitch=.296,distance=29,desiredYaw=0,desiredPitch=pitch,desiredDistance=distance
   let range=distance,panorama=false
   let previousNight,frame,previousTime=0,lastRender=0,walkDistance=0,initialView=true
+  let paused=false, nearby=null
   const events=new AbortController()
   const on=(where,type,fn,options={})=>where.addEventListener(type,fn,{...options,signal:events.signal})
   function resize(){
@@ -108,6 +109,39 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
     const end=games[place.id]||village.anchors[place.id]?.door
     if(end)walk(...end,done)
   }
+  function focus(place){
+    const marker=village.anchors[place.id]
+    if(!marker?.door)return
+    stop()
+    keys.clear()
+    const [x,z]=nav.coords(nav.nearest(...marker.door))
+    pos.set(x,height(x,z),z)
+    initialView=false
+    desiredYaw=yaw=marker.yaw||0
+    desiredPitch=pitch=.58
+    desiredDistance=distance=cam.aspect<.75?18:15
+    followPoint.copy(pos)
+    followPoint.y+=2.02
+    area.value=district(x,z)
+    walkDistance=0
+    actor.girl.userData.heading=Math.PI
+    orbit(1)
+    dirty=true
+  }
+  function proximity(){
+    if(!near)return
+    let closest=null,min=3.1
+    if(!route.length && area.value==='street'){
+      for(const place of places()){
+        if(!place.shop)continue
+        const door=village.anchors[place.id]?.door
+        if(!door)continue
+        const d=Math.hypot(pos.x-door[0],pos.z-door[1])
+        if(d<min){min=d;closest=place.id}
+      }
+    }
+    if(nearby!==closest){nearby=closest;near(closest)}
+  }
   const held=(a,b)=>Number(keys.has(a)||keys.has(b))
   function move(dt){
     const dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')
@@ -150,7 +184,7 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
     const obj=ray.intersectObjects(village.clickable,false)[0]
     if(obj&&obj.distance<=range*1.85&&(!floor||obj.distance<floor.distance)){
       const place=obj.object.userData.place
-      const entrance=places.find(it=>it.id===place.id)
+      const entrance=places().find(it=>it.id===place.id)
       if(entrance)return activate(entrance)
       if(place.id==='sign')return go('street')
       if(place.id==='arch')return go(area.value==='street'?'market':'street')
@@ -202,7 +236,7 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
   on(canvas,'pointercancel',release)
   on(window,'blur',()=>{keys.clear();drag=null;touches.clear()})
   on(window,'keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,[contenteditable]'))return
+    if(paused||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,[contenteditable]'))return
     if(walking.has(e.code)){
       e.preventDefault()
       follow()
@@ -237,10 +271,11 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
       const p=spot?new T.Vector3(spot[0],.76,spot[1]):village.anchors[place.id]?.anchor
       if(!p){el.hidden=true;continue}
       const [screenX,y,facing]=project(p)
-      const margin=spot?21:width<650?59:68
+      const margin=spot?21:place.shop?Math.min(98,el.offsetWidth/2||88):width<650?59:68
       const x=clamp(screenX,margin,width-margin)
+      const underBanner=place.shop&&y<(width<=890?150:108)&&Math.abs(x-width/2)<margin+92
       const remote=p.distanceTo(pos)>(initialView?31:spot?15:22)
-      el.hidden=!facing||remote||screenX<0||screenX>width||y<55||y>height-64||
+      el.hidden=!facing||remote||underBanner||screenX<0||screenX>width||y<55||y>height-64||
         (spot&&Math.hypot(pos.x-spot[0],pos.z-spot[1])<1.38)||
         (y<113&&(x<222||x>width-267))||(!initialView&&village.sight.blocked(p,cam.position,place.id))||
         claimed.some(([a,b,r])=>Math.abs(b-y)<48&&Math.abs(a-x)<margin+r)
@@ -298,6 +333,7 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
     syncLight()
     if(document.querySelector('dialog[open]'))keys.clear()
     move(dt)
+    proximity()
     orbit(dt)
     actor.pose(walkDistance,avatar,yaw,reduced)
     village.update(reduced?0:now,cam,range)
@@ -307,9 +343,36 @@ export function start(canvas,places,markers,activate,night,peers,initialAvatar,{
   }
   orbit(1)
   frame=requestAnimationFrame(draw)
+  const guide=createGuide(renderer,scene,actor.girl,destination,lite,syncLight)
   return {
-    visit,go,home,
-    guide:createGuide(renderer,scene,actor.girl,destination,lite,syncLight),
+    visit,go,home,focus,guide,
+    focusStreet(){
+      focus({id:'vacancy'})
+    },
+    pause(value){
+      if(value===paused)return
+      paused=value
+      if(value){
+        cancelAnimationFrame(frame)
+        keys.clear()
+        touches.clear()
+        drag=null
+        stop()
+      }else{
+        resize()
+        dirty=true
+        previousTime=performance.now()
+        frame=requestAnimationFrame(draw)
+      }
+    },
+    setShops(next){
+      if(village.setShops(next)){
+        renderer.shadowMap.needsUpdate=true
+        guide.invalidate()
+        nearby=null
+      }
+      dirty=true
+    },
     refresh(){dirty=true},
     track(){return [nav.nearest(pos.x,pos.z)]},
     setAvatar(id){avatar=id;dirty=true},

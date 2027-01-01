@@ -168,42 +168,6 @@ function hangingSign(p,id) {
   emblem(p.at(0,0,.612),id)
 }
 
-// Hand-drawn pixel lettering on the florist's carved wooden sign. Keep
-// lettering as inlaid runs so its dimensions don't depend on installed fonts.
-const flowerShop=[
-  '............. ...#....#.... ............. ..........#..',
-  '.###########. ...#.....#... ..#.#....#... ......####...',
-  '......#...... ..#.######### ..#..#...#... ..####.......',
-  '......#...... ..#.......... ..#...#..#... ..#..........',
-  '.###########. .##..#######. ..#...#..#... ..###########',
-  '.#....#....#. .##..#.....#. ..#......#... ..#..........',
-  '.#.#..#.#..#. #.#..#######. ..#......#... ..#.#######..',
-  '.#..#.#..#.#. ..#.......... ..#..#..#.... ..#.#.....#..',
-  '.#....#....#. ..#.######### ..###...##... ..#.#.....#..',
-  '.#.#..#.#..#. ..#.#.......# .##....#..#.. ..#.#.....#..',
-  '.#..#.#..#.#. ..#...#####.. .#....#....#. .#..#######..',
-  '.#....#....#. ..#.....#.... .....#.....#. .#..#.....#..',
-  '.#....#..###. ..#....##.... ...##.......# #............'
-]
-function flowerSign(p) {
-  p.box(0,0,0,3.994,.809,.155,edge)
-  p.box(0,0,.087,3.848,.684,.079,0xffb869,'timber')
-  for(const s of both) {
-    p.box(s*1.544,-.172,-.217,.104,.626,.488,wood)
-    p.box(s*1.544,.413,0,.153,.194,.176,gold)
-  }
-  for(let i=0;i<flowerShop.length;i++) {
-    const step=.0429
-    for(const run of flowerShop[i].matchAll(/#+/g)) {
-      const x=.425+(run.index+run[0].length/2-27.5)*step
-      p.inlay(x,(6-i)*step,.137,step*run[0].length+.009,step+.01,0x371c26)
-    }
-  }
-  const flower=p.at(-1.222,0,.165)
-  for(let i=0;i<6;i++) flower.at(0,0,0,0,0,i*Math.PI/3).box(0,.234,0,.19,.31,.093,0xfff9ef)
-  disc(flower,0,0,.093,.15,gold,.124,8)
-}
-
 function bouquet(p) {
   p.cylinder(0,.177,0,.126,.213,.353,0xcb8152,8)
   p.cylinder(0,.501,0,.131,.465,.51,ivory,8)
@@ -215,19 +179,19 @@ function bouquet(p) {
   }
 }
 
-function showcase(p,id,scheme) {
+function showcase(p,id,scheme,pattern,badge) {
   const wide=id==='florist', tailor=id==='tailor', b=id==='bookshop'
   const frame=scheme[3],width=wide?4.32:3.637
   const x=wide?-1.16:-1.227, q=p.at(x,0,0)
   windowFrame(q.at(0,.975,0),width,1.994,{frame,grid:wide?4:3,books:b})
   if(wide) {
-    planter(q.at(0,.844,.315),width,4)
+    planter(q.at(0,.844,.315),width,scheme[5])
     q.box(0,1.168,.269,1.41,.128,.499,wood)
-    bouquet(q.at(0,1.232,.316))
+    if(badge)emblem(q.at(0,1.839,.316),badge)
+    else bouquet(q.at(0,1.232,.316))
     for(const s of both) {
       for(let j=0;j<3;j++) q.box(s*(width*.5-.084-j*.12),2.392,.231,.174-j*.018,1.027-j*.132,.122,j%2?0xf4b395:0xf67b6b)
     }
-    flowerSign(q.at(0,3.948,.692))
   } else if(tailor) {
     mannequin(q.at(.024,1.079,.304))
     for(const s of both) for(let j=0;j<4;j++) {
@@ -238,13 +202,33 @@ function showcase(p,id,scheme) {
   } else if(!b) {
     planter(q.at(0,.921,.266),width-.231,scheme[5])
   }
-  awning(q.at(0,wide?3.584:3.818,0),width+.328,scheme[4],wide?13:11)
+  awning(q.at(0,wide?3.584:3.818,0),width+.328,scheme[4],wide?13:11,pattern)
 }
 
 // Two full walls of shops, a separate gabled wing over the display window
 // where appropriate, a deep roof and side details visible when walking round.
-export function cottage(p,id) {
-  const scheme=schemes[id]
+export function cottage(p,id,shop) {
+  const scheme=[...schemes[id]]
+  const d=shop?.design
+  const badge={'实用工具':'software','AI 应用':'software','游戏娱乐':'game','创意设计':'studio','学习效率':'bookshop'}[d?.category]
+  if(d){
+    const tints={rose:0xee5768,sage:0x36997d,blue:0x498cde,honey:0xf5a53f}
+    scheme[4]=tints[d.awning]??scheme[4]
+    scheme[5]={daisy:1,tulip:0,fern:4}[d.plant]??scheme[5]
+    if(badge==='game'){
+      scheme[0]=0x7763c3
+      scheme[1]=0x483473
+    }else if(badge==='software'){
+      scheme[0]=0x4690a6
+      scheme[1]=0x2c4c65
+    }else if(badge==='bookshop'){
+      scheme[0]=0x7177c5
+      scheme[1]=0x333968
+    }else if(badge==='studio'){
+      scheme[0]=0xee7e88
+      scheme[1]=0x97385b
+    }
+  }
   const home=id==='roomie', post=id==='recruitment', flowers=id==='florist'
   const book=id==='bookshop', tailor=id==='tailor', studio=id==='studio'
   const doorX=home||studio?0:flowers?2.112:1.797
@@ -285,19 +269,20 @@ export function cottage(p,id) {
         for(const s of both) line.box((j-1)*1.069+s*.278,1.881,.349,.06,.177,.052,honey)
       })
     } else {
-      emblem(front.at(0,5.138,.187),id)
+      emblem(front.at(0,5.138,.187),badge||id)
+      for(const s of both)awning(front.at(s*2.389,3.645,0),1.88,scheme[4],5,d.pattern)
       easel(front.at(-2.199,0,.533,.203))
       pot(front.at(1.572,0,.389),2)
     }
   } else {
-    showcase(front,id,scheme)
-    if(post||book) emblem(front.at(0,5.116,.233),id)
+    showcase(front,id,scheme,d?.pattern,badge)
+    if(post||book) emblem(front.at(0,5.116,.233),badge||id)
     if(post) postbox(front.at(3.057,0,.442))
-    if(tailor||book) hangingSign(front.at(2.905,3.142,.094),id)
+    if(tailor||book) hangingSign(front.at(2.905,3.142,.094),badge||id)
     if(flowers) pot(front.at(3.314,0,.454),0)
-    if(!post) numberPlate(front.at(3.287,1.734,.156),flowers?1:book?2:3)
+    if(!post) numberPlate(front.at(3.287,1.734,.156),shop.door)
   }
-  if(studio) numberPlate(front.at(1.366,1.819,.097),4)
+  if(studio) numberPlate(front.at(1.366,1.819,.097),shop.door)
   for(const s of both) {
     const offset=home||studio?s*1.255:s<0?.783:3.106
     if(s<0 || (!book&&!tailor&&!post)) {

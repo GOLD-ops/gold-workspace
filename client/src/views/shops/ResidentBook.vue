@@ -45,7 +45,7 @@
       <div v-if="!sent.length" class="empty">
         <img src="/scroll.svg" alt="">
         <h3>还没寄出过信</h3>
-        <p>在小店里留言、咨询或参与征名后，可以在这里读到店主的回信。</p>
+        <p>在小店里提交反馈、留言或咨询后，可以在这里读到店主的回信。</p>
         <button class="btn primary" @click="h.go()">去逛小店</button>
       </div>
     </template>
@@ -87,6 +87,7 @@
           </div>
           <div class="details">
             <h4>{{ row.design.name }}　<small>店主 {{ row.owner }}</small></h4>
+            <ProductDestination :design="row.design"/>
             <template v-if="list.action==='review'">
               <p>送审第 {{ row.revision }} 版 · 《{{ row.design.title }}》</p>
               <p v-if="row.design.description" class="writing">{{ row.design.description }}</p>
@@ -103,7 +104,7 @@
               </div>
             </form>
             <div v-else class="actions">
-              <button v-if="list.action==='review'" class="btn primary" :disabled="h.pending || !!decision"
+              <button v-if="list.action==='review'" class="btn primary" :disabled="h.pending || !!decision || !!row.design.url&&!productURL(row.design.url)"
                 @click="approve(row)">通过审核</button>
               <button v-else class="link" @click="h.go('shop',row.shopId)">查看营业中的店铺</button>
               <button class="btn" :disabled="h.pending || !!decision" @click="decision={row,action:list.action,reason:''}">{{ list.reason }}</button>
@@ -121,11 +122,13 @@ import { computed, inject, reactive, ref } from 'vue'
 import { useStreet } from './street'
 import ArtSprite from './ArtSprite.vue'
 import ShopScene from './ShopScene.vue'
+import ProductDestination from './ProductDestination.vue'
+import {productURL} from './catalog'
 
 const h=useStreet(), night=inject('night')
 const openShops=computed(()=>new Map(h.state.shops.map(s=>[s.id,s])))
 const sent=computed(()=>h.state.inbox.filter(m=>m.mine))
-const kinds={name:'取名投稿',message:'留言',inquiry:'咨询'}
+const kinds={name:'取名投稿',message:'反馈与留言',inquiry:'咨询'}
 const date=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'})
 
 const shopNumber=ref(''),code=ref('')
