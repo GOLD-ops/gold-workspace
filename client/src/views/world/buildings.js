@@ -15,7 +15,7 @@ export function createBuilding(id,shop) {
     : id==='literature' ? library(model) : cottage(model,style,shop)
   const [w,depth]=id==='tang-poetry'?[7.911,5.658]:id==='literature'?[7.82,5.502]:[7.501,5.249]
   model.box(0,-.607,0,w,1.236,depth,0xb59a8d,'stone')
-  const x=style==='studio'?0:-1.02
+  const x=doorX===0?0:-1.02
   if(d)signboard(model,x,4.111,3.423)
   const group=model.finish(id)
   if(d)paintSign(group,x,4.111,3.423,d.name,d.sign)

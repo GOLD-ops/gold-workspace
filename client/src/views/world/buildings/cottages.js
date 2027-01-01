@@ -2,6 +2,7 @@ import {
   wood,edge,honey,ivory,gold,stone,both,disc,door,windowFrame,planter,
   vine,pot,awning,lantern,emblem,numberPlate
 } from './details.js'
+import { officialFront,officialShops } from './official.js'
 
 const halfPi=Math.PI/2
 // roof, ridge, plaster, door & shutters, awning, primary flower
@@ -208,10 +209,11 @@ function showcase(p,id,scheme,pattern,badge) {
 // Two full walls of shops, a separate gabled wing over the display window
 // where appropriate, a deep roof and side details visible when walking round.
 export function cottage(p,id,shop) {
-  const scheme=[...schemes[id]]
+  const kit=officialShops.get(shop?.official)
+  const scheme=kit?.scheme??[...schemes[id]]
   const d=shop?.design
   const badge={'实用工具':'software','AI 应用':'software','游戏娱乐':'game','创意设计':'studio','学习效率':'bookshop'}[d?.category]
-  if(d){
+  if(d&&!kit){
     const tints={rose:0xee5768,sage:0x36997d,blue:0x498cde,honey:0xf5a53f}
     scheme[4]=tints[d.awning]??scheme[4]
     scheme[5]={daisy:1,tulip:0,fern:4}[d.plant]??scheme[5]
@@ -239,6 +241,11 @@ export function cottage(p,id,shop) {
   timberWall(front,2*x,scheme,'front')
   timberWall(p.at(0,0,-z,Math.PI),2*x,scheme,'rear')
   for(const s of both) timberWall(p.at(s*x,0,0,s*halfPi),2*z,scheme,'side')
+  if(kit){
+    if(kit.gable)gable(p.at(0,0,0,halfPi),z,x,h,2.22,.469,scheme)
+    officialFront(p,front,shop,kit)
+    return kit.doorX
+  }
   if(flowers || tailor) {
     gable(p.at(0,0,0,halfPi),z,x,h,2.22,.469,scheme)
     dormer(p.at(doorX-.161,4.594,1.281),scheme)

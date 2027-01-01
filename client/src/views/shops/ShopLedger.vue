@@ -4,7 +4,7 @@
       <h2>{{ studio.draft.name || '我的小店' }} · 手账</h2>
       <div class="actions">
         <button class="link" @click="h.go('start')">我的小店</button>
-        <button class="btn" @click="h.go('edit',studio.id)">编辑小店</button>
+        <button v-if="!studio.official" class="btn" @click="h.go('edit',studio.id)">编辑小店</button>
         <button v-if="studio.open" class="btn" @click="h.go('shop',studio.id)">查看橱窗</button>
       </div>
     </div>
@@ -61,7 +61,8 @@
       <div v-if="letters.some(m=>m.accepted)" class="seal">共创店章 · 初次相遇</div>
     </div>
     <div v-else-if="page==='settings'" class="journal">
-      <div class="stack">
+      <div v-if="studio.official" class="stack"><h3>官方自营</h3><p>工作台和门面随小镇更新。可以在这里管理营业状态、查看经营小结或回复产品反馈。</p></div>
+      <div v-else class="stack">
         <h3>服务铃</h3>
         <p class="hint">设置同时接待的咨询数。回信后会腾出名额，设为 0 即暂停接单。站内不收款。</p>
         <label>咨询名额<input type="number" min="0" max="20" v-model.number="capacity"></label>
@@ -101,7 +102,7 @@ import ArtSprite from './ArtSprite.vue'
 const h=useStreet(),studio=computed(()=>h.studio),live=computed(()=>h.directory.find(s=>s.id===h.id))
 const kinds={name:'取名投稿',message:'反馈与留言',inquiry:'定制咨询'}
 const metrics={visitors:'来访居民',returning:'再次光顾',participants:'参与共创',favorites:'新增收藏',inquiries:'定制咨询'}
-const pages={inbox:'处理来信',settings:'经营设置',stats:'经营小结',team:'合伙人'}
+const pages={inbox:'处理来信',settings:'经营设置',stats:'经营小结',...(!studio.value.official?{team:'合伙人'}:{})}
 const previous=ref(false)
 const page=ref('inbox'),capacity=ref(studio.value.capacity),selected=ref(null),text=ref(''),confirming=ref(false)
 const letters=computed(()=>h.state.inbox.filter(m=>m.shopId===h.id&&!m.mine))

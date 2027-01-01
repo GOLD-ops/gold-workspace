@@ -142,7 +142,7 @@ async function join(){
 const inside=reactive({}),decision=ref(null)
 const queues=computed(()=>[
   {action:'review',heading:'待审核',reason:'退回',rows:h.state.reviews},
-  {action:'hide',heading:'营业中',reason:'下架',rows:h.state.shops.map(s=>({...s,shopId:s.id}))}
+  {action:'hide',heading:'营业中',reason:'下架',rows:h.state.shops.filter(s=>!s.official).map(s=>({...s,shopId:s.id}))}
 ])
 function approve({shopId,revision}){
   return h.run('review',{shopId,revision,approve:true},'审核通过，等待店主发布')

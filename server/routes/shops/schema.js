@@ -26,6 +26,10 @@ const indexesAndTables = `
   CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_slot ON shops(slot);
   CREATE INDEX IF NOT EXISTS idx_shop_owner ON shops(owner_id);
   CREATE INDEX IF NOT EXISTS idx_shop_partner ON shops(partner_id);
+  CREATE TABLE IF NOT EXISTS shop_official (
+    kind TEXT PRIMARY KEY NOT NULL CHECK(kind IN ('photo','print','star')),
+    shop_id INTEGER NOT NULL UNIQUE REFERENCES shops(id) ON DELETE CASCADE
+  );
   CREATE TABLE IF NOT EXISTS shop_posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,

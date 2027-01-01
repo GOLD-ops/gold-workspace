@@ -89,10 +89,18 @@ function act(user, body) {
     return created.lastInsertRowid
   }
   check(Number.isSafeInteger(shopId) && shopId > 0, 400, '请选择一家小店')
-  const shop = db.prepare('SELECT * FROM shops WHERE id = ?').get(shopId)
+  const shop = db.prepare(`SELECT shops.*, o.kind AS official FROM shops
+    LEFT JOIN shop_official o ON o.shop_id = shops.id WHERE shops.id = ?`).get(shopId)
   check(shop, 404, '找不到这家小店')
   const owner = shop.owner_id === user.id
   const team = owner || shop.partner_id === user.id
+  if (shop.official) {
+    // Built-in products can receive private feedback, participate in the
+    // ordinary visit/collection flow and be paused by the operator.
+    check(['visit','favorite','send','reply','close','reopen'].includes(action),
+      403, '自营店的门面与产品随小镇版本更新')
+    if (action === 'send') check(body.kind === 'message', 400, '自营店仅接受产品反馈')
+  }
   if (action === 'save') {
     check(team, 403, '仅店主和合伙人能修改草稿')
     check(body.revision === shop.revision, 409, '草稿已更新，请刷新后重新编辑')

@@ -9,9 +9,9 @@
         </div>
       </div>
       <div v-for="s in h.state.studios" :key="s.id" class="studio-row">
-        <div class="scene-frame"><ShopScene :design="s.draft" :night="night" :open="s.open" compact/></div>
+        <div class="scene-frame"><OfficialScene v-if="s.official" :kind="s.official" :night="night" compact/><ShopScene v-else :design="s.draft" :night="night" :open="s.open" compact/></div>
         <div class="stack">
-          <div class="kicker">{{s.role==='owner'?'店主':'合伙人'}} · {{s.hidden?'已下架':s.open?'营业中':s.published?'已打烊':'筹备中'}}</div>
+          <div class="kicker">{{s.official?'官方自营':s.role==='owner'?'店主':'合伙人'}} · {{s.hidden?'已下架':s.open?'营业中':s.published?'已打烊':'筹备中'}}</div>
           <h2>{{s.draft.name||'未命名小店'}}</h2>
           <p v-if="s.draft.title">{{s.draft.title}}</p>
           <small v-if="s.door&&!s.hidden">风铃街 0{{s.door}} 号</small>
@@ -19,7 +19,7 @@
           <p v-else-if="s.review==='approved'">审核通过，在装修台确认并翻牌即可发布。</p>
           <p v-else-if="s.reason">{{s.reason}}</p>
           <div class="actions">
-            <button class="btn primary" @click="h.go('edit',s.id)">{{s.review==='approved'?'查看待发布版':'编辑小店'}}</button>
+            <button v-if="!s.official" class="btn primary" @click="h.go('edit',s.id)">{{s.review==='approved'?'查看待发布版':'编辑小店'}}</button>
             <button v-if="s.role==='owner'" class="btn" @click="h.go('ledger',s.id)">店铺手账</button>
             <button v-if="s.open" class="link" @click="h.go('shop',s.id)">进店看看</button>
           </div>
@@ -52,6 +52,7 @@ import {templates,floorPlan} from './catalog'
 import {useStreet} from './street'
 import {sampleProduct} from './tour'
 import ShopScene from './ShopScene.vue'
+import OfficialScene from './official/OfficialScene.vue'
 const h=useStreet(),night=inject('night')
 const route=useRoute()
 const pick=h.demo ? !!route.query.open : route.query.new==='1'

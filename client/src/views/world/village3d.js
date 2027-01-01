@@ -94,18 +94,23 @@ export function populate(scene,lite,shops=[]){
       const [id,x,z,yaw]=row
       const shop=list.find(s=>s.door===index+1)
       const d=shop?.design
-      const key=d?JSON.stringify([shop.id,d.name,d.template,d.art,d.awning,d.sign,d.pattern,d.plant,d.category]):null
+      const key=d?JSON.stringify([shop.id,shop.official,d.name,d.template,d.art,d.awning,d.sign,d.pattern,d.plant,d.category]):null
       const before=plots.get(id)
       if(before?.key===key)return
       if(before)release(id,before)
       const obj=put(shop?createBuilding(id,shop):gardenPlot(id,index),row)
       obj.scale.setScalar(shopScale)
       const door=localToWorld(row,(obj.userData.doorX||0)*shopScale,4*shopScale)
-      const y=obj.position.y,anchor=new T.Vector3(door[0],y+5.3,door[1])
+      const y=obj.position.y
+      // Clear the custom camera, moon and letter mounted above the signs.
+      const anchor=new T.Vector3(door[0],y+(shop?.official?6.07:5.3),door[1])
       const info={id,title:d?.name||row[4],door,yaw,anchor,garden:!shop}
       if(shop){
         sight.box(x,y,z,4.18*shopScale,4.8*shopScale,3.13*shopScale,yaw,id)
-        sight.box(x,y+4.8*shopScale,z,3.48*shopScale,2.55*shopScale,2.56*shopScale,yaw,id)
+        // The observatory finial and roof ornaments project past the gable.
+        const top=shop.official==='star'?2.73:2.55
+        const depth=shop.official?3.56:2.56
+        sight.box(x,y+4.8*shopScale,z,3.48*shopScale,top*shopScale,depth*shopScale,yaw,id)
         mark(obj,info)
       }else{
         sight.box(x,y,z,3.8*shopScale,1.27*shopScale,2.76*shopScale,yaw,id)

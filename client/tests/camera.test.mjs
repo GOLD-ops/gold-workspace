@@ -131,7 +131,7 @@ test('风铃街默认视角下，窄屏和桌面都看得见空铺标签且能�
   }
 })
 
-test('定位到八处门牌时，手机和桌面均可看见标签并点进本店',t=>{
+test('八处门牌的普通店和三种自营店均可在手机及桌面定位、点击',t=>{
   // Keep the real nameplate geometry, and inspect the text painted onto it.
   const previous=globalThis.document
   globalThis.document={createElement(){
@@ -142,8 +142,8 @@ test('定位到八处门牌时，手机和桌面均可看见标签并点进本�
   const scene=new Scene(),world=populate(scene,true)
   const nav=createRoutes(trunks),ray=new Raycaster()
   t.after(()=>world.dispose())
-  for(const template of ['garden','library','studio']){
-    world.setShops(storefronts.map((_,i)=>({door:i+1,id:101+i,design:{name:'门面'+i,template}})))
+  for(const [template,official] of [['garden'],['library'],['studio'],['garden','print'],['library','star'],['studio','photo']]){
+    world.setShops(storefronts.map((_,i)=>({door:i+1,id:101+i,official,design:{name:'门面'+i,template}})))
     scene.updateMatrixWorld(true)
     for(const [i,[id]] of storefronts.entries()){
       const {anchor,door,yaw}=world.anchors[id]

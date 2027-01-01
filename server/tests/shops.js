@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 
 // Uses the isolated database and loopback HTTP fixture from town.test.js.
-module.exports = async function shops({ t, auth, request, token, second }) {
+module.exports = async function shops({ t, db, auth, request, token, second }) {
   await require('./shopUpgrade')(t)
   const account = (name, admin = false) => auth.createSession(
     auth.createUser(name, 'test-only', admin, name + '@example.test', 'girl', name))
@@ -381,5 +381,61 @@ module.exports = async function shops({ t, auth, request, token, second }) {
       }
     }
     assert.deepEqual((await read(null)).shops.map(s => s.door), [1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  await t.test('自营店仅占空地，保留旧址和居民数据，重启不重复开店', async () => {
+    const install = require('../routes/shops/official')
+    const operator = (await read(admin)).me.id
+    const resident = (await read(token)).me.id
+    const before = (await read(null)).shops
+    assert.equal(install(db,operator),0) // All eight addresses are taken.
+    for (const s of before.filter(s=>[2,5,8].includes(s.door))) {
+      await act(admin, 'hide', {shopId:s.id,reason:'测试空地'})
+    }
+    const remaining = (await read(null)).shops
+    assert.equal(install(db,resident),0)
+    assert.equal(install(db,operator),3)
+    assert.equal(install(db,operator),0)
+    const live = (await read(null)).shops
+    assert.deepEqual(live.filter(s=>!s.official),remaining)
+    assert.deepEqual(live.filter(s=>s.official).map(s=>[s.door,s.official]),
+      [[2,'photo'],[5,'print'],[8,'star']])
+    assert.equal(new Set(live.map(s=>s.door)).size,8)
+    const photo = live.find(s=>s.official==='photo')
+    shopId = photo.id
+    assert.equal(photo.owner,'楠栖镇自营')
+    assert.equal(photo.role,null)
+    await act(second,'close',{},403)
+    await act(admin,'save',{revision:1,design},403)
+    await act(admin,'invite',{},403)
+    await act(admin,'close')
+    assert.equal(install(db,operator),0)
+    assert.equal(await visit(),undefined)
+    await act(admin,'reopen')
+    assert.deepEqual(await visit(),photo)
+    const imitation = await act(token,'create',{official:'photo',design:{...design,name:photo.design.name,official:'photo'}})
+    const copy = imitation.studios.find(s=>s.id===imitation.createdShopId)
+    assert.ok(!copy.official && !copy.draft.official)
+    assert.deepEqual(db.pragma('foreign_key_check'),[])
+  })
+
+  await t.test('自营店支持真实收藏、到访与私密产品反馈，仅运营者可回复', async () => {
+    await act(second,'visit')
+    const favorite = await act(second,'favorite',{value:true})
+    assert.ok(favorite.shops.find(s=>s.id===shopId).favorite)
+    assert.equal((await visit()).favorite,false)
+    await act(second,'send',{kind:'inquiry',text:'不接单'},400)
+    const receipt = await send(second,'message','能保留透明背景吗？')
+    const id = receipt.inbox[0].id
+    const ledger = await read(admin)
+    const stats = ledger.studios.find(s=>s.id===shopId).stats
+    assert.equal(stats.visitors,1)
+    assert.equal(stats.favorites,1)
+    assert.equal(ledger.inbox.find(m=>m.id===id).shopId,shopId)
+    assert.doesNotMatch(JSON.stringify(await read(token)),/能保留透明背景/)
+    await act(token,'reply',{id,text:'越权'},403)
+    await act(admin,'reply',{id,text:'请选 WebP'})
+    assert.equal((await read(second)).inbox.find(m=>m.id===id).reply,'请选 WebP')
+    assert.doesNotMatch(JSON.stringify(await read(null)),/请选 WebP/)
   })
 }

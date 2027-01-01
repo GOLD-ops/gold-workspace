@@ -39,12 +39,13 @@
             <img src="/cottage.svg" alt=""><h2>用居民身份打开这里</h2><p>登录后可以免费开店、接入自己的产品，或从朋友那里接过副钥匙。</p>
             <div class="actions"><RouterLink class="btn primary" :to="h.login">登录或登记</RouterLink><button class="btn" @click="h.switchMode('owner','start',null,{open:1})">先试试装修</button></div>
           </div>
+          <OfficialVisit v-else-if="h.page==='shop'&&h.current?.official" :shop="h.current"/>
           <ShopVisit v-else-if="h.page==='shop'&&h.current" :shop="h.current" />
           <section v-else-if="h.page==='shop'" class="folio empty">
             <img src="/cottage.svg" alt=""><h2>这里暂时没有开门的小店</h2>
             <p>店铺可能搬了家，或正在打烊。</p><button class="btn primary" @click="h.go()">去名录逛逛</button>
           </section>
-          <ShopEditor v-else-if="h.page==='edit'&&h.studio"/>
+          <ShopEditor v-else-if="h.page==='edit'&&h.studio&&!h.studio.official"/>
           <ShopLedger v-else-if="h.page==='ledger'&&h.studio?.role==='owner'"/>
           <ShopStart v-else-if="h.page==='start'"/>
           <ResidentBook v-else-if="['album','mail','join'].includes(h.page)||h.page==='admin'&&h.state.me?.admin"/>
@@ -56,7 +57,7 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, defineAsyncComponent, ref, onMounted, onUnmounted } from 'vue'
 import { provideStreet } from './street'
 import ShopStart from './ShopStart.vue'
 import ShopVisit from './ShopVisit.vue'
@@ -66,6 +67,7 @@ import ShopLedger from './ShopLedger.vue'
 import ResidentBook from './ResidentBook.vue'
 import './street.css'
 
+const OfficialVisit=defineAsyncComponent(()=>import('./official/OfficialVisit.vue'))
 const h=provideStreet()
 const nav=[['directory','town-map','店铺名录'],['start','cottage','我的小店']]
 const extras=ref(null)
@@ -83,9 +85,9 @@ function escape(e){
 }
 onMounted(()=>{document.addEventListener('click',outside);window.addEventListener('keydown',escape)})
 onUnmounted(()=>{document.removeEventListener('click',outside);window.removeEventListener('keydown',escape)})
-const needsLogin=computed(()=>!h.state?.me&&!['directory','market','shop'].includes(h.page))
+const needsLogin=computed(()=>!h.state?.me&&!['directory','market','shop','official'].includes(h.page))
 function active(name){
-  if(name==='directory')return ['directory','shop','market'].includes(h.page)
+  if(name==='directory')return ['directory','shop','market','official'].includes(h.page)
   if(name==='start')return ['start','ledger','edit','join'].includes(h.page)
   return h.page===name
 }

@@ -188,6 +188,30 @@ test('店铺独享门牌且支持开张、变更和下架，花园没有店铺�
   }
 })
 
+test('自营门面由公开标识决定，搬动或还原后旧入口不残留',t=>{
+  const scene=new Scene(),world=populate(scene,true,shops)
+  t.after(()=>world.dispose())
+  const [id]=storefronts[0]
+  // Keep every other field identical to catch a stale map after a role change.
+  const profiles=new Set()
+  for(const official of ['photo','print','star',undefined]){
+    const former=world.anchors[id]
+    const next=shops.map(s=>({...s,official}))
+    assert.ok(world.setShops(next))
+    assert.ok(!world.setShops(next))
+    assert.ok(!world.clickable.some(mesh=>mesh.userData.place===former))
+    const meshes=scene.getObjectByName(id).children
+    assert.ok(meshes.length<=6,'新建筑继续按材质合批')
+    profiles.add(meshes.reduce((n,m)=>n+m.geometry.index.count,0))
+    for(const [key] of storefronts){
+      const {door}=world.anchors[key]
+      assert.ok(roadDistance(...door)<0)
+      walk(street,door,key+' · '+official)
+    }
+  }
+  assert.equal(profiles.size,4)
+})
+
 test('游艺阁六个挑战的地图坐标可步行到达', () => {
   assert.equal(arcade.length,6)
   assert.deepEqual(Object.keys(games).sort(),arcade.map(g=>g.id).sort())

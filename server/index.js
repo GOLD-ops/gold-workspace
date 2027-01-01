@@ -12,7 +12,7 @@ const roomieRouter = require('./routes/roomie');
 const auth = require('./auth');
 
 // 服务启动时确保预设管理员存在
-auth.ensureAdmin();
+const operator = auth.ensureAdmin();
 // 重置上次未完成的分析状态
 require('./routes/literature/analysis').resetAll();
 
@@ -24,6 +24,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/town', require('./routes/town'));
 app.use('/api/shops', require('./routes/shops'));
+require('./routes/shops/official')(db, operator);
 
 // 原有主页工具接口
 app.get('/api/tools', (req, res) => {

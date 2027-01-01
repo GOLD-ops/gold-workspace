@@ -31,12 +31,15 @@
     </div>
     <header v-if="!unavailable&&area==='town'" class="sky">
       <h1>{{ townName }}</h1>
+      <RouterLink v-if="officialCount" class="official-link" to="/street?tour=off&page=official">
+        <img src="/bells.svg" alt="">风铃街 · 官方自营 <span>›</span>
+      </RouterLink>
     </header>
     <Transition name="show-note">
       <div v-if="notice" class="notice" role="status" :key="notice">{{notice}}</div>
     </Transition>
     <button v-for="(place,i) in spots" :key="place.id" :ref="el=>pins[i]=el"
-      class="pin" :class="{activity:place.game,shop:place.street,vacancy:place.street?.open}" hidden
+      class="pin" :class="{activity:place.game,shop:place.street,vacancy:place.street?.open,official:place.shop?.official}" hidden
       :aria-label="place.name" @click="activate(place)">
       <span v-if="place.game" class="stop"><img :src="place.iconPath" alt=""/><span>{{ place.name }}</span></span>
       <span v-else class="sign"><img :src="place.iconPath" alt=""/>{{ place.name }}</span>
@@ -48,7 +51,7 @@
       <div class="shop-blurb">
         <strong>{{ preview.name }}</strong>
         <span>{{ preview.shop.design.title }}</span>
-        <small>{{ preview.shop.design.url?preview.shop.design.category+' · '+preview.shop.design.pricing:'作品展示' }}</small>
+        <small>{{ preview.shop.official?'官方自营 · 免费':preview.shop.design.url?preview.shop.design.category+' · '+preview.shop.design.pricing:'作品展示' }}</small>
       </div>
       <button class="step-in" @click="openDoor(preview)">进店看看</button>
       <button class="dismiss" @click="near(null)" aria-label="收起店铺介绍">×</button>
@@ -89,7 +92,7 @@
               aria-label="楠栖镇俯瞰图，从木桥右岸向南到溪畔集市，向东到风铃街"/>
             <span v-if="guideStatus" class="guide-status" role="status">{{ guideStatus }}</span>
             <template v-if="focusGuide">
-              <button v-for="place in mapShops" :key="place.id" class="plot" :style="world.guide.plots[place.id]"
+              <button v-for="place in mapShops" :key="place.id" class="plot" :class="{official:place.shop.official}" :style="world.guide.plots[place.id]"
                 :aria-label="'定位'+place.name" @click="locate(place)">{{ place.street.door }}</button>
             </template>
             <button v-for="(label,id) in areas" v-show="!focusGuide" :key="id" :class="'to-'+id" :style="world.guide.pins[id]"
@@ -100,7 +103,7 @@
           </div>
           <section v-if="focusGuide" class="plot-list">
             <strong>{{ tour==='off'?'风铃街 · 点击店名定位':'本机示范街 · 点击店名定位' }}</strong>
-            <button v-for="p in mapShops" :key="p.id" @click="locate(p)">{{p.name}}</button>
+            <button v-for="p in mapShops" :key="p.id" @click="locate(p)"><b v-if="p.shop.official">自营</b>{{p.name}}</button>
             <button v-if="!mapShops.length" @click="jump('street')">还没有营业店铺，去风铃街看看</button>
           </section>
           </div>
@@ -152,6 +155,7 @@ const spots=computed(()=>unavailable.value?[]:[...props.tools,...activities,...d
 const preview=computed(()=>doors.value.find(p=>p.id===nearby.value&&p.shop))
 const directory=computed(()=>({path:'/street',query:{tour:tour.value}}))
 const mapShops=computed(()=>doors.value.filter(p=>p.shop))
+const officialCount=computed(()=>shops.value.filter(s=>s.official).length)
 const focusGuide=ref(false)
 const near=id=>{nearby.value=id}
 let hidden=false,loadId=0,mode
@@ -332,7 +336,12 @@ small { display:block; margin-top:4px; font-weight:400 }
 .locator img { display:block; width:22px; image-rendering:pixelated }
 .locator::after { content:''; position:absolute; top:100%; left:50%; transform:translateX(-50%); width:12px; height:8px; background:#ffefc4; clip-path:polygon(0 0,100% 0,50% 100%) }
 button { cursor:pointer; background:none; border:0; padding:0; color:inherit; font:inherit }
-.exploring ~ .sky { opacity:0 }
+.exploring ~ .sky { opacity:0;visibility:hidden }
+.official-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;pointer-events:auto;text-decoration:none;color:#fff6cf;letter-spacing:.04em;font-size:14px;font-weight:bold;line-height:1.2;padding:5px 11px 7px;background:#27604f;border:2px solid #37263b;border-radius:8px;box-shadow:inset 0 2px #81ae85,inset 0 -3px #1e493f,0 3px #362439;margin-top:6px}
+.official-link img{width:20px}
+.official-link span{color:#ffdc70;font:bold 20px/1 sans-serif}
+.official-link:hover{background:#376d57}
+@media(max-height:540px){.official-link{display:none}}
 .loading { position:absolute; inset:0; display:flex; gap:10px; align-items:center; justify-content:center; background:#26183c52; backdrop-filter:blur(6px); color:#fff6cc; font-weight:900; letter-spacing:2px; text-shadow:0 2px #442635; pointer-events:none }
 .loading img { width:34px; animation:twinkle 1.4s ease infinite }
 @media(max-width:540px){
@@ -343,6 +352,8 @@ button { cursor:pointer; background:none; border:0; padding:0; color:inherit; fo
 .sign:hover,.control:hover { background:#ffe385; translate:0 -3px }
 .shop .sign { font-size:13px; padding:6px 8px 9px; gap:4px }
 .shop .sign img { width:17px }
+.official .sign,.official .sign::after{background:#e3f7d4;color:#214e3f}
+.plot-list b{float:right;padding:1px 4px;border-radius:4px;background:#27604f;color:#fff1be;font-size:11px}
 .vacancy .sign,.dock .directory { background:#ffd45c }
 .dock .directory { text-decoration:none; color:inherit }
 .dock .control { font-size:15px; font-weight:bold }

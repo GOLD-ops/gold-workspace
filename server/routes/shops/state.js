@@ -2,7 +2,7 @@ const { resident } = require('../../auth')
 const { db, day, monday, nameOf } = require('./store')
 
 const catalog = db.prepare(`
-  SELECT * FROM shops
+  SELECT shops.*, o.kind AS official FROM shops LEFT JOIN shop_official o ON o.shop_id = shops.id
   WHERE open = 1 OR owner_id = @id OR partner_id = @id OR (@admin AND review = 'pending')
   ORDER BY slot, id`)
 const credit = db.prepare('SELECT title, author FROM shop_cards WHERE shop_id = ? AND edition = ?')
@@ -44,9 +44,10 @@ function state(user) {
   const id = me?.id ?? null
   const start = monday()
   for (const row of catalog.all({ id, admin: Number(!!me?.admin) })) {
-    const owner = nameOf(row.owner_id)
+    const owner = row.official ? '楠栖镇自营' : nameOf(row.owner_id)
     const role = row.owner_id === id ? 'owner' : me && row.partner_id === id ? 'partner' : null
     const shared = {
+      ...(row.official ? { official:row.official } : {}),
       id: row.id, owner, role, door: row.slot, edition: row.edition,
       capacity: row.capacity, remaining: Math.max(0, row.capacity - pending.get(row.id).n),
     }
